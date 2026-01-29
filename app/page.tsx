@@ -1,0 +1,116 @@
+"use client";
+
+import { useState, useCallback } from "react";
+import {
+  DndContext,
+  DragEndEvent,
+  DragOverEvent,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import type { CanvasModule, ModuleTypeId, ModuleLineItemsConfig } from "@/types/modules";
+import { getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
+import { ModulePalette } from "@/components/ModulePalette";
+import { Canvas } from "@/components/Canvas";
+
+function nextId() {
+  return `mod-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function insertModule(modules: CanvasModule[], index: number, module: CanvasModule): CanvasModule[] {
+  const out = [...modules];
+  out.splice(index, 0, module);
+  return out;
+}
+
+function removeModule(modules: CanvasModule[], id: string): CanvasModule[] {
+  return modules.filter((m) => m.id !== id);
+}
+
+function moveModule(modules: CanvasModule[], id: string, toIndex: number): CanvasModule[] {
+  const current = modules.findIndex((m) => m.id === id);
+  if (current === -1) return modules;
+  const mod = modules[current];
+  const without = removeModule(modules, id);
+  return insertModule(without, toIndex > current ? toIndex - 1 : toIndex, mod);
+}
+
+const initialModules: CanvasModule[] = [
+  {
+    id: SHAREHOLDER_MODULE_ID,
+    type: "shareholder",
+    config: getDefaultConfig("shareholder"),
+  },
+];
+
+export default function Home() {
+  const [modules, setModules] = useState<CanvasModule[]>(initialModules);
+
+  const handleDragEnd = useCallback(
+    (event: DragEndEvent) => {
+      const { active, over } = event;
+      if (!over) return;
+
+      const overId = String(over.id);
+      if (!overId.startsWith("slot-")) return;
+      const slotIndex = Number.parseInt(overId.replace("slot-", ""), 10);
+      if (Number.isNaN(slotIndex)) return;
+
+      // Only slots to the right of the shareholder (index >= 1) accept drops.
+      if (slotIndex < 1) return;
+
+      const activeData = active.data.current;
+      if (!activeData) return;
+
+      if (activeData.type === "palette") {
+        const moduleType = activeData.moduleType as ModuleTypeId;
+        const config = getDefaultConfig(moduleType);
+        setModules((prev) =>
+          insertModule(prev, slotIndex, {
+            id: nextId(),
+            type: moduleType,
+            config,
+          })
+        );
+        return;
+      }
+
+      if (activeData.type === "module") {
+        const id = activeData.id as string;
+        // Shareholder is fixed at index 0 and cannot be moved.
+        if (id === SHAREHOLDER_MODULE_ID) return;
+        setModules((prev) => moveModule(prev, id, slotIndex));
+      }
+    },
+    []
+  );
+
+  const handleUpdateModule = useCallback(
+    (moduleId: string, config: Partial<ModuleLineItemsConfig>) => {
+      setModules((prev) =>
+        prev.map((m) =>
+          m.id === moduleId
+            ? { ...m, config: { ...m.config, ...config } }
+            : m
+        )
+      );
+    },
+    []
+  );
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 8 },
+    })
+  );
+
+  return (
+    <div className="flex h-screen flex-col bg-[var(--background)]">
+      <DndContext onDragEnd={handleDragEnd} sensors={sensors}>
+        <ModulePalette />
+        <Canvas modules={modules} onUpdateModule={handleUpdateModule} />
+      </DndContext>
+    </div>
+  );
+}

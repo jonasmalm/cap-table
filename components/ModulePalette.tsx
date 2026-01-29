@@ -1,0 +1,53 @@
+"use client";
+
+import { useDraggable } from "@dnd-kit/core";
+import type { ModuleTypeId } from "@/types/modules";
+import { MODULE_LABELS } from "@/types/modules";
+
+/** Shareholder is fixed at index 0 and not in the menu. */
+const MODULE_TYPES: ModuleTypeId[] = [
+  "priced-round",
+  "options-pool",
+  "totals",
+];
+
+interface PaletteItemProps {
+  type: ModuleTypeId;
+}
+
+function PaletteItem({ type }: PaletteItemProps) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `palette-${type}`,
+    data: { type: "palette" as const, moduleType: type },
+  });
+
+  return (
+    <button
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      type="button"
+      className={`
+        rounded-lg border border-zinc-600 bg-zinc-800/90 px-4 py-2.5 text-sm font-medium
+        text-zinc-200 shadow-sm transition hover:border-zinc-500 hover:bg-zinc-700/90
+        active:scale-[0.98]
+        ${isDragging ? "opacity-50 cursor-grabbing" : "cursor-grab"}
+      `}
+    >
+      {MODULE_LABELS[type]}
+    </button>
+  );
+}
+
+export function ModulePalette() {
+  return (
+    <header className="flex items-center gap-2 border-b border-zinc-800 bg-zinc-900/95 px-4 py-3 shadow-sm">
+      <span className="mr-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
+        Add module
+      </span>
+      {MODULE_TYPES.map((type) => (
+        <PaletteItem key={type} type={type} />
+      ))}
+    </header>
+  );
+}
