@@ -78,7 +78,7 @@ export function TotalsModule({ module, previousModule, displaySource }: TotalsMo
                 {totalNfd}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">
-                —
+                {totalNfd > 0 ? pct(totalNfd, totalNfd) : "0.00%"}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
                 {totalFd > 0 ? pct(totalNfd, totalFd) : "0.00%"}
