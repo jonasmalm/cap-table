@@ -26,7 +26,13 @@ export function ModuleRenderer({ module, onUpdate, previousModule, displaySource
     case "priced-round":
       return <PricedRoundModule module={module} />;
     case "options-pool":
-      return <OptionsPoolModule module={module} />;
+      return (
+        <OptionsPoolModule
+          module={module}
+          onUpdate={onUpdate ?? (() => {})}
+          previousModule={previousModule ?? null}
+        />
+      );
     case "totals":
       return (
         <TotalsModule
