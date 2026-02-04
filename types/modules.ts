@@ -36,8 +36,8 @@ export interface CanvasModule {
 export const MODULE_LABELS: Record<ModuleTypeId, string> = {
   shareholder: "Shareholder",
   "priced-round": "Priced round",
-  "options-pool": "New Options Pool",
-  totals: "Totals & ownership %",
+  "options-pool": "New ESOP",
+  totals: "Totals",
 };
 
 function lineItemId() {

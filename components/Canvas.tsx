@@ -43,7 +43,7 @@ function DeleteDropZone() {
 const MODULE_HEADER_LABELS: Record<ModuleTypeId, string> = {
   shareholder: "Base",
   "priced-round": "Priced round",
-  "options-pool": "Options pool",
+  "options-pool": "New ESOP",
   totals: "Totals",
 };
 
