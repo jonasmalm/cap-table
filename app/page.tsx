@@ -12,7 +12,7 @@ import {
 import type { CanvasModule, ModuleTypeId, ModuleLineItemsConfig } from "@/types/modules";
 import { getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { ModulePalette } from "@/components/ModulePalette";
-import { Canvas } from "@/components/Canvas";
+import { Canvas, DELETE_ZONE_ID } from "@/components/Canvas";
 
 function nextId() {
   return `mod-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -53,6 +53,19 @@ export default function Home() {
       if (!over) return;
 
       const overId = String(over.id);
+      const activeData = active.data.current;
+
+      // Drop on delete zone: remove placed module (ignore palette drops)
+      if (overId === DELETE_ZONE_ID) {
+        if (activeData?.type === "module") {
+          const id = activeData.id as string;
+          if (id !== SHAREHOLDER_MODULE_ID) {
+            setModules((prev) => removeModule(prev, id));
+          }
+        }
+        return;
+      }
+
       if (!overId.startsWith("slot-")) return;
       const slotIndex = Number.parseInt(overId.replace("slot-", ""), 10);
       if (Number.isNaN(slotIndex)) return;
@@ -60,7 +73,6 @@ export default function Home() {
       // Only slots to the right of the shareholder (index >= 1) accept drops.
       if (slotIndex < 1) return;
 
-      const activeData = active.data.current;
       if (!activeData) return;
 
       if (activeData.type === "palette") {

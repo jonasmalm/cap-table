@@ -2,10 +2,50 @@
 
 import { Fragment } from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import type { CanvasModule } from "@/types/modules";
+import type { CanvasModule, ModuleTypeId } from "@/types/modules";
 import { ModuleRenderer } from "./modules";
 import { DropSlot } from "./DropSlot";
-import { useDraggable } from "@dnd-kit/core";
+import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
+
+export const DELETE_ZONE_ID = "delete-zone";
+
+function DeleteDropZone() {
+  const { setNodeRef, isOver } = useDroppable({
+    id: DELETE_ZONE_ID,
+    data: { type: "delete" as const },
+  });
+  const { active } = useDndContext();
+  const isDragActive = active !== null;
+  const isDraggingModule = active?.data?.current?.type === "module";
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={`
+        flex-shrink-0 flex items-center justify-center rounded-lg border-2 border-dashed overflow-hidden
+        w-full max-w-full transition-all duration-150
+        ${isDragActive ? "min-h-12 mb-3" : "min-h-0 h-0 border-transparent bg-transparent"}
+        ${isDragActive && (isOver && isDraggingModule
+          ? "border-red-500 bg-red-500/20"
+          : "border-red-900/60 bg-red-950/40")}
+      `}
+    >
+      {isDragActive && (
+        <span className={`text-sm font-medium whitespace-nowrap ${isOver && isDraggingModule ? "text-red-400" : "text-red-600/80"}`}>
+          Drop here to remove module
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Header title per module type. Shareholder uses FixedModuleCard ("Base"); others use this in DraggableModuleCard. */
+const MODULE_HEADER_LABELS: Record<ModuleTypeId, string> = {
+  shareholder: "Base",
+  "priced-round": "Priced round",
+  "options-pool": "Options pool",
+  totals: "Totals",
+};
 
 interface CanvasProps {
   modules: CanvasModule[];
@@ -18,14 +58,22 @@ interface CanvasProps {
 function DraggableModuleCard({
   module,
   children,
+  isLastModule,
 }: {
   module: CanvasModule;
   children: React.ReactNode;
+  isLastModule: boolean;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: module.id,
     data: { type: "module" as const, id: module.id },
   });
+
+  // All draggable modules (non-shareholder) share the same header style with title + drag handle
+  const headerTitle = MODULE_HEADER_LABELS[module.type];
+
+  // No left padding (tables align); right padding only on rightmost module
+  const contentPaddingClass = isLastModule ? "pl-0 pr-4 pt-4 pb-4" : "pl-0 pr-0 pt-4 pb-4";
 
   return (
     <div
@@ -37,25 +85,40 @@ function DraggableModuleCard({
       <div
         {...listeners}
         {...attributes}
-        className="flex cursor-grab items-center justify-end border-b border-zinc-700 px-3 py-1.5 touch-none active:cursor-grabbing"
+        className={`${moduleHeaderBarClass} justify-between touch-none cursor-grab active:cursor-grabbing cap-table-interactive`}
         aria-label="Drag to reorder"
       >
+        <span className="text-zinc-500 text-xs font-medium uppercase tracking-wider">
+          {headerTitle}
+        </span>
         <span className="text-zinc-500 text-xs">⋮⋮</span>
       </div>
-      <div className="p-4 cap-table-interactive">{children}</div>
+      <div className={`${contentPaddingClass} cap-table-interactive`}>{children}</div>
     </div>
   );
 }
 
-function FixedModuleCard({ children }: { children: React.ReactNode }) {
+const moduleHeaderBarClass =
+  "flex items-center border-b border-zinc-700 px-4 py-2 h-10 min-h-10 box-border";
+
+function FixedModuleCard({
+  children,
+  isOnlyModule,
+}: {
+  children: React.ReactNode;
+  isOnlyModule: boolean;
+}) {
+  // Left padding (table inset from container); right padding only when also the rightmost/only module
+  const contentPaddingClass = isOnlyModule ? "pl-4 pr-4 pt-4 pb-4" : "pl-4 pr-0 pt-4 pb-4";
+
   return (
     <div className="flex flex-col rounded-xl border border-zinc-700 bg-zinc-800/80 shadow-lg flex-shrink-0">
-      <div className="border-b border-zinc-700 px-4 py-2">
+      <div className={`${moduleHeaderBarClass} cap-table-interactive`}>
         <span className="text-zinc-500 text-xs font-medium uppercase tracking-wider">
-          Base
+          {MODULE_HEADER_LABELS.shareholder}
         </span>
       </div>
-      <div className="p-4 cap-table-interactive">{children}</div>
+      <div className={`${contentPaddingClass} cap-table-interactive`}>{children}</div>
     </div>
   );
 }
@@ -87,26 +150,28 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
           velocityDisabled: true,
           excluded: ["cap-table-interactive"],
         }}
-        doubleClick={{ mode: "reset" }}
+        doubleClick={{
+          mode: "reset",
+          excluded: ["input", "textarea"],
+        }}
       >
         <TransformComponent
           wrapperClass="!w-full !h-full"
-          contentClass="!w-full !h-full flex items-start justify-center pt-12 pb-24 overflow-x-auto"
+          contentClass="!w-full !h-full flex flex-col items-center pt-12 pb-24 overflow-x-auto"
         >
-          <div className="flex flex-row items-start gap-2 min-w-max px-4">
+          <div className="w-full max-w-full flex-shrink-0 px-4">
+            <DeleteDropZone />
+          </div>
+          <div className="flex flex-row items-stretch gap-0 min-w-max px-4">
             {shareholder && (
-              <FixedModuleCard>
+              <FixedModuleCard isOnlyModule={rest.length === 0}>
                 <ModuleRenderer
                   module={shareholder}
                   onUpdate={onUpdateModule}
                 />
               </FixedModuleCard>
             )}
-            <DropSlot index={1}>
-              <span className="text-zinc-500 text-sm whitespace-nowrap">
-                Drop module here
-              </span>
-            </DropSlot>
+            <DropSlot index={1} />
             {rest.map((mod, i) => {
               const previousModule = i === 0 ? shareholder ?? null : rest[i - 1];
               const displaySource =
@@ -115,7 +180,7 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
                   : previousModule;
               return (
                 <Fragment key={mod.id}>
-                  <DraggableModuleCard module={mod}>
+                  <DraggableModuleCard module={mod} isLastModule={i === rest.length - 1}>
                     <ModuleRenderer
                       module={mod}
                       onUpdate={onUpdateModule}

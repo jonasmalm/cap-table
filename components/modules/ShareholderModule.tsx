@@ -106,17 +106,21 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
       <div className="overflow-x-auto">
         <table className="w-full text-sm border-collapse">
           <thead>
-            <tr className="border-b border-zinc-600 text-left text-zinc-400">
-              <th className="w-8 py-2" aria-hidden />
-              <th className="py-2 pr-4 font-medium">Shareholder</th>
-              <th className="py-2 pr-4 font-medium w-28 text-right">Shares</th>
+            <tr className="h-[34px] text-left text-zinc-400">
+              <th className="w-8 h-[34px] py-0 align-middle" aria-hidden />
+              <th className="h-[34px] py-0 pr-4 align-middle font-medium text-sm">Shareholder</th>
+              <th className="h-[34px] py-0 pr-4 align-middle font-medium w-28 text-right text-sm">Shares</th>
             </tr>
           </thead>
           <tbody className="text-zinc-200 overflow-visible">
+            <InsertRow
+              onInsert={() => insertShareholderAt(0)}
+              label="Add shareholder"
+            />
             {shareholders.map((row, i) => (
               <Fragment key={row.id}>
-                <tr className="group relative">
-                  <td className="w-8 py-1.5 pl-1 pr-0 align-middle">
+                <tr className="h-[30px] group relative">
+                  <td className="w-8 h-[30px] py-0 pl-1 pr-0 align-middle">
                     <button
                       type="button"
                       onClick={() => removeShareholder(i)}
@@ -127,7 +131,7 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
                       ×
                     </button>
                   </td>
-                  <td className="py-1.5 pr-4">
+                  <td className="h-[30px] py-0 pr-4 align-middle">
                     <input
                       type="text"
                       value={row.label}
@@ -135,11 +139,11 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
                         updateShareholder(i, { label: e.target.value })
                       }
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="w-full min-w-[80px] rounded border border-zinc-600 bg-zinc-900/80 px-2 py-1.5 text-left text-zinc-200 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      className="input-cell w-full min-w-[80px] h-7 text-sm text-left text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200"
                       tabIndex={0}
                     />
                   </td>
-                  <td className="py-1.5 pr-4 text-right">
+                  <td className="h-[30px] py-0 pr-4 align-middle text-right">
                     <input
                       type="number"
                       min={0}
@@ -152,7 +156,7 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
                         });
                       }}
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="w-20 rounded border border-zinc-600 bg-zinc-900/80 px-2 py-1.5 text-right text-zinc-200 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       aria-label={`Shares for ${row.label}`}
                     />
                   </td>
@@ -163,17 +167,22 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
                 />
               </Fragment>
             ))}
-            <tr className="border-b border-zinc-600 bg-zinc-700/30 font-medium">
-              <td className="w-8 py-2" />
-              <td className="py-2 pr-4 text-zinc-400">Total non-fully diluted</td>
-              <td className="py-2 pr-4 text-right tabular-nums text-zinc-200">
+            <tr className="h-[34px] bg-zinc-700/30 font-medium">
+              <td className="w-8 h-[34px] py-0" />
+              <td className="h-[34px] py-0 pr-4 align-middle text-zinc-400 text-sm">Total non-fully diluted</td>
+              <td className="h-[34px] py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
                 {totalNfd}
               </td>
             </tr>
+            <InsertRow
+              onInsert={() => insertEsopAt(0)}
+              label="Add ESOP program"
+              matchRowAbove
+            />
             {esopPrograms.map((row, i) => (
               <Fragment key={row.id}>
-                <tr className="group relative">
-                  <td className="w-8 py-1.5 pl-1 pr-0 align-middle">
+                <tr className="h-[30px] group relative">
+                  <td className="w-8 h-[30px] py-0 pl-1 pr-0 align-middle">
                     <button
                       type="button"
                       onClick={() => removeEsop(i)}
@@ -183,7 +192,7 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
                       ×
                     </button>
                   </td>
-                  <td className="py-1.5 pr-4">
+                  <td className="h-[30px] py-0 pr-4 align-middle">
                     <input
                       type="text"
                       value={row.label}
@@ -191,12 +200,12 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
                         updateEsop(i, { label: e.target.value })
                       }
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="w-full min-w-[80px] rounded border border-zinc-600 bg-zinc-900/80 px-2 py-1.5 text-left text-zinc-200 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      className="input-cell w-full min-w-[80px] h-7 text-sm text-left text-zinc-500 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-300"
                       tabIndex={0}
                       aria-label="ESOP program name"
                     />
                   </td>
-                  <td className="py-1.5 pr-4 text-right">
+                  <td className="h-[30px] py-0 pr-4 align-middle text-right">
                     <input
                       type="number"
                       min={0}
@@ -209,7 +218,7 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
                         });
                       }}
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="w-20 rounded border border-zinc-600 bg-zinc-900/80 px-2 py-1.5 text-right text-zinc-200 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-500 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-300 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       aria-label={`Options for ${row.label}`}
                     />
                   </td>
@@ -220,10 +229,10 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
                 />
               </Fragment>
             ))}
-            <tr className="bg-zinc-700/40 font-medium">
-              <td className="w-8 py-2" />
-              <td className="py-2 pr-4 text-zinc-300">Total fully diluted</td>
-              <td className="py-2 pr-4 text-right tabular-nums text-zinc-200">
+            <tr className="h-9 bg-zinc-700/40 font-medium">
+              <td className="w-8 h-9 py-0" />
+              <td className="h-9 py-0 pr-4 align-middle text-zinc-300 text-sm">Total fully diluted</td>
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
                 {totalFd}
               </td>
             </tr>
@@ -237,27 +246,23 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
 function InsertRow({
   onInsert,
   label,
+  matchRowAbove = false,
 }: {
   onInsert: () => void;
   label: string;
+  matchRowAbove?: boolean;
 }) {
   const [hover, setHover] = useState(false);
 
-  const baseHeight = 16;
-  const expandedHeight = 24;
-  const marginOffset = hover ? (baseHeight - expandedHeight) / 2 : 0;
+  const baseBg = matchRowAbove ? "bg-zinc-700/30" : "hover:bg-zinc-800/30";
 
   return (
     <tr
-      className="border-0 align-middle overflow-visible relative"
+      className="border-b border-zinc-600 align-middle"
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <td
-        colSpan={3}
-        className="border-0 align-middle overflow-visible p-0"
-        style={{ height: baseHeight, verticalAlign: "middle" }}
-      >
+      <td colSpan={3} className="p-0 align-middle align-top">
         <div
           role="button"
           tabIndex={0}
@@ -269,27 +274,17 @@ function InsertRow({
             }
           }}
           className={`
-            flex items-center justify-center cursor-pointer select-none w-full relative
-            transition-all duration-200 ease-out
-            ${hover ? "bg-zinc-700/50 z-10" : "bg-transparent hover:bg-zinc-800/30"}
+            flex items-center justify-center w-full cursor-pointer select-none
+            transition-all duration-150 ease-out overflow-hidden
+            ${hover ? "h-6 bg-zinc-700/50" : `h-0.5 ${baseBg}`}
           `}
-          style={{
-            height: hover ? expandedHeight : baseHeight,
-            minHeight: hover ? expandedHeight : baseHeight,
-            marginTop: marginOffset,
-          }}
           aria-label={label}
         >
-          {/* Line is always centered in the expanding element */}
-          <div
-            className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-px bg-zinc-600 pointer-events-none"
-            aria-hidden
-          />
-          {hover && (
-            <span className="text-zinc-400 text-sm font-medium leading-none relative z-[1]">
-              +
-            </span>
-          )}
+          <span
+            className={`text-zinc-500 text-sm font-medium leading-none transition-opacity duration-100 ${hover ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+          >
+            +
+          </span>
         </div>
       </td>
     </tr>
