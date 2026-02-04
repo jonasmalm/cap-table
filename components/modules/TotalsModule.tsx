@@ -19,21 +19,34 @@ function normalizeConfig(module: CanvasModule | null | undefined): ModuleLineIte
   };
 }
 
+/** Derive Totals line items from previous module: inputTotal = prev.outputTotal, change = 0, outputTotal = inputTotal + change. */
+function deriveTotalsLineItems(source: ModuleLineItemsConfig): {
+  shareholders: LineItem[];
+  esopPrograms: LineItem[];
+} {
+  const toTotalsItem = (item: LineItem): LineItem => {
+    const inputTotal = item.outputTotal;
+    const change = 0;
+    const outputTotal = inputTotal + change;
+    return { ...item, inputTotal, change, outputTotal };
+  };
+  return {
+    shareholders: source.shareholders.map(toTotalsItem),
+    esopPrograms: source.esopPrograms.map(toTotalsItem),
+  };
+}
+
 function pct(value: number, total: number): string {
   if (total === 0) return "0.00%";
   return `${((value / total) * 100).toFixed(2)}%`;
 }
 
-function out(item: LineItem): number {
-  return item.inputTotal + item.change;
-}
-
 export function TotalsModule({ module, previousModule, displaySource }: TotalsModuleProps) {
-  const config = normalizeConfig(displaySource ?? previousModule ?? module);
-  const { shareholders, esopPrograms } = config;
+  const sourceConfig = normalizeConfig(displaySource ?? previousModule ?? module);
+  const { shareholders, esopPrograms } = deriveTotalsLineItems(sourceConfig);
 
-  const totalNfd = shareholders.reduce((s, i) => s + out(i), 0);
-  const totalFd = totalNfd + esopPrograms.reduce((s, i) => s + out(i), 0);
+  const totalNfd = shareholders.reduce((s, i) => s + i.outputTotal, 0);
+  const totalFd = totalNfd + esopPrograms.reduce((s, i) => s + i.outputTotal, 0);
 
   return (
     <div className="rounded-xl border-0 bg-transparent p-0 min-w-[280px]">
@@ -50,13 +63,13 @@ export function TotalsModule({ module, previousModule, displaySource }: TotalsMo
             {shareholders.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600 group relative">
                 <td className="h-8 py-0 pl-4 pr-4 align-middle tabular-nums text-left text-sm">
-                  {out(row)}
+                  {row.outputTotal}
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm">
-                  {totalNfd > 0 ? pct(out(row), totalNfd) : "0.00%"}
+                  {totalNfd > 0 ? pct(row.outputTotal, totalNfd) : "0.00%"}
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm">
-                  {totalFd > 0 ? pct(out(row), totalFd) : "0.00%"}
+                  {totalFd > 0 ? pct(row.outputTotal, totalFd) : "0.00%"}
                 </td>
               </tr>
             ))}
@@ -74,13 +87,13 @@ export function TotalsModule({ module, previousModule, displaySource }: TotalsMo
             {esopPrograms.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600 group relative">
                 <td className="h-8 py-0 pl-4 pr-4 align-middle tabular-nums text-left text-zinc-300 text-sm">
-                  {out(row)}
+                  {row.outputTotal}
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">
                   —
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm">
-                  {totalFd > 0 ? pct(out(row), totalFd) : "0.00%"}
+                  {totalFd > 0 ? pct(row.outputTotal, totalFd) : "0.00%"}
                 </td>
               </tr>
             ))}
