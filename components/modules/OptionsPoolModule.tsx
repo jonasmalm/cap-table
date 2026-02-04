@@ -69,18 +69,18 @@ export function OptionsPoolModule({ module, onUpdate, previousModule }: OptionsP
     [module.id, shareholders, esopPrograms, onUpdate]
   );
 
-  /** Persist full derived state so downstream modules (e.g. Totals) can read shareholders + esopPrograms. */
+  /** Persist full derived state so downstream modules (e.g. Totals) can read shareholders + esopPrograms.
+   *  Sync when we have derived data and the effect runs (initial load or when previous module's config changed). */
   useEffect(() => {
     if (!previousModule) return;
-    const stored = module.config ?? {};
-    const missingShareholders =
-      !Array.isArray(stored.shareholders) || stored.shareholders.length === 0;
-    if (missingShareholders && shareholders.length > 0) {
+    const hasDerivedData = shareholders.length > 0 || esopPrograms.length > 0;
+    if (hasDerivedData) {
       onUpdate(module.id, { shareholders, esopPrograms });
     }
-    // Intentionally omit shareholders/esopPrograms from deps to avoid running every render (new refs each time)
+    // previousModule?.config: when ShareholderModule (or any previous module) is edited, sync so Totals gets fresh data.
+    // Do not include module.config in deps or we'd re-run after our own onUpdate and loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previousModule?.id, module.id, shareholders.length, module.config, onUpdate]);
+  }, [previousModule?.id, previousModule?.config, module.id, onUpdate]);
 
   return (
     <div className="rounded-xl border-0 bg-transparent p-0 min-w-[120px]">
