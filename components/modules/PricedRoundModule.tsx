@@ -1,20 +1,336 @@
 "use client";
 
-import type { CanvasModule } from "@/types/modules";
+import { useState, useCallback, useEffect, useRef } from "react";
+import type {
+  CanvasModule,
+  LineItem,
+  ModuleLineItemsConfig,
+  ModuleConfig,
+  PricedRoundConfig,
+  PricedRoundRowConfig,
+} from "@/types/modules";
+import { defaultShareholderConfig } from "@/types/modules";
 
 interface PricedRoundModuleProps {
   module: CanvasModule;
+  onUpdate: (moduleId: string, config: ModuleConfig) => void;
+  previousModule?: CanvasModule | null;
 }
 
-export function PricedRoundModule({ module: _module }: PricedRoundModuleProps) {
+export function normalizePrevConfig(module: CanvasModule | null | undefined): ModuleLineItemsConfig {
+  const c = module?.config ?? {};
+  const def = defaultShareholderConfig();
+  return {
+    shareholders: Array.isArray(c.shareholders) ? c.shareholders : def.shareholders,
+    esopPrograms: Array.isArray(c.esopPrograms) ? c.esopPrograms : def.esopPrograms,
+  };
+}
+
+export function normalizePricedConfig(module: CanvasModule): PricedRoundConfig {
+  const c = (module.config ?? {}) as Partial<PricedRoundConfig>;
+  return {
+    shareholders: Array.isArray(c.shareholders) ? c.shareholders : [],
+    esopPrograms: Array.isArray(c.esopPrograms) ? c.esopPrograms : [],
+    valuationMode: c.valuationMode ?? "target-pre-money",
+    targetPreMoney: c.targetPreMoney ?? 5_000_000,
+    targetDilution: c.targetDilution ?? 0.20,
+    shareDecimals: c.shareDecimals ?? 2,
+    proRataBase: c.proRataBase ?? "non-fully-diluted",
+    rowConfigs: Array.isArray(c.rowConfigs) ? c.rowConfigs : [],
+  };
+}
+
+// ── Calculation engine ────────────────────────────────────────────────────────
+
+export interface CalcRow {
+  id: string;
+  label: string;
+  inputTotal: number;
+  proRata: boolean;
+  targetInvestment: number;
+  newShares: number;
+  actualInvestment: number;
+  outputTotal: number;
+}
+
+export interface CalcEsopRow {
+  id: string;
+  label: string;
+  inputTotal: number;
+  outputTotal: number;
+}
+
+export interface PricedRoundCalc {
+  sharePrice: number;
+  preMoneyActual: number;
+  totalInvested: number;
+  postMoney: number;
+  dilution: number;
+  rows: CalcRow[];
+  esopRows: CalcEsopRow[];
+}
+
+function roundTo(value: number, decimals: number): number {
+  const factor = Math.pow(10, decimals);
+  return Math.round(value * factor) / factor;
+}
+
+export function computePricedRound(
+  prevShareholders: LineItem[],
+  prevEsops: LineItem[],
+  cfg: PricedRoundConfig
+): PricedRoundCalc {
+  const totalNfd = prevShareholders.reduce((s, i) => s + i.outputTotal, 0);
+  const totalFd = totalNfd + prevEsops.reduce((s, i) => s + i.outputTotal, 0);
+  // Pro-rata ownership base (NFD or FD per user setting)
+  const proRataBase = cfg.proRataBase === "fully-diluted" ? totalFd : totalNfd;
+
+  const zeroRows: CalcRow[] = prevShareholders.map((s) => ({
+    id: s.id, label: s.label, inputTotal: s.outputTotal,
+    proRata: false, targetInvestment: 0, newShares: 0, actualInvestment: 0, outputTotal: s.outputTotal,
+  }));
+  const zeroEsops: CalcEsopRow[] = prevEsops.map((e) => ({
+    id: e.id, label: e.label, inputTotal: e.outputTotal, outputTotal: e.outputTotal,
+  }));
+
+  if (proRataBase === 0 && totalFd === 0) {
+    return { sharePrice: 0, preMoneyActual: 0, totalInvested: 0, postMoney: 0, dilution: 0, rows: zeroRows, esopRows: zeroEsops };
+  }
+
+  const resolvedRows = prevShareholders.map((sh) => {
+    const rc = cfg.rowConfigs.find((r) => r.id === sh.id) ?? { id: sh.id, proRata: false, targetInvestment: 0 };
+    return { sh, rc };
+  });
+
+  const fixedTotal = resolvedRows.reduce((s, { rc }) => s + (rc.proRata ? 0 : rc.targetInvestment), 0);
+
+  // Iterative pro-rata convergence (3 passes) — pro-rata ownership always uses proRataBase
+  const proRataTargets = resolvedRows.map(() => 0);
+  let totalInvestedIter = fixedTotal;
+  for (let iter = 0; iter < 3; iter++) {
+    resolvedRows.forEach(({ sh, rc }, i) => {
+      if (rc.proRata && proRataBase > 0) proRataTargets[i] = totalInvestedIter * (sh.outputTotal / proRataBase);
+    });
+    totalInvestedIter = fixedTotal + resolvedRows.reduce((s, { rc }, i) => s + (rc.proRata ? proRataTargets[i] : 0), 0);
+  }
+
+  // Share price — target-dilution always uses totalFd as denominator
+  let sharePrice: number;
+  if (cfg.valuationMode === "target-pre-money") {
+    sharePrice = proRataBase > 0 ? roundTo(cfg.targetPreMoney / proRataBase, cfg.shareDecimals) : 0;
+  } else {
+    const dilutionFrac = Math.max(0.001, cfg.targetDilution);
+    const targetPre = totalInvestedIter / dilutionFrac - totalInvestedIter;
+    sharePrice = totalFd > 0 ? roundTo(targetPre / totalFd, cfg.shareDecimals) : 0;
+  }
+
+  // Per-row values
+  const rows: CalcRow[] = resolvedRows.map(({ sh, rc }, i) => {
+    const resolved = rc.proRata ? proRataTargets[i] : rc.targetInvestment;
+    const newShares = sharePrice > 0 ? Math.floor(resolved / sharePrice) : 0;
+    const actualInvestment = newShares * sharePrice;
+    return {
+      id: sh.id, label: sh.label, inputTotal: sh.outputTotal,
+      proRata: rc.proRata, targetInvestment: resolved, newShares, actualInvestment,
+      outputTotal: sh.outputTotal + newShares,
+    };
+  });
+
+  const esopRows: CalcEsopRow[] = prevEsops.map((e) => ({
+    id: e.id, label: e.label, inputTotal: e.outputTotal, outputTotal: e.outputTotal,
+  }));
+
+  const totalInvested = rows.reduce((s, r) => s + r.actualInvestment, 0);
+  // Pre-money uses proRataBase (consistent with share price in pre-money mode)
+  const preMoneyActual = proRataBase * sharePrice;
+  // Post-money and dilution always FD-based
+  const postMoney = totalFd * sharePrice + totalInvested;
+  const dilution = postMoney > 0 ? totalInvested / postMoney : 0;
+
+  return { sharePrice, preMoneyActual, totalInvested, postMoney, dilution, rows, esopRows };
+}
+
+// ── Formatting ────────────────────────────────────────────────────────────────
+
+export function fmtMoney(value: number, decimals: number): string {
+  if (value === 0) return "—";
+  return value.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
+
+// ── Formatted currency input (shows $x,xxx when blurred, raw number when focused) ──
+
+function CurrencyInput({
+  value,
+  decimals,
+  onChange,
+  className,
+  ariaLabel,
+}: {
+  value: number;
+  decimals: number;
+  onChange: (v: number) => void;
+  className?: string;
+  ariaLabel?: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+
   return (
-    <div className="rounded-xl border border-zinc-700 bg-zinc-800/80 p-5 shadow-lg min-w-[320px]">
-      <h3 className="text-sm font-semibold uppercase tracking-wider text-zinc-400 mb-3">
-        Priced round
-      </h3>
-      <p className="text-zinc-500 text-sm">
-        Configure round name, pre-money valuation, amount raised, and investors. (Coming soon.)
-      </p>
+    <input
+      type="text"
+      value={editing ? draft : fmtMoney(value, decimals)}
+      onFocus={() => { setDraft(String(value)); setEditing(true); }}
+      onBlur={() => {
+        const parsed = parseFloat(draft.replace(/[^0-9.]/g, "")) || 0;
+        onChange(Math.max(0, parsed));
+        setEditing(false);
+      }}
+      onChange={(e) => setDraft(e.target.value)}
+      onPointerDown={(e) => e.stopPropagation()}
+      className={className}
+      aria-label={ariaLabel}
+    />
+  );
+}
+
+// ── Component ─────────────────────────────────────────────────────────────────
+
+export function PricedRoundModule({ module, onUpdate, previousModule }: PricedRoundModuleProps) {
+  const prevConfig = normalizePrevConfig(previousModule ?? null);
+  const cfg = normalizePricedConfig(module);
+  const calc = computePricedRound(prevConfig.shareholders, prevConfig.esopPrograms, cfg);
+
+  // Persist derived line items downstream
+  const lastWrittenRef = useRef("");
+  useEffect(() => {
+    if (!previousModule) return;
+    const shareholders: LineItem[] = calc.rows.map((r) => ({
+      id: r.id, type: "shares", label: r.label,
+      inputTotal: r.inputTotal, change: r.newShares, outputTotal: r.outputTotal,
+    }));
+    const esopPrograms: LineItem[] = calc.esopRows.map((r) => ({
+      id: r.id, type: "esop", label: r.label,
+      inputTotal: r.inputTotal, change: 0, outputTotal: r.outputTotal,
+    }));
+    const payload = JSON.stringify({ shareholders, esopPrograms });
+    if (payload === lastWrittenRef.current) return;
+    lastWrittenRef.current = payload;
+    onUpdate(module.id, { ...cfg, shareholders, esopPrograms });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previousModule?.config, module.config, module.id, onUpdate]);
+
+  const updateRowConfig = useCallback(
+    (id: string, patch: Partial<PricedRoundRowConfig>) => {
+      const existing = cfg.rowConfigs.find((r) => r.id === id) ?? { id, proRata: false, targetInvestment: 0 };
+      const updated = { ...existing, ...patch };
+      const next = cfg.rowConfigs.some((r) => r.id === id)
+        ? cfg.rowConfigs.map((r) => (r.id === id ? updated : r))
+        : [...cfg.rowConfigs, updated];
+      onUpdate(module.id, { ...cfg, rowConfigs: next });
+    },
+    [module.id, cfg, onUpdate]
+  );
+
+  const totalNewSharesNfd = calc.rows.reduce((s, r) => s + r.newShares, 0);
+  const totalActualNfd = calc.rows.reduce((s, r) => s + r.actualInvestment, 0);
+  const d = cfg.shareDecimals;
+
+  const inputCellClass =
+    "input-cell w-28 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200";
+
+  return (
+    <div className="rounded-xl border-0 bg-transparent p-0 min-w-[380px]">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr className="h-9 border-b border-zinc-600 text-zinc-400 text-right">
+              <th className="h-9 py-0 pl-4 pr-2 align-middle font-medium text-sm text-center w-16">Pro-rata</th>
+              <th className="h-9 py-0 pr-4 align-middle font-medium text-sm w-32">Target investment</th>
+              <th className="h-9 py-0 pr-4 align-middle font-medium text-sm w-24">New shares</th>
+              <th className="h-9 py-0 pr-4 align-middle font-medium text-sm w-32">Actual investment</th>
+            </tr>
+          </thead>
+          <tbody className="text-zinc-200">
+            {calc.rows.map((row) => {
+              const rc = cfg.rowConfigs.find((r) => r.id === row.id) ?? { id: row.id, proRata: false, targetInvestment: 0 };
+              return (
+                <tr key={row.id} className="h-8 border-b border-zinc-600">
+                  <td className="h-8 py-0 pl-4 pr-2 align-middle text-center">
+                    <input
+                      type="checkbox"
+                      checked={row.proRata}
+                      onChange={(e) => updateRowConfig(row.id, { proRata: e.target.checked })}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className="w-3.5 h-3.5 rounded border-zinc-500 bg-zinc-800 accent-zinc-400 cursor-pointer"
+                      aria-label={`Pro-rata for ${row.label}`}
+                    />
+                  </td>
+                  <td className="h-8 py-0 pr-4 align-middle text-right">
+                    {row.proRata ? (
+                      <span className="tabular-nums text-zinc-500 text-sm">
+                        {row.targetInvestment > 0 ? fmtMoney(row.targetInvestment, d) : "—"}
+                      </span>
+                    ) : (
+                      <CurrencyInput
+                        value={rc.targetInvestment}
+                        decimals={d}
+                        onChange={(v) => updateRowConfig(row.id, { targetInvestment: v })}
+                        className={inputCellClass}
+                        ariaLabel={`Target investment for ${row.label}`}
+                      />
+                    )}
+                  </td>
+                  <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+                    {row.newShares > 0 ? row.newShares.toLocaleString() : "—"}
+                  </td>
+                  <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+                    {fmtMoney(row.actualInvestment, d)}
+                  </td>
+                </tr>
+              );
+            })}
+
+            {/* NFD subtotal */}
+            <tr className="h-9 border-b border-zinc-600 bg-zinc-700/30 font-medium">
+              <td />
+              <td />
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+                {totalNewSharesNfd > 0 ? totalNewSharesNfd.toLocaleString() : "—"}
+              </td>
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+                {fmtMoney(totalActualNfd, d)}
+              </td>
+            </tr>
+
+            {/* ESOP rows (pass-through) */}
+            {calc.esopRows.map((row) => (
+              <tr key={row.id} className="h-8 border-b border-zinc-600">
+                <td className="h-8 py-0 pl-4 pr-2 align-middle text-center text-zinc-600 text-sm">—</td>
+                <td className="h-8 py-0 pr-4 align-middle text-right text-zinc-600 text-sm">—</td>
+                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-600 text-sm">—</td>
+                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-600 text-sm">—</td>
+              </tr>
+            ))}
+
+            {/* FD total */}
+            <tr className="h-9 bg-zinc-700/40 font-medium">
+              <td />
+              <td />
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+                {totalNewSharesNfd > 0 ? totalNewSharesNfd.toLocaleString() : "—"}
+              </td>
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+                {fmtMoney(calc.totalInvested, d)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

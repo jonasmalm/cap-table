@@ -2,8 +2,8 @@
 
 import { Fragment } from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import type { CanvasModule, ModuleTypeId } from "@/types/modules";
-import { ModuleRenderer } from "./modules";
+import type { CanvasModule, ModuleTypeId, ModuleConfig } from "@/types/modules";
+import { ModuleRenderer, ModuleSettingsRenderer } from "./modules";
 import { DropSlot } from "./DropSlot";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 
@@ -49,10 +49,7 @@ const MODULE_HEADER_LABELS: Record<ModuleTypeId, string> = {
 
 interface CanvasProps {
   modules: CanvasModule[];
-  onUpdateModule?: (
-    moduleId: string,
-    config: Partial<import("@/types/modules").ModuleLineItemsConfig>
-  ) => void;
+  onUpdateModule?: (moduleId: string, config: ModuleConfig) => void;
 }
 
 function DraggableModuleCard({
@@ -134,12 +131,26 @@ function getDisplaySourceForTotals(
   return null;
 }
 
+/**
+ * Find the most recent module that actually stores line item data (skips Totals,
+ * which derive their display from another source and don't persist line items).
+ */
+function getPreviousDataModule(
+  modules: CanvasModule[],
+  currentIndex: number
+): CanvasModule | null {
+  for (let i = currentIndex - 1; i >= 0; i--) {
+    if (modules[i].type !== "totals") return modules[i];
+  }
+  return null;
+}
+
 export function Canvas({ modules, onUpdateModule }: CanvasProps) {
   const shareholder = modules[0];
   const rest = modules.slice(1);
 
   return (
-    <div className="flex-1 min-h-0 relative">
+    <div className="flex-1 min-h-0 relative overflow-hidden">
       <TransformWrapper
         initialScale={1}
         minScale={0.25}
@@ -157,37 +168,46 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
       >
         <TransformComponent
           wrapperClass="!w-full !h-full"
-          contentClass="!w-full !h-full flex flex-col items-center pt-12 pb-24 overflow-x-auto"
+          contentClass="!w-full !h-full flex flex-col items-center pt-12 pb-24"
         >
           <div className="w-full max-w-full flex-shrink-0 px-4">
             <DeleteDropZone />
           </div>
           <div className="flex flex-row items-stretch gap-0 min-w-max px-4">
             {shareholder && (
-              <FixedModuleCard isOnlyModule={rest.length === 0}>
-                <ModuleRenderer
-                  module={shareholder}
-                  onUpdate={onUpdateModule}
-                />
-              </FixedModuleCard>
+              <div className="flex flex-col justify-end">
+                <FixedModuleCard isOnlyModule={rest.length === 0}>
+                  <ModuleRenderer
+                    module={shareholder}
+                    onUpdate={onUpdateModule}
+                  />
+                </FixedModuleCard>
+              </div>
             )}
             <DropSlot index={1} />
             {rest.map((mod, i) => {
-              const previousModule = i === 0 ? shareholder ?? null : rest[i - 1];
+              const previousModule = getPreviousDataModule(modules, i + 1);
               const displaySource =
                 mod.type === "totals"
                   ? getDisplaySourceForTotals(modules, i + 1)
                   : previousModule;
               return (
                 <Fragment key={mod.id}>
-                  <DraggableModuleCard module={mod} isLastModule={i === rest.length - 1}>
-                    <ModuleRenderer
+                  <div className="flex flex-col justify-end">
+                    <ModuleSettingsRenderer
                       module={mod}
                       onUpdate={onUpdateModule}
                       previousModule={previousModule}
-                      displaySource={displaySource}
                     />
-                  </DraggableModuleCard>
+                    <DraggableModuleCard module={mod} isLastModule={i === rest.length - 1}>
+                      <ModuleRenderer
+                        module={mod}
+                        onUpdate={onUpdateModule}
+                        previousModule={previousModule}
+                        displaySource={displaySource}
+                      />
+                    </DraggableModuleCard>
+                  </div>
                   <DropSlot index={i + 2} />
                 </Fragment>
               );

@@ -9,7 +9,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import type { CanvasModule, ModuleTypeId, ModuleLineItemsConfig } from "@/types/modules";
+import type { CanvasModule, ModuleTypeId, ModuleConfig } from "@/types/modules";
 import { getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { ModulePalette } from "@/components/ModulePalette";
 import { Canvas, DELETE_ZONE_ID } from "@/components/Canvas";
@@ -99,7 +99,7 @@ export default function Home() {
   );
 
   const handleUpdateModule = useCallback(
-    (moduleId: string, config: Partial<ModuleLineItemsConfig>) => {
+    (moduleId: string, config: ModuleConfig) => {
       setModules((prev) =>
         prev.map((m) =>
           m.id === moduleId

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, Fragment } from "react";
-import type { CanvasModule, LineItem, ModuleLineItemsConfig } from "@/types/modules";
+import type { CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig } from "@/types/modules";
 import {
   createLineItem,
   defaultShareholderConfig,
@@ -9,7 +9,7 @@ import {
 
 interface ShareholderModuleProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: Partial<ModuleLineItemsConfig>) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig) => void;
 }
 
 function normalizeConfig(module: CanvasModule): ModuleLineItemsConfig {

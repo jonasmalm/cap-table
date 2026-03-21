@@ -12,12 +12,39 @@ export interface LineItem {
   outputTotal: number;
 }
 
+/** Wide config type used in onUpdate callbacks — all modules share the base line items, extra fields are preserved. */
+export type ModuleConfig = Partial<ModuleLineItemsConfig> & Record<string, unknown>;
+
 /** Config shared by all modules: at least line items. Other modules add e.g. valuations, share price, discount. */
 export interface ModuleLineItemsConfig {
   /** Shareholder rows (type 'shares'), ordered. */
   shareholders: LineItem[];
   /** ESOP program rows (type 'esop'), ordered. */
   esopPrograms: LineItem[];
+}
+
+export type ValuationMode = "target-pre-money" | "target-dilution";
+export type ProRataBase = "fully-diluted" | "non-fully-diluted";
+
+export interface PricedRoundRowConfig {
+  /** Matches the shareholder LineItem id from previousModule. */
+  id: string;
+  proRata: boolean;
+  /** Target investment in currency units; only used when proRata is false. */
+  targetInvestment: number;
+}
+
+export interface PricedRoundConfig extends ModuleLineItemsConfig {
+  valuationMode: ValuationMode;
+  /** Pre-money valuation in currency units. Used when valuationMode is "target-pre-money". */
+  targetPreMoney: number;
+  /** Dilution fraction 0–1 (e.g. 0.20 = 20%). Used when valuationMode is "target-dilution". */
+  targetDilution: number;
+  /** Decimal places for share price (0–4). Default 2. */
+  shareDecimals: number;
+  proRataBase: ProRataBase;
+  /** Per-shareholder row settings (ESOP rows never have pro-rata or investment). */
+  rowConfigs: PricedRoundRowConfig[];
 }
 
 export type ModuleTypeId =
@@ -79,6 +106,17 @@ export function getDefaultConfig(type: ModuleTypeId): CanvasModule["config"] {
   switch (type) {
     case "shareholder":
       return defaultShareholderConfig() as CanvasModule["config"];
+    case "priced-round":
+      return {
+        shareholders: [],
+        esopPrograms: [],
+        valuationMode: "target-pre-money" as ValuationMode,
+        targetPreMoney: 5_000_000,
+        targetDilution: 0.20,
+        shareDecimals: 2,
+        proRataBase: "non-fully-diluted" as ProRataBase,
+        rowConfigs: [],
+      } as CanvasModule["config"];
     default:
       return { shareholders: [], esopPrograms: [] } as CanvasModule["config"];
   }

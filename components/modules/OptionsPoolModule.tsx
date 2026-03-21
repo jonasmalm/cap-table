@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect } from "react";
-import type { CanvasModule, LineItem, ModuleLineItemsConfig } from "@/types/modules";
+import type { CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig } from "@/types/modules";
 import { defaultShareholderConfig } from "@/types/modules";
 
 interface OptionsPoolModuleProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: Partial<ModuleLineItemsConfig>) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
 }
 
