@@ -5,7 +5,13 @@ import { ShareholderModule } from "./ShareholderModule";
 import { PricedRoundModule } from "./PricedRoundModule";
 import { PricedRoundSettings } from "./PricedRoundSettings";
 import { OptionsPoolModule } from "./OptionsPoolModule";
+import { OptionsPoolSettings } from "./OptionsPoolSettings";
 import { TotalsModule } from "./TotalsModule";
+
+export interface ConnectingState {
+  esopModuleId: string;
+  autoTargetIndex: number;
+}
 
 interface ModuleRendererProps {
   module: CanvasModule;
@@ -13,10 +19,27 @@ interface ModuleRendererProps {
   previousModule?: CanvasModule | null;
   /** For Totals: the module whose output to display (skips back over other Totals). */
   displaySource?: CanvasModule | null;
+  allModules?: CanvasModule[];
+}
+
+interface ModuleSettingsRendererProps {
+  module: CanvasModule;
+  onUpdate?: (moduleId: string, config: ModuleConfig) => void;
+  previousModule?: CanvasModule | null;
+  allModules?: CanvasModule[];
+  onStartConnecting?: (esopModuleId: string, autoTargetIndex: number) => void;
+  connectingState?: ConnectingState | null;
 }
 
 /** Renders settings above the module card (null for modules with no settings). */
-export function ModuleSettingsRenderer({ module, onUpdate, previousModule }: Omit<ModuleRendererProps, "displaySource">) {
+export function ModuleSettingsRenderer({
+  module,
+  onUpdate,
+  previousModule,
+  allModules = [],
+  onStartConnecting,
+  connectingState,
+}: ModuleSettingsRendererProps) {
   if (module.type === "priced-round") {
     return (
       <PricedRoundSettings
@@ -26,10 +49,28 @@ export function ModuleSettingsRenderer({ module, onUpdate, previousModule }: Omi
       />
     );
   }
+  if (module.type === "options-pool") {
+    return (
+      <OptionsPoolSettings
+        module={module}
+        onUpdate={onUpdate ?? (() => {})}
+        previousModule={previousModule ?? null}
+        allModules={allModules}
+        onStartConnecting={onStartConnecting ?? (() => {})}
+        connectingState={connectingState ?? null}
+      />
+    );
+  }
   return null;
 }
 
-export function ModuleRenderer({ module, onUpdate, previousModule, displaySource }: ModuleRendererProps) {
+export function ModuleRenderer({
+  module,
+  onUpdate,
+  previousModule,
+  displaySource,
+  allModules = [],
+}: ModuleRendererProps) {
   switch (module.type) {
     case "shareholder":
       return (
@@ -52,6 +93,7 @@ export function ModuleRenderer({ module, onUpdate, previousModule, displaySource
           module={module}
           onUpdate={onUpdate ?? (() => {})}
           previousModule={previousModule ?? null}
+          allModules={allModules}
         />
       );
     case "totals":

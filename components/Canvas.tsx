@@ -1,9 +1,10 @@
 "use client";
 
-import { Fragment, useRef, useCallback, useEffect } from "react";
+import { Fragment, useRef, useCallback, useEffect, useState } from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem } from "@/types/modules";
+import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem, OptionsPoolAutoTarget } from "@/types/modules";
 import { ModuleRenderer, ModuleSettingsRenderer } from "./modules";
+import type { ConnectingState } from "./modules";
 import { DropSlot } from "./DropSlot";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 
@@ -56,39 +57,48 @@ function DraggableModuleCard({
   module,
   children,
   isLastModule,
+  connectingHighlight,
+  onConnectClick,
 }: {
   module: CanvasModule;
   children: React.ReactNode;
   isLastModule: boolean;
+  connectingHighlight?: boolean;
+  onConnectClick?: () => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: module.id,
     data: { type: "module" as const, id: module.id },
   });
 
-  // All draggable modules (non-shareholder) share the same header style with title + drag handle
   const headerTitle = MODULE_HEADER_LABELS[module.type];
-
-  // No left padding (tables align); right padding only on rightmost module
   const contentPaddingClass = isLastModule ? "pl-0 pr-4 pt-4 pb-4" : "pl-0 pr-0 pt-4 pb-4";
 
   return (
     <div
       ref={setNodeRef}
-      className={`flex flex-col rounded-xl border border-zinc-700 bg-zinc-800/80 shadow-lg flex-shrink-0 ${
+      data-module-card-id={module.id}
+      className={`flex flex-col rounded-xl border bg-zinc-800/80 shadow-lg flex-shrink-0 transition-colors ${
         isDragging ? "opacity-60" : ""
+      } ${connectingHighlight
+          ? "border-zinc-400 ring-2 ring-zinc-400/50 cursor-pointer"
+          : "border-zinc-700"
       }`}
+      onClick={connectingHighlight ? onConnectClick : undefined}
     >
       <div
-        {...listeners}
-        {...attributes}
-        className={`${moduleHeaderBarClass} justify-between touch-none cursor-grab active:cursor-grabbing cap-table-interactive`}
-        aria-label="Drag to reorder"
+        {...(connectingHighlight ? {} : listeners)}
+        {...(connectingHighlight ? {} : attributes)}
+        className={`${moduleHeaderBarClass} justify-between ${connectingHighlight ? "cursor-pointer" : "touch-none cursor-grab active:cursor-grabbing"} cap-table-interactive`}
+        aria-label={connectingHighlight ? "Click to connect" : "Drag to reorder"}
       >
         <span className="text-zinc-500 text-xs font-medium uppercase tracking-wider">
           {headerTitle}
         </span>
-        <span className="text-zinc-500 text-xs">⋮⋮</span>
+        {!connectingHighlight && <span className="text-zinc-500 text-xs">⋮⋮</span>}
+        {connectingHighlight && (
+          <span className="text-zinc-400 text-xs font-medium">connect →</span>
+        )}
       </div>
       <div className={`${contentPaddingClass} cap-table-interactive`}>{children}</div>
     </div>
@@ -102,17 +112,34 @@ import React from "react";
 
 const FixedModuleCard = React.forwardRef<
   HTMLDivElement,
-  { children: React.ReactNode; isOnlyModule: boolean }
->(function FixedModuleCard({ children, isOnlyModule }, ref) {
-  // Left padding (table inset from container); right padding only when also the rightmost/only module
+  {
+    children: React.ReactNode;
+    isOnlyModule: boolean;
+    moduleId: string;
+    connectingHighlight?: boolean;
+    onConnectClick?: () => void;
+  }
+>(function FixedModuleCard({ children, isOnlyModule, moduleId, connectingHighlight, onConnectClick }, ref) {
   const contentPaddingClass = isOnlyModule ? "pl-4 pr-4 pt-4 pb-4" : "pl-4 pr-0 pt-4 pb-4";
 
   return (
-    <div ref={ref} className="flex flex-col rounded-xl border border-zinc-700 bg-zinc-800/80 shadow-lg flex-shrink-0">
-      <div className={`${moduleHeaderBarClass} cap-table-interactive`}>
+    <div
+      ref={ref}
+      data-module-card-id={moduleId}
+      className={`flex flex-col rounded-xl border bg-zinc-800/80 shadow-lg flex-shrink-0 transition-colors ${
+        connectingHighlight
+          ? "border-zinc-400 ring-2 ring-zinc-400/50 cursor-pointer"
+          : "border-zinc-700"
+      }`}
+      onClick={connectingHighlight ? onConnectClick : undefined}
+    >
+      <div className={`${moduleHeaderBarClass} cap-table-interactive ${connectingHighlight ? "cursor-pointer" : ""}`}>
         <span className="text-zinc-500 text-xs font-medium uppercase tracking-wider">
           {MODULE_HEADER_LABELS.shareholder}
         </span>
+        {connectingHighlight && (
+          <span className="text-zinc-400 text-xs font-medium">connect →</span>
+        )}
       </div>
       <div className={`${contentPaddingClass} cap-table-interactive`}>{children}</div>
     </div>
@@ -144,6 +171,30 @@ function getPreviousDataModule(
   return null;
 }
 
+/** Collect all (esopModuleId, autoTargetIndex, connectedModuleId) connections for SVG lines. */
+interface Connection {
+  fromModuleId: string;
+  toModuleId: string;
+}
+
+function collectConnections(modules: CanvasModule[]): Connection[] {
+  const result: Connection[] = [];
+  for (const mod of modules) {
+    if (mod.type !== "options-pool") continue;
+    const autoTargets = Array.isArray(mod.config?.autoTargets)
+      ? (mod.config!.autoTargets as OptionsPoolAutoTarget[])
+      : [];
+    const connectedIds = new Set<string>();
+    for (const t of autoTargets) {
+      if (t.connectedModuleId && !connectedIds.has(t.connectedModuleId)) {
+        connectedIds.add(t.connectedModuleId);
+        result.push({ fromModuleId: mod.id, toModuleId: t.connectedModuleId });
+      }
+    }
+  }
+  return result;
+}
+
 export function Canvas({ modules, onUpdateModule }: CanvasProps) {
   const shareholder = modules[0];
   const rest = modules.slice(1);
@@ -152,13 +203,22 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
   const moduleCardRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
 
+  // Connection selection state
+  const [connectingState, setConnectingState] = useState<ConnectingState | null>(null);
+
+  // Refs for each module column (keyed by module id) — kept for potential X-centering use
+  const moduleColRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  const [svgLines, setSvgLines] = useState<{ x1: number; x2: number; cardBottom: number; dropY: number }[]>([]);
+  const modulesRowRef = useRef<HTMLDivElement>(null);
+  // Tracks the current zoom scale so measurements can be converted from viewport → local SVG space
+  const scaleRef = useRef(1);
+
   const updateFrozenColumn = useCallback((scale = 1) => {
     if (!moduleCardRef.current || !canvasContainerRef.current || !overlayRef.current) return;
     const cardRect = moduleCardRef.current.getBoundingClientRect();
     const canvasRect = canvasContainerRef.current.getBoundingClientRect();
-    // Name column starts ~49px from the card's left edge (1px border + 16px pl-4 + 32px w-8 insert zone)
     const nameColLeft = cardRect.left + 49 * scale;
-    // Trigger early by the overlay's pl-4 (16px) so the name text position matches on activation
     const visible = nameColLeft < canvasRect.left + 16 * scale;
     overlayRef.current.style.display = visible ? "flex" : "none";
     overlayRef.current.style.top = `${cardRect.top - canvasRect.top}px`;
@@ -169,11 +229,111 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
     updateFrozenColumn();
   }, [updateFrozenColumn]);
 
+  // Escape key cancels connecting mode
+  useEffect(() => {
+    if (!connectingState) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setConnectingState(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [connectingState]);
+
+  const DROP_DEPTH = 18;
+
+  // Recompute SVG lines imperatively. getBoundingClientRect() returns viewport-space coords;
+  // dividing by scale converts them to local SVG coords (inside the TransformComponent).
+  // Integer rounding prevents float noise from triggering re-renders.
+  const recomputeSvgLines = useCallback(() => {
+    const connections = collectConnections(modules);
+    const container = modulesRowRef.current;
+
+    if (connections.length === 0 || !container) {
+      setSvgLines((prev) => (prev.length === 0 ? prev : []));
+      return;
+    }
+
+    const containerRect = container.getBoundingClientRect();
+    const s = scaleRef.current;
+
+    const next: { x1: number; x2: number; cardBottom: number; dropY: number }[] = [];
+    for (const conn of connections) {
+      const fromCard = container.querySelector(`[data-module-card-id="${conn.fromModuleId}"]`);
+      const toCard = container.querySelector(`[data-module-card-id="${conn.toModuleId}"]`);
+      if (!fromCard || !toCard) continue;
+      const fromRect = fromCard.getBoundingClientRect();
+      const toRect = toCard.getBoundingClientRect();
+      const x1 = Math.round((fromRect.left + fromRect.width / 2 - containerRect.left) / s);
+      const x2 = Math.round((toRect.left + toRect.width / 2 - containerRect.left) / s);
+      const cardBottom = Math.round((fromRect.bottom - containerRect.top) / s);
+      next.push({ x1, x2, cardBottom, dropY: cardBottom + DROP_DEPTH });
+    }
+
+    setSvgLines((prev) => {
+      if (
+        prev.length === next.length &&
+        prev.every(
+          (p, i) =>
+            p.x1 === next[i].x1 &&
+            p.x2 === next[i].x2 &&
+            p.cardBottom === next[i].cardBottom
+        )
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, [modules]);
+
+  // Re-run whenever modules change (covers settings changes, new connections, added modules)
+  useEffect(() => {
+    recomputeSvgLines();
+  }, [recomputeSvgLines]);
+
+  function handleStartConnecting(esopModuleId: string, autoTargetIndex: number) {
+    setConnectingState({ esopModuleId, autoTargetIndex });
+  }
+
+  function handleModuleConnectClick(targetModuleId: string) {
+    if (!connectingState || !onUpdateModule) return;
+    const esopMod = modules.find((m) => m.id === connectingState.esopModuleId);
+    if (!esopMod) return;
+    const autoTargets = Array.isArray(esopMod.config?.autoTargets)
+      ? ([...esopMod.config!.autoTargets] as OptionsPoolAutoTarget[])
+      : [];
+    const updated = autoTargets.map((t, i) =>
+      i === connectingState.autoTargetIndex ? { ...t, connectedModuleId: targetModuleId } : t
+    );
+    onUpdateModule(connectingState.esopModuleId, { ...esopMod.config, autoTargets: updated });
+    setConnectingState(null);
+  }
+
   const shareholders = (shareholder?.config?.shareholders ?? []) as LineItem[];
   const esopPrograms = (shareholder?.config?.esopPrograms ?? []) as LineItem[];
 
+  const isConnecting = connectingState !== null;
+
+  // Assign a ref callback for a module column
+  function colRef(moduleId: string) {
+    return (el: HTMLDivElement | null) => {
+      if (el) {
+        moduleColRefs.current.set(moduleId, el);
+      } else {
+        moduleColRefs.current.delete(moduleId);
+      }
+    };
+  }
+
   return (
     <div ref={canvasContainerRef} className="flex-1 min-h-0 relative overflow-hidden">
+      {/* Connecting mode backdrop hint */}
+      {isConnecting && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
+          <div className="bg-zinc-800 border border-zinc-600 rounded-lg px-4 py-2 text-xs text-zinc-300 shadow-lg">
+            Click a module to connect · <span className="text-zinc-500">Esc to cancel</span>
+          </div>
+        </div>
+      )}
       <TransformWrapper
         initialScale={1}
         minScale={0.25}
@@ -188,7 +348,11 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
           mode: "reset",
           excluded: ["input", "textarea"],
         }}
-        onTransformed={(_, state) => updateFrozenColumn(state.scale)}
+        onTransformed={(_, state) => {
+          scaleRef.current = state.scale;
+          updateFrozenColumn(state.scale);
+          recomputeSvgLines();
+        }}
       >
         <TransformComponent
           wrapperClass="!w-full !h-full"
@@ -197,13 +361,48 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
           <div className="w-full max-w-full flex-shrink-0 px-4">
             <DeleteDropZone />
           </div>
-          <div className="flex flex-row items-stretch gap-0 min-w-max px-4">
+          <div ref={modulesRowRef} className="relative flex flex-row items-stretch gap-0 min-w-max px-4">
+            {/* SVG connection lines — |_| U-shape from ESOP module down to connected module */}
+            {svgLines.length > 0 && (
+              <svg
+                className="absolute pointer-events-none"
+                style={{
+                  left: 0,
+                  top: 0,
+                  width: "100%",
+                  height: svgLines[0].dropY + 8,
+                  overflow: "visible",
+                }}
+                aria-hidden
+              >
+                {svgLines.map((line, i) => (
+                  <path
+                    key={i}
+                    d={`M ${line.x1} ${line.cardBottom} L ${line.x1} ${line.dropY} L ${line.x2} ${line.dropY} L ${line.x2} ${line.cardBottom}`}
+                    fill="none"
+                    stroke="rgb(52,211,153)"
+                    strokeDasharray="6 4"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ))}
+              </svg>
+            )}
+
             {shareholder && (
-              <div className="flex flex-col justify-end">
-                <FixedModuleCard ref={moduleCardRef} isOnlyModule={rest.length === 0}>
+              <div ref={colRef(shareholder.id)} className="flex flex-col justify-end">
+                <FixedModuleCard
+                  ref={moduleCardRef}
+                  moduleId={shareholder.id}
+                  isOnlyModule={rest.length === 0}
+                  connectingHighlight={isConnecting}
+                  onConnectClick={() => handleModuleConnectClick(shareholder.id)}
+                >
                   <ModuleRenderer
                     module={shareholder}
                     onUpdate={onUpdateModule}
+                    allModules={modules}
                   />
                 </FixedModuleCard>
               </div>
@@ -215,20 +414,32 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
                 mod.type === "totals"
                   ? getDisplaySourceForTotals(modules, i + 1)
                   : previousModule;
+              // During connecting mode, all modules except the ESOP module itself are connectable
+              const isEsopModule = isConnecting && mod.id === connectingState!.esopModuleId;
+              const isConnectable = isConnecting && !isEsopModule;
               return (
                 <Fragment key={mod.id}>
-                  <div className="flex flex-col justify-end">
+                  <div ref={colRef(mod.id)} className="flex flex-col justify-end">
                     <ModuleSettingsRenderer
                       module={mod}
                       onUpdate={onUpdateModule}
                       previousModule={previousModule}
+                      allModules={modules}
+                      onStartConnecting={handleStartConnecting}
+                      connectingState={connectingState}
                     />
-                    <DraggableModuleCard module={mod} isLastModule={i === rest.length - 1}>
+                    <DraggableModuleCard
+                      module={mod}
+                      isLastModule={i === rest.length - 1}
+                      connectingHighlight={isConnectable}
+                      onConnectClick={() => handleModuleConnectClick(mod.id)}
+                    >
                       <ModuleRenderer
                         module={mod}
                         onUpdate={onUpdateModule}
                         previousModule={previousModule}
                         displaySource={displaySource}
+                        allModules={modules}
                       />
                     </DraggableModuleCard>
                   </div>

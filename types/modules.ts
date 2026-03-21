@@ -47,6 +47,22 @@ export interface PricedRoundConfig extends ModuleLineItemsConfig {
   rowConfigs: PricedRoundRowConfig[];
 }
 
+export type OptionsPoolMode = "manual" | "automatic";
+
+export interface OptionsPoolAutoTarget {
+  /** ID of the ESOP program LineItem to control. */
+  esopProgramId: string;
+  /** Target fraction 0–1 (e.g. 0.10 = 10% f.d.). */
+  targetFdPct: number;
+  /** ID of the module whose output totals define the denominator. */
+  connectedModuleId: string | null;
+}
+
+export interface OptionsPoolConfig extends ModuleLineItemsConfig {
+  mode: OptionsPoolMode;
+  autoTargets: OptionsPoolAutoTarget[];
+}
+
 export type ModuleTypeId =
   | "shareholder"
   | "priced-round"
@@ -116,6 +132,13 @@ export function getDefaultConfig(type: ModuleTypeId): CanvasModule["config"] {
         shareDecimals: 2,
         proRataBase: "non-fully-diluted" as ProRataBase,
         rowConfigs: [],
+      } as CanvasModule["config"];
+    case "options-pool":
+      return {
+        shareholders: [],
+        esopPrograms: [],
+        mode: "manual" as OptionsPoolMode,
+        autoTargets: [],
       } as CanvasModule["config"];
     default:
       return { shareholders: [], esopPrograms: [] } as CanvasModule["config"];

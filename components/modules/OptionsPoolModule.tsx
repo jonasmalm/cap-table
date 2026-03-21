@@ -1,13 +1,21 @@
 "use client";
 
 import { useCallback, useEffect } from "react";
-import type { CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig } from "@/types/modules";
+import type {
+  CanvasModule,
+  LineItem,
+  ModuleLineItemsConfig,
+  ModuleConfig,
+  OptionsPoolAutoTarget,
+  OptionsPoolMode,
+} from "@/types/modules";
 import { defaultShareholderConfig } from "@/types/modules";
 
 interface OptionsPoolModuleProps {
   module: CanvasModule;
   onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
+  allModules?: CanvasModule[];
 }
 
 function normalizeConfig(module: CanvasModule | null | undefined): ModuleLineItemsConfig {
@@ -43,9 +51,73 @@ function mergeEsopLineItems(
   });
 }
 
-export function OptionsPoolModule({ module, onUpdate, previousModule }: OptionsPoolModuleProps) {
+/**
+ * Resolve the data source for a module: if it's a Totals module (which doesn't
+ * persist line items), walk back to find the last non-Totals module upstream.
+ */
+function resolveDataSource(moduleId: string, allModules: CanvasModule[]): CanvasModule | null {
+  const idx = allModules.findIndex((m) => m.id === moduleId);
+  if (idx === -1) return null;
+  if (allModules[idx].type !== "totals") return allModules[idx];
+  for (let i = idx - 1; i >= 0; i--) {
+    if (allModules[i].type !== "totals") return allModules[i];
+  }
+  return null;
+}
+
+/**
+ * Compute the required change so that the ESOP program reaches targetFdPct of
+ * total FD at the connected module. Returns the raw (possibly negative) delta —
+ * negative means the target % is already exceeded and shares can't be removed.
+ *
+ * Formula: E_new = targetFdPct * (totalFD - currentE) / (1 - targetFdPct)
+ * rawChange = round(E_new) - inputTotal
+ */
+function computeRawAutoChange(
+  target: OptionsPoolAutoTarget,
+  esopPrograms: LineItem[],
+  allModules: CanvasModule[]
+): number | null {
+  if (!target.connectedModuleId) return null;
+  const sourceMod = resolveDataSource(target.connectedModuleId, allModules);
+  if (!sourceMod?.config) return null;
+
+  const connShareholders = Array.isArray(sourceMod.config.shareholders)
+    ? (sourceMod.config.shareholders as LineItem[])
+    : [];
+  const connEsops = Array.isArray(sourceMod.config.esopPrograms)
+    ? (sourceMod.config.esopPrograms as LineItem[])
+    : [];
+
+  const totalFD =
+    connShareholders.reduce((s, r) => s + r.outputTotal, 0) +
+    connEsops.reduce((s, r) => s + r.outputTotal, 0);
+
+  const currentE =
+    connEsops.find((r) => r.id === target.esopProgramId)?.outputTotal ?? 0;
+
+  const { targetFdPct } = target;
+  if (targetFdPct <= 0 || targetFdPct >= 1) return null;
+
+  const eNew = (targetFdPct * (totalFD - currentE)) / (1 - targetFdPct);
+  const esopRow = esopPrograms.find((r) => r.id === target.esopProgramId);
+  const inputTotal = esopRow?.inputTotal ?? 0;
+  return Math.round(eNew) - inputTotal;
+}
+
+export function OptionsPoolModule({
+  module,
+  onUpdate,
+  previousModule,
+  allModules = [],
+}: OptionsPoolModuleProps) {
   const prevConfig = normalizeConfig(previousModule ?? null);
   const ourConfig = normalizeConfig(module);
+
+  const mode = (module.config?.mode as OptionsPoolMode) ?? "manual";
+  const autoTargets = Array.isArray(module.config?.autoTargets)
+    ? (module.config!.autoTargets as OptionsPoolAutoTarget[])
+    : [];
 
   const shareholders = passThroughLineItems(prevConfig.shareholders);
   const esopPrograms = mergeEsopLineItems(prevConfig.esopPrograms, ourConfig.esopPrograms);
@@ -77,10 +149,34 @@ export function OptionsPoolModule({ module, onUpdate, previousModule }: OptionsP
     if (hasDerivedData) {
       onUpdate(module.id, { shareholders, esopPrograms });
     }
-    // previousModule?.config: when ShareholderModule (or any previous module) is edited, sync so Totals gets fresh data.
-    // Do not include module.config in deps or we'd re-run after our own onUpdate and loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previousModule?.id, previousModule?.config, module.id, onUpdate]);
+
+  /** Automatic mode: recalculate ESOP changes when connected module's state changes. */
+  useEffect(() => {
+    if (mode !== "automatic" || autoTargets.length === 0 || allModules.length === 0) return;
+
+    let changed = false;
+    const nextEsops = esopPrograms.map((row) => {
+      const target = autoTargets.find((t) => t.esopProgramId === row.id);
+      if (!target) return row;
+      const rawChange = computeRawAutoChange(target, esopPrograms, allModules);
+      if (rawChange === null) return row;
+      // Clamp to 0 — we can't remove previously issued shares
+      const clampedChange = Math.max(0, rawChange);
+      if (clampedChange === row.change) return row;
+      changed = true;
+      return { ...row, change: clampedChange, outputTotal: row.inputTotal + clampedChange };
+    });
+
+    if (changed) {
+      onUpdate(module.id, { shareholders, esopPrograms: nextEsops });
+    }
+    // Re-run when allModules changes (connected module outputs update)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, allModules, module.id]);
+
+  const isAutomatic = mode === "automatic";
 
   return (
     <div className="rounded-xl border-0 bg-transparent p-0 min-w-[120px]">
@@ -106,25 +202,52 @@ export function OptionsPoolModule({ module, onUpdate, previousModule }: OptionsP
                 {sumChangeNfd}
               </td>
             </tr>
-            {esopPrograms.map((row, i) => (
-              <tr key={row.id} className="h-8 border-b border-zinc-600 group relative">
-                <td className="h-8 py-0 pl-4 pr-4 align-middle text-right">
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
-                    value={row.change}
-                    onChange={(e) => {
-                      const v = Math.max(0, Math.floor(Number(e.target.value) || 0));
-                      updateEsopChange(i, v);
-                    }}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                    aria-label={`New options for ${row.label}`}
-                  />
-                </td>
-              </tr>
-            ))}
+            {esopPrograms.map((row, i) => {
+              const autoTarget = isAutomatic
+                ? autoTargets.find((t) => t.esopProgramId === row.id)
+                : undefined;
+              const isAutoRow = autoTarget != null;
+              const rawChange = isAutoRow
+                ? computeRawAutoChange(autoTarget!, esopPrograms, allModules)
+                : null;
+              // Infeasible = connected but target %fd is already exceeded by existing shares
+              const isInfeasible = rawChange !== null && rawChange < 0;
+              return (
+                <tr key={row.id} className="h-8 border-b border-zinc-600 group relative">
+                  <td className="h-8 py-0 pl-4 pr-4 align-middle text-right">
+                    {isAutoRow ? (
+                      <span className="flex items-center justify-end gap-1 w-full h-7">
+                        {isInfeasible && (
+                          <span
+                            title="Target % fd is already exceeded — cannot reduce existing shares"
+                            className="text-red-400 text-xs leading-none cursor-default"
+                          >
+                            ⚠
+                          </span>
+                        )}
+                        <span className={`text-sm tabular-nums leading-7 ${isInfeasible ? "text-red-400" : "text-zinc-400"}`}>
+                          {row.change}
+                        </span>
+                      </span>
+                    ) : (
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={row.change}
+                        onChange={(e) => {
+                          const v = Math.max(0, Math.floor(Number(e.target.value) || 0));
+                          updateEsopChange(i, v);
+                        }}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        aria-label={`New options for ${row.label}`}
+                      />
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
             <tr className="h-9 bg-zinc-700/40 font-medium">
               <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
                 {sumChangeFd}
