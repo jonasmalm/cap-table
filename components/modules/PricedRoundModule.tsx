@@ -68,6 +68,7 @@ export interface PricedRoundCalc {
   dilution: number;
   rows: CalcRow[];
   esopRows: CalcEsopRow[];
+  proRataError?: string;
 }
 
 function roundTo(value: number, decimals: number): number {
@@ -104,14 +105,29 @@ export function computePricedRound(
 
   const fixedTotal = resolvedRows.reduce((s, { rc }) => s + (rc.proRata ? 0 : rc.targetInvestment), 0);
 
-  // Iterative pro-rata convergence (3 passes) — pro-rata ownership always uses proRataBase
+  // Guard: sum of pro-rata ownership fractions must be < 1
+  const proRataFractionSum = resolvedRows.reduce(
+    (s, { sh, rc }) => s + (rc.proRata && proRataBase > 0 ? sh.outputTotal / proRataBase : 0),
+    0
+  );
+
+  if (proRataFractionSum >= 1) {
+    const errorMsg = resolvedRows.some(({ sh, rc }) => rc.proRata && proRataBase > 0 && sh.outputTotal >= proRataBase)
+      ? "Pro-rata cannot be enabled for a 100% shareholder — it would require infinite capital."
+      : "At least one shareholder with shares must not take pro-rata.";
+    return { sharePrice: 0, preMoneyActual: 0, totalInvested: 0, postMoney: 0, dilution: 0, rows: zeroRows, esopRows: zeroEsops, proRataError: errorMsg };
+  }
+
+  // Iterative pro-rata convergence — re-run until stable
   const proRataTargets = resolvedRows.map(() => 0);
   let totalInvestedIter = fixedTotal;
-  for (let iter = 0; iter < 3; iter++) {
+  for (let iter = 0; iter < 1000; iter++) {
     resolvedRows.forEach(({ sh, rc }, i) => {
       if (rc.proRata && proRataBase > 0) proRataTargets[i] = totalInvestedIter * (sh.outputTotal / proRataBase);
     });
-    totalInvestedIter = fixedTotal + resolvedRows.reduce((s, { rc }, i) => s + (rc.proRata ? proRataTargets[i] : 0), 0);
+    const nextTotal = fixedTotal + resolvedRows.reduce((s, { rc }, i) => s + (rc.proRata ? proRataTargets[i] : 0), 0);
+    if (Math.abs(nextTotal - totalInvestedIter) < 1e-6) { totalInvestedIter = nextTotal; break; }
+    totalInvestedIter = nextTotal;
   }
 
   // Share price — target-dilution always uses totalFd as denominator
@@ -244,7 +260,12 @@ export function PricedRoundModule({ module, onUpdate, previousModule }: PricedRo
     "input-cell w-28 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200";
 
   return (
-    <div className="rounded-xl border-0 bg-transparent p-0 min-w-[380px]">
+    <div className="relative rounded-xl border-0 bg-transparent p-0 min-w-[380px]">
+      {calc.proRataError && (
+        <div className="absolute bottom-[calc(100%+1rem)] left-0 right-0 z-20 flex items-center h-10 px-3 rounded-t-xl bg-amber-900 border border-amber-700 text-amber-400 text-xs">
+          {calc.proRataError}
+        </div>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full text-sm border-collapse">
           <thead>
@@ -263,7 +284,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule }: PricedRo
                   <td className="h-8 py-0 pl-4 pr-2 align-middle text-center">
                     <input
                       type="checkbox"
-                      checked={row.proRata}
+                      checked={rc.proRata}
                       onChange={(e) => updateRowConfig(row.id, { proRata: e.target.checked })}
                       onPointerDown={(e) => e.stopPropagation()}
                       className="w-3.5 h-3.5 rounded border-zinc-500 bg-zinc-800 accent-zinc-400 cursor-pointer"
