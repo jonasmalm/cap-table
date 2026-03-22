@@ -63,10 +63,16 @@ export interface OptionsPoolConfig extends ModuleLineItemsConfig {
   autoTargets: OptionsPoolAutoTarget[];
 }
 
+export interface StockSplitConfig extends ModuleLineItemsConfig {
+  /** Integer ≥ 1. A value of 1 is a no-op (pass-through). */
+  ratio: number;
+}
+
 export type ModuleTypeId =
   | "shareholder"
   | "priced-round"
   | "options-pool"
+  | "stock-split"
   | "totals";
 
 export interface CanvasModule {
@@ -80,6 +86,7 @@ export const MODULE_LABELS: Record<ModuleTypeId, string> = {
   shareholder: "Shareholder",
   "priced-round": "Priced round",
   "options-pool": "New ESOP",
+  "stock-split": "Stock split",
   totals: "Totals",
 };
 
@@ -139,6 +146,12 @@ export function getDefaultConfig(type: ModuleTypeId): CanvasModule["config"] {
         esopPrograms: [],
         mode: "manual" as OptionsPoolMode,
         autoTargets: [],
+      } as CanvasModule["config"];
+    case "stock-split":
+      return {
+        shareholders: [],
+        esopPrograms: [],
+        ratio: 2,
       } as CanvasModule["config"];
     default:
       return { shareholders: [], esopPrograms: [] } as CanvasModule["config"];

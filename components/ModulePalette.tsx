@@ -8,6 +8,7 @@ import { MODULE_LABELS } from "@/types/modules";
 const MODULE_TYPES: ModuleTypeId[] = [
   "priced-round",
   "options-pool",
+  "stock-split",
   "totals",
 ];
 

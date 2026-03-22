@@ -66,17 +66,45 @@ function resolveDataSource(moduleId: string, allModules: CanvasModule[]): Canvas
 }
 
 /**
+ * Compute the product of split ratios for all stock-split modules strictly
+ * between esopModuleIdx (exclusive) and targetModuleIdx (exclusive, resolved
+ * to the connected module's index in allModules).
+ */
+function splitProductBetween(
+  esopModuleId: string,
+  connectedModuleId: string,
+  allModules: CanvasModule[]
+): number {
+  const esopIdx = allModules.findIndex((m) => m.id === esopModuleId);
+  const connIdx = allModules.findIndex((m) => m.id === connectedModuleId);
+  if (esopIdx === -1 || connIdx === -1 || connIdx <= esopIdx) return 1;
+  let product = 1;
+  for (let i = esopIdx + 1; i < connIdx; i++) {
+    if (allModules[i].type === "stock-split") {
+      const ratio = (allModules[i].config as { ratio?: number })?.ratio ?? 1;
+      product *= Math.max(1, Math.round(ratio));
+    }
+  }
+  return product;
+}
+
+/**
  * Compute the required change so that the ESOP program reaches targetFdPct of
  * total FD at the connected module. Returns the raw (possibly negative) delta —
  * negative means the target % is already exceeded and shares can't be removed.
  *
  * Formula: E_new = targetFdPct * (totalFD - currentE) / (1 - targetFdPct)
- * rawChange = round(E_new) - inputTotal
+ * When stock-split modules exist between this ESOP module and the connected
+ * module, the connected module's share counts are multiplied by the split
+ * product. We divide eNew by that product to get the correct pre-split delta.
+ *
+ * rawChange = round(E_new / splitProduct) - inputTotal
  */
 function computeRawAutoChange(
   target: OptionsPoolAutoTarget,
   esopPrograms: LineItem[],
-  allModules: CanvasModule[]
+  allModules: CanvasModule[],
+  esopModuleId: string
 ): number | null {
   if (!target.connectedModuleId) return null;
   const sourceMod = resolveDataSource(target.connectedModuleId, allModules);
@@ -100,9 +128,13 @@ function computeRawAutoChange(
   if (targetFdPct <= 0 || targetFdPct >= 1) return null;
 
   const eNew = (targetFdPct * (totalFD - currentE)) / (1 - targetFdPct);
+
+  // Divide by split product so the delta is expressed in pre-split units
+  const splitProduct = splitProductBetween(esopModuleId, target.connectedModuleId, allModules);
+
   const esopRow = esopPrograms.find((r) => r.id === target.esopProgramId);
   const inputTotal = esopRow?.inputTotal ?? 0;
-  return Math.round(eNew) - inputTotal;
+  return Math.round(eNew / splitProduct) - inputTotal;
 }
 
 export function OptionsPoolModule({
@@ -160,7 +192,7 @@ export function OptionsPoolModule({
     const nextEsops = esopPrograms.map((row) => {
       const target = autoTargets.find((t) => t.esopProgramId === row.id);
       if (!target) return row;
-      const rawChange = computeRawAutoChange(target, esopPrograms, allModules);
+      const rawChange = computeRawAutoChange(target, esopPrograms, allModules, module.id);
       if (rawChange === null) return row;
       // Clamp to 0 — we can't remove previously issued shares
       const clampedChange = Math.max(0, rawChange);
@@ -208,7 +240,7 @@ export function OptionsPoolModule({
                 : undefined;
               const isAutoRow = autoTarget != null;
               const rawChange = isAutoRow
-                ? computeRawAutoChange(autoTarget!, esopPrograms, allModules)
+                ? computeRawAutoChange(autoTarget!, esopPrograms, allModules, module.id)
                 : null;
               // Infeasible = connected but target %fd is already exceeded by existing shares
               const isInfeasible = rawChange !== null && rawChange < 0;

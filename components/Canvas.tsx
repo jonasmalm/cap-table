@@ -45,6 +45,7 @@ const MODULE_HEADER_LABELS: Record<ModuleTypeId, string> = {
   shareholder: "Base",
   "priced-round": "Priced round",
   "options-pool": "New ESOP",
+  "stock-split": "Stock split",
   totals: "Totals",
 };
 

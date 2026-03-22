@@ -7,6 +7,8 @@ import { PricedRoundSettings } from "./PricedRoundSettings";
 import { OptionsPoolModule } from "./OptionsPoolModule";
 import { OptionsPoolSettings } from "./OptionsPoolSettings";
 import { TotalsModule } from "./TotalsModule";
+import { StockSplitModule } from "./StockSplitModule";
+import { StockSplitSettings } from "./StockSplitSettings";
 
 export interface ConnectingState {
   esopModuleId: string;
@@ -61,6 +63,14 @@ export function ModuleSettingsRenderer({
       />
     );
   }
+  if (module.type === "stock-split") {
+    return (
+      <StockSplitSettings
+        module={module}
+        onUpdate={onUpdate ?? (() => {})}
+      />
+    );
+  }
   return null;
 }
 
@@ -94,6 +104,14 @@ export function ModuleRenderer({
           onUpdate={onUpdate ?? (() => {})}
           previousModule={previousModule ?? null}
           allModules={allModules}
+        />
+      );
+    case "stock-split":
+      return (
+        <StockSplitModule
+          module={module}
+          onUpdate={onUpdate ?? (() => {})}
+          previousModule={previousModule ?? null}
         />
       );
     case "totals":
