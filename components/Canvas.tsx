@@ -185,10 +185,8 @@ function collectConnections(modules: CanvasModule[]): Connection[] {
     const autoTargets = Array.isArray(mod.config?.autoTargets)
       ? (mod.config!.autoTargets as OptionsPoolAutoTarget[])
       : [];
-    const connectedIds = new Set<string>();
     for (const t of autoTargets) {
-      if (t.connectedModuleId && !connectedIds.has(t.connectedModuleId)) {
-        connectedIds.add(t.connectedModuleId);
+      if (t.connectedModuleId) {
         result.push({ fromModuleId: mod.id, toModuleId: t.connectedModuleId });
       }
     }
@@ -241,10 +239,14 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
   }, [connectingState]);
 
   const DROP_DEPTH = 18;
+  const LEVEL_SPACING = 10;
+  const LEAVE_ENTER_OFFSET = 4; // px; leaving leg shifts right, entering leg shifts left
+  const SIBLING_SPREAD = LEAVE_ENTER_OFFSET * 2; // px between sibling legs — matches enter/leave gap
 
   // Recompute SVG lines imperatively. getBoundingClientRect() returns viewport-space coords;
   // dividing by scale converts them to local SVG coords (inside the TransformComponent).
   // Integer rounding prevents float noise from triggering re-renders.
+  // Lines are assigned non-overlapping depth levels so they never paint on top of each other.
   const recomputeSvgLines = useCallback(() => {
     const connections = collectConnections(modules);
     const container = modulesRowRef.current;
@@ -257,18 +259,73 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
     const containerRect = container.getBoundingClientRect();
     const s = scaleRef.current;
 
-    const next: { x1: number; x2: number; cardBottom: number; dropY: number }[] = [];
+    // Measure raw center positions for each connection.
+    type RawConn = { fromId: string; toId: string; cx1: number; cx2: number; cardBottom: number };
+    const rawConns: RawConn[] = [];
     for (const conn of connections) {
       const fromCard = container.querySelector(`[data-module-card-id="${conn.fromModuleId}"]`);
       const toCard = container.querySelector(`[data-module-card-id="${conn.toModuleId}"]`);
       if (!fromCard || !toCard) continue;
       const fromRect = fromCard.getBoundingClientRect();
       const toRect = toCard.getBoundingClientRect();
-      const x1 = Math.round((fromRect.left + fromRect.width / 2 - containerRect.left) / s);
-      const x2 = Math.round((toRect.left + toRect.width / 2 - containerRect.left) / s);
-      const cardBottom = Math.round((fromRect.bottom - containerRect.top) / s);
-      next.push({ x1, x2, cardBottom, dropY: cardBottom + DROP_DEPTH });
+      rawConns.push({
+        fromId: conn.fromModuleId,
+        toId: conn.toModuleId,
+        cx1: (fromRect.left + fromRect.width / 2 - containerRect.left) / s,
+        cx2: (toRect.left + toRect.width / 2 - containerRect.left) / s,
+        cardBottom: Math.round((fromRect.bottom - containerRect.top) / s),
+      });
     }
+
+    // Assign a rank to each connection within its leaving group (same source) and arriving group
+    // (same destination), sorted by the other endpoint so lines don't cross unnecessarily.
+    // Leaving: sorted by cx2 ascending → rank 0 gets the first offset right of center.
+    // Arriving: sorted by cx1 ascending → rank 0 gets the first offset left of center.
+    const leaveGroups = new Map<string, RawConn[]>();
+    const arriveGroups = new Map<string, RawConn[]>();
+    for (const rc of rawConns) {
+      if (!leaveGroups.has(rc.fromId)) leaveGroups.set(rc.fromId, []);
+      leaveGroups.get(rc.fromId)!.push(rc);
+      if (!arriveGroups.has(rc.toId)) arriveGroups.set(rc.toId, []);
+      arriveGroups.get(rc.toId)!.push(rc);
+    }
+    for (const g of leaveGroups.values()) g.sort((a, b) => a.cx2 - b.cx2);
+    for (const g of arriveGroups.values()) g.sort((a, b) => a.cx1 - b.cx1);
+
+    const leaveRank = new Map<RawConn, number>();
+    const arriveRank = new Map<RawConn, number>();
+    for (const g of leaveGroups.values()) g.forEach((rc, i) => leaveRank.set(rc, i));
+    for (const g of arriveGroups.values()) g.forEach((rc, i) => arriveRank.set(rc, i));
+
+    // Apply offsets: leaving legs spread rightward, arriving legs spread leftward.
+    const raw = rawConns.map((rc) => ({
+      x1: Math.round(rc.cx1 + LEAVE_ENTER_OFFSET + (leaveRank.get(rc) ?? 0) * SIBLING_SPREAD),
+      x2: Math.round(rc.cx2 - LEAVE_ENTER_OFFSET - (arriveRank.get(rc) ?? 0) * SIBLING_SPREAD),
+      cardBottom: rc.cardBottom,
+    }));
+
+    // Assign depth levels with greedy interval coloring so overlapping spans get different levels.
+    const levels: number[] = [];
+    for (let i = 0; i < raw.length; i++) {
+      const xMin = Math.min(raw[i].x1, raw[i].x2);
+      const xMax = Math.max(raw[i].x1, raw[i].x2);
+      let level = 0;
+      while (
+        raw.slice(0, i).some((prev, j) => {
+          if (levels[j] !== level) return false;
+          const pMin = Math.min(prev.x1, prev.x2);
+          const pMax = Math.max(prev.x1, prev.x2);
+          return xMin < pMax && xMax > pMin;
+        })
+      )
+        level++;
+      levels.push(level);
+    }
+
+    const next = raw.map((r, i) => ({
+      ...r,
+      dropY: r.cardBottom + DROP_DEPTH + levels[i] * LEVEL_SPACING,
+    }));
 
     setSvgLines((prev) => {
       if (
@@ -277,7 +334,8 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
           (p, i) =>
             p.x1 === next[i].x1 &&
             p.x2 === next[i].x2 &&
-            p.cardBottom === next[i].cardBottom
+            p.cardBottom === next[i].cardBottom &&
+            p.dropY === next[i].dropY
         )
       ) {
         return prev;
@@ -297,6 +355,9 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
 
   function handleModuleConnectClick(targetModuleId: string) {
     if (!connectingState || !onUpdateModule) return;
+    const esopIndex = modules.findIndex((m) => m.id === connectingState.esopModuleId);
+    const targetIndex = modules.findIndex((m) => m.id === targetModuleId);
+    if (targetIndex <= esopIndex) return;
     const esopMod = modules.find((m) => m.id === connectingState.esopModuleId);
     if (!esopMod) return;
     const autoTargets = Array.isArray(esopMod.config?.autoTargets)
@@ -313,6 +374,9 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
   const esopPrograms = (shareholder?.config?.esopPrograms ?? []) as LineItem[];
 
   const isConnecting = connectingState !== null;
+  const esopModuleIndex = isConnecting
+    ? modules.findIndex((m) => m.id === connectingState!.esopModuleId)
+    : -1;
 
   // Assign a ref callback for a module column
   function colRef(moduleId: string) {
@@ -371,7 +435,7 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
                   left: 0,
                   top: 0,
                   width: "100%",
-                  height: svgLines[0].dropY + 8,
+                  height: Math.max(...svgLines.map((l) => l.dropY)) + 8,
                   overflow: "visible",
                 }}
                 aria-hidden
@@ -397,7 +461,7 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
                   ref={moduleCardRef}
                   moduleId={shareholder.id}
                   isOnlyModule={rest.length === 0}
-                  connectingHighlight={isConnecting}
+                  connectingHighlight={false}
                   onConnectClick={() => handleModuleConnectClick(shareholder.id)}
                 >
                   <ModuleRenderer
@@ -415,9 +479,10 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
                 mod.type === "totals"
                   ? getDisplaySourceForTotals(modules, i + 1)
                   : previousModule;
-              // During connecting mode, all modules except the ESOP module itself are connectable
+              // During connecting mode, only modules strictly after the ESOP are connectable
               const isEsopModule = isConnecting && mod.id === connectingState!.esopModuleId;
-              const isConnectable = isConnecting && !isEsopModule;
+              const isAfterEsop = isConnecting && i + 1 > esopModuleIndex;
+              const isConnectable = isAfterEsop && !isEsopModule;
               return (
                 <Fragment key={mod.id}>
                   <div ref={colRef(mod.id)} className="flex flex-col justify-end">
