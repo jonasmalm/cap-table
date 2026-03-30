@@ -211,8 +211,8 @@ export function computeConversion(
         capPrice = Infinity;
       }
 
-      const floorPrice = conv.hasFloor && conv.floorValue > 0 && postMoneyCap > 0
-        ? roundTo(conv.floorValue / postMoneyCap, SHARE_DECIMALS)
+      const floorPrice = conv.hasFloor && conv.floorValue > 0 && preConvCap > 0
+        ? roundTo(conv.floorValue / preConvCap, SHARE_DECIMALS)
         : 0;
 
       const minCapNonCap = conv.capType === "uncapped" ? nonCapPrice : Math.min(nonCapPrice, isFinite(capPrice) ? capPrice : Infinity);
@@ -246,8 +246,8 @@ export function computeConversion(
       }
       capPriceMap.set(conv.moduleId, capPrice);
 
-      const floorPrice = conv.hasFloor && conv.floorValue > 0 && newPostMoneyCap > 0
-        ? roundTo(conv.floorValue / newPostMoneyCap, SHARE_DECIMALS)
+      const floorPrice = conv.hasFloor && conv.floorValue > 0 && preConvCap > 0
+        ? roundTo(conv.floorValue / preConvCap, SHARE_DECIMALS)
         : 0;
       floorPriceMap.set(conv.moduleId, floorPrice);
 

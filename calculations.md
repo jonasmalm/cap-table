@@ -69,7 +69,7 @@ Per convertible calculation
 			- Post-money capitalization i.e. number of shares after conversion = (pre-money capitalization + non-post cap shares) / (1-dilution)
 			- Share price = post-money cap price / post-money capitalization
 	- Floor price (if convertible has floor)
-		- Floor price = floor / post-money capitalization
+		- Floor price = floor / pre-money capitalization
 - Select the share price (Some won't have floor, some won't have cap)
 	- Convertible share price = ROUND( MAX(floorPrice, MIN(nonCapPrice, capPrice)), PRICED_ROUND_CONFIG.NO_DECIMALS)
 - Calculate new shares
