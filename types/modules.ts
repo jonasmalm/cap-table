@@ -45,6 +45,8 @@ export interface PricedRoundConfig extends ModuleLineItemsConfig {
   proRataBase: ProRataBase;
   /** Per-shareholder row settings (ESOP rows never have pro-rata or investment). */
   rowConfigs: PricedRoundRowConfig[];
+  /** Computed share price written by the module for reading by other modules (e.g. Conversion). */
+  computedSharePrice?: number;
 }
 
 export type OptionsPoolMode = "manual" | "automatic";
@@ -68,11 +70,83 @@ export interface StockSplitConfig extends ModuleLineItemsConfig {
   ratio: number;
 }
 
+// ── Convertible ────────────────────────────────────────────────────────────────
+
+export type CapType = "post-money" | "pre-money" | "uncapped";
+export type ConversionType = "floor" | "cap" | "non-cap";
+export type ConvertibleStatus = "pending" | "ok" | "error";
+
+/** Per-shareholder investment config for a convertible. Matches a shareholder LineItem id from upstream. */
+export interface ConvertibleInvestorConfig {
+  /** Matches the shareholder LineItem id from upstream. */
+  id: string;
+  investment: number;
+}
+
+export interface ConvertibleInvestorResult {
+  /** Shareholder LineItem id. */
+  id: string;
+  interest: number;
+  totalConversionAmount: number;
+  newShares: number;
+}
+
+export interface ConvertibleCalcResults {
+  conversionType: ConversionType;
+  conversionPrice: number;
+  roundSharePrice: number;
+  actualDiscount: number;
+  status: ConvertibleStatus;
+  statusMessage?: string;
+  preMoneyActual: number;
+  totalConverted: number;
+  dilution: number;
+  investors: ConvertibleInvestorResult[];
+}
+
+export interface ConvertibleConfig extends ModuleLineItemsConfig {
+  capType: CapType;
+  /** Ignored when capType is "uncapped". */
+  capValue: number;
+  /** 0–1 discount fraction. */
+  discount: number;
+  hasInterest: boolean;
+  /** Annual interest rate 0–1. */
+  interestRate: number;
+  /** Days from issuance to conversion event (for interest accrual). */
+  daysToConversion: number;
+  hasFloor: boolean;
+  floorValue: number;
+  /** ID of the conversion module this convertible converts into. Null when unconnected. */
+  connectedConversionId: string | null;
+  /** Per-shareholder investment amounts. Shareholders absent here (or with investment=0) are not investing. */
+  investorConfigs: ConvertibleInvestorConfig[];
+}
+
+// ── Conversion ─────────────────────────────────────────────────────────────────
+
+export type ConversionSource = "priced-round" | "manual";
+
+export interface ConversionModuleConfig extends ModuleLineItemsConfig {
+  /** Where the share price comes from. */
+  conversionSource: ConversionSource;
+  /** ID of the priced round to read computedSharePrice from. Used when conversionSource === "priced-round". */
+  connectedRoundId: string | null;
+  /** Pre-money valuation for manual pricing. Share price = manualPreMoney / preConversionCap. */
+  manualPreMoney: number;
+  /** Computed per-convertible results, keyed by convertible module id. Written by this module. */
+  conversionResults?: Record<string, ConvertibleCalcResults>;
+}
+
+// ── Module registry ────────────────────────────────────────────────────────────
+
 export type ModuleTypeId =
   | "shareholder"
   | "priced-round"
   | "options-pool"
   | "stock-split"
+  | "convertible"
+  | "conversion"
   | "totals";
 
 export interface CanvasModule {
@@ -87,6 +161,8 @@ export const MODULE_LABELS: Record<ModuleTypeId, string> = {
   "priced-round": "Priced round",
   "options-pool": "New ESOP",
   "stock-split": "Stock split",
+  convertible: "Convertible",
+  conversion: "Conversion",
   totals: "Totals",
 };
 
@@ -114,10 +190,10 @@ export function createLineItem(
 export function defaultShareholderConfig(): ModuleLineItemsConfig {
   return {
     shareholders: [
-      createLineItem("shares", "Founder A", 0, 450),
-      createLineItem("shares", "Founder B", 0, 450),
+      createLineItem("shares", "Founder A", 0, 450000),
+      createLineItem("shares", "Founder B", 0, 450000),
     ],
-    esopPrograms: [createLineItem("esop", "Pre-Seed ESOP", 0, 100)],
+    esopPrograms: [createLineItem("esop", "Pre-Seed ESOP", 0, 100000)],
   };
 }
 
@@ -152,6 +228,30 @@ export function getDefaultConfig(type: ModuleTypeId): CanvasModule["config"] {
         shareholders: [],
         esopPrograms: [],
         ratio: 2,
+      } as CanvasModule["config"];
+    case "convertible":
+      return {
+        shareholders: [],
+        esopPrograms: [],
+        capType: "post-money" as CapType,
+        capValue: 10_000_000,
+        discount: 0.20,
+        hasInterest: false,
+        interestRate: 0.05,
+        daysToConversion: 365,
+        hasFloor: false,
+        floorValue: 1_000_000,
+        connectedConversionId: null,
+        investorConfigs: [],
+      } as CanvasModule["config"];
+    case "conversion":
+      return {
+        shareholders: [],
+        esopPrograms: [],
+        conversionSource: "manual" as ConversionSource,
+        connectedRoundId: null,
+        manualPreMoney: 10_000_000,
+        conversionResults: {},
       } as CanvasModule["config"];
     default:
       return { shareholders: [], esopPrograms: [] } as CanvasModule["config"];

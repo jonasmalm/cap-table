@@ -15,8 +15,8 @@ interface OptionsPoolSettingsProps {
   onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
   allModules: CanvasModule[];
-  onStartConnecting: (esopModuleId: string, autoTargetIndex: number) => void;
-  connectingState: { esopModuleId: string; autoTargetIndex: number } | null;
+  onStartConnecting: (sourceModuleId: string, autoTargetIndex: number, sourceType?: "options-pool" | "convertible") => void;
+  connectingState: { sourceModuleId: string; sourceType: string; autoTargetIndex: number } | null;
 }
 
 function normalizeMode(module: CanvasModule): OptionsPoolMode {
@@ -153,7 +153,8 @@ export function OptionsPoolSettings({
                 ? allModules.find((m) => m.id === target.connectedModuleId)
                 : null;
               const isThisConnecting =
-                connectingState?.esopModuleId === module.id &&
+                connectingState?.sourceModuleId === module.id &&
+                connectingState?.sourceType === "options-pool" &&
                 connectingState?.autoTargetIndex === i;
               const usedIds = new Set(
                 autoTargets.filter((_, idx) => idx !== i).map((t) => t.esopProgramId)

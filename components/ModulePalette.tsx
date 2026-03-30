@@ -7,6 +7,8 @@ import { MODULE_LABELS } from "@/types/modules";
 /** Shareholder is fixed at index 0 and not in the menu. */
 const MODULE_TYPES: ModuleTypeId[] = [
   "priced-round",
+  "convertible",
+  "conversion",
   "options-pool",
   "stock-split",
   "totals",

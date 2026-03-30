@@ -2,7 +2,7 @@
 
 import { Fragment, useRef, useCallback, useEffect, useState } from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
-import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem, OptionsPoolAutoTarget } from "@/types/modules";
+import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem, OptionsPoolAutoTarget, ConvertibleConfig } from "@/types/modules";
 import { ModuleRenderer, ModuleSettingsRenderer } from "./modules";
 import type { ConnectingState } from "./modules";
 import { DropSlot } from "./DropSlot";
@@ -46,6 +46,8 @@ const MODULE_HEADER_LABELS: Record<ModuleTypeId, string> = {
   "priced-round": "Priced round",
   "options-pool": "New ESOP",
   "stock-split": "Stock split",
+  convertible: "Convertible",
+  conversion: "Conversion",
   totals: "Totals",
 };
 
@@ -172,22 +174,35 @@ function getPreviousDataModule(
   return null;
 }
 
-/** Collect all (esopModuleId, autoTargetIndex, connectedModuleId) connections for SVG lines. */
+/** Collect all connection lines for SVG rendering. */
 interface Connection {
   fromModuleId: string;
   toModuleId: string;
+  sourceType: "options-pool" | "convertible" | "conversion";
 }
 
 function collectConnections(modules: CanvasModule[]): Connection[] {
   const result: Connection[] = [];
   for (const mod of modules) {
-    if (mod.type !== "options-pool") continue;
-    const autoTargets = Array.isArray(mod.config?.autoTargets)
-      ? (mod.config!.autoTargets as OptionsPoolAutoTarget[])
-      : [];
-    for (const t of autoTargets) {
-      if (t.connectedModuleId) {
-        result.push({ fromModuleId: mod.id, toModuleId: t.connectedModuleId });
+    if (mod.type === "options-pool") {
+      const autoTargets = Array.isArray(mod.config?.autoTargets)
+        ? (mod.config!.autoTargets as OptionsPoolAutoTarget[])
+        : [];
+      for (const t of autoTargets) {
+        if (t.connectedModuleId) {
+          result.push({ fromModuleId: mod.id, toModuleId: t.connectedModuleId, sourceType: "options-pool" });
+        }
+      }
+    } else if (mod.type === "convertible") {
+      const connectedConversionId = (mod.config as Partial<ConvertibleConfig>)?.connectedConversionId
+        ?? (mod.config as Record<string, unknown>)?.connectedRoundId as string | undefined;
+      if (connectedConversionId) {
+        result.push({ fromModuleId: mod.id, toModuleId: connectedConversionId, sourceType: "convertible" });
+      }
+    } else if (mod.type === "conversion") {
+      const connectedRoundId = (mod.config as Record<string, unknown>)?.connectedRoundId as string | undefined;
+      if (connectedRoundId) {
+        result.push({ fromModuleId: mod.id, toModuleId: connectedRoundId, sourceType: "conversion" });
       }
     }
   }
@@ -208,7 +223,7 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
   // Refs for each module column (keyed by module id) — kept for potential X-centering use
   const moduleColRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
-  const [svgLines, setSvgLines] = useState<{ x1: number; x2: number; cardBottom: number; dropY: number }[]>([]);
+  const [svgLines, setSvgLines] = useState<{ x1: number; x2: number; cardBottom: number; dropY: number; sourceType: "options-pool" | "convertible" | "conversion" }[]>([]);
   const modulesRowRef = useRef<HTMLDivElement>(null);
   // Tracks the current zoom scale so measurements can be converted from viewport → local SVG space
   const scaleRef = useRef(1);
@@ -260,7 +275,7 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
     const s = scaleRef.current;
 
     // Measure raw center positions for each connection.
-    type RawConn = { fromId: string; toId: string; cx1: number; cx2: number; cardBottom: number };
+    type RawConn = { fromId: string; toId: string; cx1: number; cx2: number; cardBottom: number; sourceType: "options-pool" | "convertible" | "conversion" };
     const rawConns: RawConn[] = [];
     for (const conn of connections) {
       const fromCard = container.querySelector(`[data-module-card-id="${conn.fromModuleId}"]`);
@@ -274,6 +289,7 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
         cx1: (fromRect.left + fromRect.width / 2 - containerRect.left) / s,
         cx2: (toRect.left + toRect.width / 2 - containerRect.left) / s,
         cardBottom: Math.round((fromRect.bottom - containerRect.top) / s),
+        sourceType: conn.sourceType,
       });
     }
 
@@ -302,6 +318,7 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
       x1: Math.round(rc.cx1 + LEAVE_ENTER_OFFSET + (leaveRank.get(rc) ?? 0) * SIBLING_SPREAD),
       x2: Math.round(rc.cx2 - LEAVE_ENTER_OFFSET - (arriveRank.get(rc) ?? 0) * SIBLING_SPREAD),
       cardBottom: rc.cardBottom,
+      sourceType: rc.sourceType,
     }));
 
     // Assign depth levels with greedy interval coloring so overlapping spans get different levels.
@@ -335,7 +352,8 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
             p.x1 === next[i].x1 &&
             p.x2 === next[i].x2 &&
             p.cardBottom === next[i].cardBottom &&
-            p.dropY === next[i].dropY
+            p.dropY === next[i].dropY &&
+            p.sourceType === next[i].sourceType
         )
       ) {
         return prev;
@@ -349,24 +367,36 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
     recomputeSvgLines();
   }, [recomputeSvgLines]);
 
-  function handleStartConnecting(esopModuleId: string, autoTargetIndex: number) {
-    setConnectingState({ esopModuleId, autoTargetIndex });
+  function handleStartConnecting(sourceModuleId: string, autoTargetIndex: number, sourceType: "options-pool" | "convertible" | "conversion" = "options-pool") {
+    setConnectingState({ sourceModuleId, sourceType, autoTargetIndex });
   }
 
   function handleModuleConnectClick(targetModuleId: string) {
     if (!connectingState || !onUpdateModule) return;
-    const esopIndex = modules.findIndex((m) => m.id === connectingState.esopModuleId);
+    const sourceIndex = modules.findIndex((m) => m.id === connectingState.sourceModuleId);
     const targetIndex = modules.findIndex((m) => m.id === targetModuleId);
-    if (targetIndex <= esopIndex) return;
-    const esopMod = modules.find((m) => m.id === connectingState.esopModuleId);
-    if (!esopMod) return;
-    const autoTargets = Array.isArray(esopMod.config?.autoTargets)
-      ? ([...esopMod.config!.autoTargets] as OptionsPoolAutoTarget[])
-      : [];
-    const updated = autoTargets.map((t, i) =>
-      i === connectingState.autoTargetIndex ? { ...t, connectedModuleId: targetModuleId } : t
-    );
-    onUpdateModule(connectingState.esopModuleId, { ...esopMod.config, autoTargets: updated });
+    if (targetIndex <= sourceIndex) return;
+
+    if (connectingState.sourceType === "options-pool") {
+      const esopMod = modules.find((m) => m.id === connectingState.sourceModuleId);
+      if (!esopMod) return;
+      const autoTargets = Array.isArray(esopMod.config?.autoTargets)
+        ? ([...esopMod.config!.autoTargets] as OptionsPoolAutoTarget[])
+        : [];
+      const updated = autoTargets.map((t, i) =>
+        i === connectingState.autoTargetIndex ? { ...t, connectedModuleId: targetModuleId } : t
+      );
+      onUpdateModule(connectingState.sourceModuleId, { ...esopMod.config, autoTargets: updated });
+    } else if (connectingState.sourceType === "convertible") {
+      const convMod = modules.find((m) => m.id === connectingState.sourceModuleId);
+      if (!convMod) return;
+      onUpdateModule(connectingState.sourceModuleId, { ...convMod.config, connectedConversionId: targetModuleId });
+    } else if (connectingState.sourceType === "conversion") {
+      const conversionMod = modules.find((m) => m.id === connectingState.sourceModuleId);
+      if (!conversionMod) return;
+      onUpdateModule(connectingState.sourceModuleId, { ...conversionMod.config, connectedRoundId: targetModuleId });
+    }
+
     setConnectingState(null);
   }
 
@@ -374,8 +404,8 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
   const esopPrograms = (shareholder?.config?.esopPrograms ?? []) as LineItem[];
 
   const isConnecting = connectingState !== null;
-  const esopModuleIndex = isConnecting
-    ? modules.findIndex((m) => m.id === connectingState!.esopModuleId)
+  const sourceModuleIndex = isConnecting
+    ? modules.findIndex((m) => m.id === connectingState!.sourceModuleId)
     : -1;
 
   // Assign a ref callback for a module column
@@ -445,7 +475,7 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
                     key={i}
                     d={`M ${line.x1} ${line.cardBottom} L ${line.x1} ${line.dropY} L ${line.x2} ${line.dropY} L ${line.x2} ${line.cardBottom}`}
                     fill="none"
-                    stroke="rgb(52,211,153)"
+                    stroke={line.sourceType === "options-pool" ? "rgb(52,211,153)" : "rgb(251,191,36)"}
                     strokeDasharray="6 4"
                     strokeWidth="2"
                     strokeLinecap="round"
@@ -479,10 +509,14 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
                 mod.type === "totals"
                   ? getDisplaySourceForTotals(modules, i + 1)
                   : previousModule;
-              // During connecting mode, only modules strictly after the ESOP are connectable
-              const isEsopModule = isConnecting && mod.id === connectingState!.esopModuleId;
-              const isAfterEsop = isConnecting && i + 1 > esopModuleIndex;
-              const isConnectable = isAfterEsop && !isEsopModule;
+              // During connecting mode, highlight valid connection targets
+              const isSourceModule = isConnecting && mod.id === connectingState!.sourceModuleId;
+              const isAfterSource = isConnecting && i + 1 > sourceModuleIndex;
+              const isConnectable = isAfterSource && !isSourceModule && (
+                connectingState!.sourceType === "options-pool" ||
+                (connectingState!.sourceType === "convertible" && mod.type === "conversion") ||
+                (connectingState!.sourceType === "conversion" && mod.type === "priced-round")
+              );
               return (
                 <Fragment key={mod.id}>
                   <div ref={colRef(mod.id)} className="flex flex-col justify-end">

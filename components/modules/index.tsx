@@ -9,9 +9,16 @@ import { OptionsPoolSettings } from "./OptionsPoolSettings";
 import { TotalsModule } from "./TotalsModule";
 import { StockSplitModule } from "./StockSplitModule";
 import { StockSplitSettings } from "./StockSplitSettings";
+import { ConvertibleModule } from "./ConvertibleModule";
+import { ConvertibleSettings } from "./ConvertibleSettings";
+import { ConversionModule } from "./ConversionModule";
+import { ConversionSettings } from "./ConversionSettings";
 
 export interface ConnectingState {
-  esopModuleId: string;
+  /** ID of the module initiating the connection. */
+  sourceModuleId: string;
+  sourceType: "options-pool" | "convertible" | "conversion";
+  /** For options-pool: index into autoTargets. For convertible/conversion: always 0. */
   autoTargetIndex: number;
 }
 
@@ -29,7 +36,7 @@ interface ModuleSettingsRendererProps {
   onUpdate?: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
-  onStartConnecting?: (esopModuleId: string, autoTargetIndex: number) => void;
+  onStartConnecting?: (sourceModuleId: string, autoTargetIndex: number, sourceType?: "options-pool" | "convertible" | "conversion") => void;
   connectingState?: ConnectingState | null;
 }
 
@@ -68,6 +75,29 @@ export function ModuleSettingsRenderer({
       <StockSplitSettings
         module={module}
         onUpdate={onUpdate ?? (() => {})}
+      />
+    );
+  }
+  if (module.type === "convertible") {
+    return (
+      <ConvertibleSettings
+        module={module}
+        onUpdate={onUpdate ?? (() => {})}
+        allModules={allModules}
+        onStartConnecting={onStartConnecting ?? (() => {})}
+        connectingState={connectingState ?? null}
+      />
+    );
+  }
+  if (module.type === "conversion") {
+    return (
+      <ConversionSettings
+        module={module}
+        onUpdate={onUpdate ?? (() => {})}
+        previousModule={previousModule ?? null}
+        allModules={allModules}
+        onStartConnecting={onStartConnecting ?? (() => {})}
+        connectingState={connectingState ?? null}
       />
     );
   }
@@ -112,6 +142,24 @@ export function ModuleRenderer({
           module={module}
           onUpdate={onUpdate ?? (() => {})}
           previousModule={previousModule ?? null}
+        />
+      );
+    case "convertible":
+      return (
+        <ConvertibleModule
+          module={module}
+          onUpdate={onUpdate ?? (() => {})}
+          previousModule={previousModule ?? null}
+          allModules={allModules}
+        />
+      );
+    case "conversion":
+      return (
+        <ConversionModule
+          module={module}
+          onUpdate={onUpdate ?? (() => {})}
+          previousModule={previousModule ?? null}
+          allModules={allModules}
         />
       );
     case "totals":

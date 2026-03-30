@@ -37,6 +37,7 @@ export function normalizePricedConfig(module: CanvasModule): PricedRoundConfig {
     shareDecimals: c.shareDecimals ?? 2,
     proRataBase: c.proRataBase ?? "non-fully-diluted",
     rowConfigs: Array.isArray(c.rowConfigs) ? c.rowConfigs : [],
+    computedSharePrice: typeof c.computedSharePrice === "number" ? c.computedSharePrice : undefined,
   };
 }
 
@@ -76,14 +77,15 @@ function roundTo(value: number, decimals: number): number {
   return Math.round(value * factor) / factor;
 }
 
+// ── Main computation ──────────────────────────────────────────────────────────
+
 export function computePricedRound(
   prevShareholders: LineItem[],
   prevEsops: LineItem[],
-  cfg: PricedRoundConfig
+  cfg: PricedRoundConfig,
 ): PricedRoundCalc {
   const totalNfd = prevShareholders.reduce((s, i) => s + i.outputTotal, 0);
   const totalFd = totalNfd + prevEsops.reduce((s, i) => s + i.outputTotal, 0);
-  // Pro-rata ownership base (NFD or FD per user setting)
   const proRataBase = cfg.proRataBase === "fully-diluted" ? totalFd : totalNfd;
 
   const zeroRows: CalcRow[] = prevShareholders.map((s) => ({
@@ -95,7 +97,10 @@ export function computePricedRound(
   }));
 
   if (proRataBase === 0 && totalFd === 0) {
-    return { sharePrice: 0, preMoneyActual: 0, totalInvested: 0, postMoney: 0, dilution: 0, rows: zeroRows, esopRows: zeroEsops };
+    return {
+      sharePrice: 0, preMoneyActual: 0, totalInvested: 0, postMoney: 0, dilution: 0,
+      rows: zeroRows, esopRows: zeroEsops,
+    };
   }
 
   const resolvedRows = prevShareholders.map((sh) => {
@@ -105,7 +110,6 @@ export function computePricedRound(
 
   const fixedTotal = resolvedRows.reduce((s, { rc }) => s + (rc.proRata ? 0 : rc.targetInvestment), 0);
 
-  // Guard: sum of pro-rata ownership fractions must be < 1
   const proRataFractionSum = resolvedRows.reduce(
     (s, { sh, rc }) => s + (rc.proRata && proRataBase > 0 ? sh.outputTotal / proRataBase : 0),
     0
@@ -115,10 +119,13 @@ export function computePricedRound(
     const errorMsg = resolvedRows.some(({ sh, rc }) => rc.proRata && proRataBase > 0 && sh.outputTotal >= proRataBase)
       ? "Pro-rata cannot be enabled for a 100% shareholder — it would require infinite capital."
       : "At least one shareholder with shares must not take pro-rata.";
-    return { sharePrice: 0, preMoneyActual: 0, totalInvested: 0, postMoney: 0, dilution: 0, rows: zeroRows, esopRows: zeroEsops, proRataError: errorMsg };
+    return {
+      sharePrice: 0, preMoneyActual: 0, totalInvested: 0, postMoney: 0, dilution: 0,
+      rows: zeroRows, esopRows: zeroEsops, proRataError: errorMsg,
+    };
   }
 
-  // Iterative pro-rata convergence — re-run until stable
+  // Pro-rata convergence
   const proRataTargets = resolvedRows.map(() => 0);
   let totalInvestedIter = fixedTotal;
   for (let iter = 0; iter < 1000; iter++) {
@@ -130,10 +137,11 @@ export function computePricedRound(
     totalInvestedIter = nextTotal;
   }
 
-  // Share price — target-dilution always uses totalFd as denominator
+  // Share price — always derived from totalFd (fully-diluted pre-money cap).
+  // proRataBase only controls the denominator for pro-rata allocation, not the valuation.
   let sharePrice: number;
   if (cfg.valuationMode === "target-pre-money") {
-    sharePrice = proRataBase > 0 ? roundTo(cfg.targetPreMoney / proRataBase, cfg.shareDecimals) : 0;
+    sharePrice = totalFd > 0 ? roundTo(cfg.targetPreMoney / totalFd, cfg.shareDecimals) : 0;
   } else {
     const dilutionFrac = Math.max(0.001, cfg.targetDilution);
     const targetPre = totalInvestedIter / dilutionFrac - totalInvestedIter;
@@ -157,9 +165,7 @@ export function computePricedRound(
   }));
 
   const totalInvested = rows.reduce((s, r) => s + r.actualInvestment, 0);
-  // Pre-money uses proRataBase (consistent with share price in pre-money mode)
-  const preMoneyActual = proRataBase * sharePrice;
-  // Post-money and dilution always FD-based
+  const preMoneyActual = totalFd * sharePrice;
   const postMoney = totalFd * sharePrice + totalInvested;
   const dilution = postMoney > 0 ? totalInvested / postMoney : 0;
 
@@ -178,7 +184,7 @@ export function fmtMoney(value: number, decimals: number): string {
   });
 }
 
-// ── Formatted currency input (shows $x,xxx when blurred, raw number when focused) ──
+// ── Currency input ────────────────────────────────────────────────────────────
 
 function CurrencyInput({
   value,
@@ -221,22 +227,22 @@ export function PricedRoundModule({ module, onUpdate, previousModule }: PricedRo
   const cfg = normalizePricedConfig(module);
   const calc = computePricedRound(prevConfig.shareholders, prevConfig.esopPrograms, cfg);
 
-  // Persist derived line items downstream
   const lastWrittenRef = useRef("");
   useEffect(() => {
     if (!previousModule) return;
     const shareholders: LineItem[] = calc.rows.map((r) => ({
-      id: r.id, type: "shares", label: r.label,
+      id: r.id, type: "shares" as const, label: r.label,
       inputTotal: r.inputTotal, change: r.newShares, outputTotal: r.outputTotal,
     }));
     const esopPrograms: LineItem[] = calc.esopRows.map((r) => ({
-      id: r.id, type: "esop", label: r.label,
+      id: r.id, type: "esop" as const, label: r.label,
       inputTotal: r.inputTotal, change: 0, outputTotal: r.outputTotal,
     }));
-    const payload = JSON.stringify({ shareholders, esopPrograms });
+    const computedSharePrice = calc.sharePrice;
+    const payload = JSON.stringify({ shareholders, esopPrograms, computedSharePrice });
     if (payload === lastWrittenRef.current) return;
     lastWrittenRef.current = payload;
-    onUpdate(module.id, { ...cfg, shareholders, esopPrograms });
+    onUpdate(module.id, { ...cfg, shareholders, esopPrograms, computedSharePrice });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previousModule?.config, module.config, module.id, onUpdate]);
 

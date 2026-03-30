@@ -1,0 +1,548 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import type {
+  CanvasModule,
+  LineItem,
+  ModuleConfig,
+  ConversionModuleConfig,
+  ConvertibleConfig,
+  ConvertibleInvestorConfig,
+  ConvertibleCalcResults,
+  ConversionType,
+  CapType,
+} from "@/types/modules";
+import { defaultShareholderConfig } from "@/types/modules";
+import { fmtMoney } from "./PricedRoundModule";
+
+interface ConversionModuleProps {
+  module: CanvasModule;
+  onUpdate: (moduleId: string, config: ModuleConfig) => void;
+  previousModule?: CanvasModule | null;
+  allModules?: CanvasModule[];
+}
+
+export function normalizeConversionConfig(module: CanvasModule): ConversionModuleConfig {
+  const c = (module.config ?? {}) as Partial<ConversionModuleConfig>;
+  return {
+    shareholders: Array.isArray(c.shareholders) ? c.shareholders : [],
+    esopPrograms: Array.isArray(c.esopPrograms) ? c.esopPrograms : [],
+    conversionSource: c.conversionSource ?? "manual",
+    connectedRoundId: typeof c.connectedRoundId === "string" ? c.connectedRoundId : null,
+    manualPreMoney: typeof c.manualPreMoney === "number" ? c.manualPreMoney : 10_000_000,
+    conversionResults: (c.conversionResults as Record<string, ConvertibleCalcResults> | undefined) ?? {},
+  };
+}
+
+function normalizePrevConfig(module: CanvasModule | null | undefined) {
+  const c = module?.config ?? {};
+  const def = defaultShareholderConfig();
+  return {
+    shareholders: Array.isArray(c.shareholders) ? (c.shareholders as LineItem[]) : def.shareholders,
+    esopPrograms: Array.isArray(c.esopPrograms) ? (c.esopPrograms as LineItem[]) : def.esopPrograms,
+  };
+}
+
+// ── Computation ───────────────────────────────────────────────────────────────
+
+interface ConvCalcInput {
+  moduleId: string;
+  capType: CapType;
+  capValue: number;
+  discount: number;
+  hasInterest: boolean;
+  interestRate: number;
+  daysToConversion: number;
+  hasFloor: boolean;
+  floorValue: number;
+  investorConfigs: ConvertibleInvestorConfig[];
+}
+
+export function getConnectedConvertibles(
+  conversionModuleId: string,
+  allModules: CanvasModule[]
+): ConvCalcInput[] {
+  return allModules
+    .filter((m) => m.type === "convertible" && (m.config as Partial<ConvertibleConfig>)?.connectedConversionId === conversionModuleId)
+    .map((m) => {
+      const c = m.config as Record<string, unknown>;
+      return {
+        moduleId: m.id,
+        capType: (c.capType as CapType) ?? "post-money",
+        capValue: typeof c.capValue === "number" ? c.capValue : 0,
+        discount: typeof c.discount === "number" ? c.discount : 0,
+        hasInterest: c.hasInterest === true,
+        interestRate: typeof c.interestRate === "number" ? c.interestRate : 0,
+        daysToConversion: typeof c.daysToConversion === "number" ? c.daysToConversion : 365,
+        hasFloor: c.hasFloor === true,
+        floorValue: typeof c.floorValue === "number" ? c.floorValue : 0,
+        investorConfigs: Array.isArray(c.investorConfigs) ? (c.investorConfigs as ConvertibleInvestorConfig[]) : [],
+      };
+    });
+}
+
+function roundTo(value: number, decimals: number): number {
+  const factor = Math.pow(10, decimals);
+  return Math.round(value * factor) / factor;
+}
+
+const SHARE_DECIMALS = 4;
+
+export interface ConversionCalcResult {
+  conversionResults: Record<string, ConvertibleCalcResults>;
+  /** Total new shares per shareholder id (across all connected convertibles). */
+  newSharesPerShareholder: Map<string, number>;
+  sharePrice: number;
+  preMoneyActual: number;
+}
+
+export function computeConversion(
+  preConvShareholders: LineItem[],
+  preConvEsops: LineItem[],
+  sharePrice: number,
+  convertibles: ConvCalcInput[]
+): ConversionCalcResult {
+  const preConvCap = preConvShareholders.reduce((s, i) => s + i.outputTotal, 0)
+    + preConvEsops.reduce((s, i) => s + i.outputTotal, 0);
+  const preMoneyActual = sharePrice * preConvCap;
+
+  const conversionResults: Record<string, ConvertibleCalcResults> = {};
+  const newSharesPerShareholder = new Map<string, number>();
+
+  if (sharePrice <= 0 || convertibles.length === 0) {
+    for (const conv of convertibles) {
+      conversionResults[conv.moduleId] = {
+        conversionType: "non-cap",
+        conversionPrice: 0,
+        roundSharePrice: sharePrice,
+        actualDiscount: 0,
+        status: sharePrice <= 0 ? "error" : "pending",
+        statusMessage: sharePrice <= 0 ? "No share price available" : undefined,
+        preMoneyActual,
+        totalConverted: 0,
+        dilution: 0,
+        investors: conv.investorConfigs.map((ic) => ({ id: ic.id, interest: 0, totalConversionAmount: 0, newShares: 0 })),
+      };
+    }
+    return { conversionResults, newSharesPerShareholder, sharePrice, preMoneyActual };
+  }
+
+  // Precompute total conversion amounts (principal + interest) per investor per convertible
+  const totalConvAmounts = new Map<string, number[]>();
+  for (const conv of convertibles) {
+    totalConvAmounts.set(conv.moduleId, conv.investorConfigs.map((ic) =>
+      conv.hasInterest
+        ? ic.investment * (1 + conv.interestRate * conv.daysToConversion / 365)
+        : ic.investment
+    ));
+  }
+
+  // Sum of total amounts per convertible (for post-money cap dilution calc)
+  const totalAmountPerConv = new Map<string, number>();
+  for (const conv of convertibles) {
+    const amounts = totalConvAmounts.get(conv.moduleId)!;
+    totalAmountPerConv.set(conv.moduleId, amounts.reduce((s, a) => s + a, 0));
+  }
+
+  const newSharesMap = new Map<string, number[]>();
+  const conversionPriceMap = new Map<string, number>();
+  const nonCapPriceMap = new Map<string, number>();
+  const capPriceMap = new Map<string, number>();
+  const floorPriceMap = new Map<string, number>();
+  const errorModules = new Set<string>();
+
+  for (const conv of convertibles) {
+    newSharesMap.set(conv.moduleId, conv.investorConfigs.map(() => 0));
+    conversionPriceMap.set(conv.moduleId, 0);
+    nonCapPriceMap.set(conv.moduleId, 0);
+    capPriceMap.set(conv.moduleId, Infinity);
+    floorPriceMap.set(conv.moduleId, 0);
+  }
+
+  // Track which post-money SAFEs are currently converting at their cap.
+  // Initialize assuming all post-money SAFEs are at cap.
+  const isAtCap = new Map<string, boolean>();
+  for (const conv of convertibles) {
+    isAtCap.set(conv.moduleId, conv.capType === "post-money" && conv.capValue > 0);
+  }
+
+  let postMoneyCap = preConvCap;
+  let postMoneyCapPrev = preConvCap;
+  let postMoneyCapTwoBack = preConvCap;
+  let converged = false;
+  let globalError: string | undefined;
+
+  for (let iter = 0; iter < 100; iter++) {
+    postMoneyCapTwoBack = postMoneyCapPrev;
+    postMoneyCapPrev = postMoneyCap;
+
+    // Step 1: dilution from only the SAFEs currently converting at their post-money cap.
+    let totalCapDilution = 0;
+    for (const conv of convertibles) {
+      if (isAtCap.get(conv.moduleId)) {
+        totalCapDilution += totalAmountPerConv.get(conv.moduleId)! / conv.capValue;
+      }
+    }
+
+    if (totalCapDilution >= 1) {
+      for (const conv of convertibles) {
+        if (isAtCap.get(conv.moduleId)) errorModules.add(conv.moduleId);
+      }
+      globalError = "Post-money cap dilution >= 100%";
+      break;
+    }
+
+    // Step 2: shares from convertibles NOT in the at-cap group (non-post-cap shares).
+    // Their cap prices don't depend on postMoneyCap (pre-money cap uses preConvCap;
+    // uncapped / not-at-cap post-money converts at nonCapPrice or floor).
+    let nonAtCapShares = 0;
+    for (const conv of convertibles) {
+      if (isAtCap.get(conv.moduleId)) continue;
+
+      const nonCapPrice = roundTo(Math.max(0, sharePrice * (1 - conv.discount)), SHARE_DECIMALS);
+
+      let capPrice: number;
+      if (conv.capType === "pre-money" && conv.capValue > 0 && preConvCap > 0) {
+        capPrice = roundTo(conv.capValue / preConvCap, SHARE_DECIMALS);
+      } else if (conv.capType === "post-money" && conv.capValue > 0 && postMoneyCap > 0) {
+        // Not currently at cap; use previous postMoneyCap as approximation.
+        capPrice = roundTo(conv.capValue / postMoneyCap, SHARE_DECIMALS);
+      } else {
+        capPrice = Infinity;
+      }
+
+      const floorPrice = conv.hasFloor && conv.floorValue > 0 && postMoneyCap > 0
+        ? roundTo(conv.floorValue / postMoneyCap, SHARE_DECIMALS)
+        : 0;
+
+      const minCapNonCap = conv.capType === "uncapped" ? nonCapPrice : Math.min(nonCapPrice, isFinite(capPrice) ? capPrice : Infinity);
+      const conversionPrice = Math.max(floorPrice, minCapNonCap);
+
+      if (conversionPrice > 0 && isFinite(conversionPrice)) {
+        const amounts = totalConvAmounts.get(conv.moduleId)!;
+        nonAtCapShares += amounts.reduce((s, amt) => s + (amt > 0 ? Math.floor(amt / conversionPrice) : 0), 0);
+      }
+    }
+
+    // Step 3: correct post-money capitalization.
+    // postMoneyCap = (preConvCap + nonAtCapShares) / (1 - dilutionFromCappedSafes)
+    const newPostMoneyCap = (preConvCap + nonAtCapShares) / (1 - totalCapDilution);
+
+    // Step 4: compute all conversion prices using newPostMoneyCap.
+    const newIsAtCap = new Map<string, boolean>();
+
+    for (const conv of convertibles) {
+      const amounts = totalConvAmounts.get(conv.moduleId)!;
+      const nonCapPrice = roundTo(Math.max(0, sharePrice * (1 - conv.discount)), SHARE_DECIMALS);
+      nonCapPriceMap.set(conv.moduleId, nonCapPrice);
+
+      let capPrice: number;
+      if (conv.capType === "pre-money" && conv.capValue > 0 && preConvCap > 0) {
+        capPrice = roundTo(conv.capValue / preConvCap, SHARE_DECIMALS);
+      } else if (conv.capType === "post-money" && conv.capValue > 0 && newPostMoneyCap > 0) {
+        capPrice = roundTo(conv.capValue / newPostMoneyCap, SHARE_DECIMALS);
+      } else {
+        capPrice = Infinity;
+      }
+      capPriceMap.set(conv.moduleId, capPrice);
+
+      const floorPrice = conv.hasFloor && conv.floorValue > 0 && newPostMoneyCap > 0
+        ? roundTo(conv.floorValue / newPostMoneyCap, SHARE_DECIMALS)
+        : 0;
+      floorPriceMap.set(conv.moduleId, floorPrice);
+
+      const minCapNonCap = conv.capType === "uncapped" ? nonCapPrice : Math.min(nonCapPrice, isFinite(capPrice) ? capPrice : Infinity);
+      const conversionPrice = Math.max(floorPrice, minCapNonCap);
+
+      if (!isFinite(conversionPrice) || conversionPrice <= 0) {
+        errorModules.add(conv.moduleId);
+        newSharesMap.set(conv.moduleId, conv.investorConfigs.map(() => 0));
+        conversionPriceMap.set(conv.moduleId, 0);
+        newIsAtCap.set(conv.moduleId, false);
+        continue;
+      }
+
+      conversionPriceMap.set(conv.moduleId, conversionPrice);
+      const investorShares = amounts.map((amt) => amt > 0 ? Math.floor(amt / conversionPrice) : 0);
+      newSharesMap.set(conv.moduleId, investorShares);
+
+      // A post-money SAFE is at cap when its cap price is the binding constraint.
+      if (conv.capType === "post-money" && conv.capValue > 0 && isFinite(capPrice)) {
+        const atCap = capPrice <= nonCapPrice && (!conv.hasFloor || capPrice >= floorPrice);
+        newIsAtCap.set(conv.moduleId, atCap);
+      } else {
+        newIsAtCap.set(conv.moduleId, false);
+      }
+    }
+
+    // Check whether at-cap membership changed.
+    let atCapChanged = false;
+    for (const [id, atCap] of newIsAtCap) {
+      if (isAtCap.get(id) !== atCap) { atCapChanged = true; break; }
+    }
+    for (const [id, atCap] of newIsAtCap) isAtCap.set(id, atCap);
+
+    postMoneyCap = newPostMoneyCap;
+
+    if (!atCapChanged && Math.abs(postMoneyCap - postMoneyCapTwoBack) < 1) {
+      converged = true;
+      break;
+    }
+  }
+
+  if (!converged && !globalError) {
+    globalError = "Conversion calculation did not converge";
+  }
+
+  // Build results per convertible
+  for (const conv of convertibles) {
+    const investorShares = newSharesMap.get(conv.moduleId) ?? conv.investorConfigs.map(() => 0);
+    const conversionPrice = conversionPriceMap.get(conv.moduleId) ?? 0;
+    const nonCapPrice = nonCapPriceMap.get(conv.moduleId) ?? 0;
+    const capPrice = capPriceMap.get(conv.moduleId) ?? Infinity;
+    const floorPrice = floorPriceMap.get(conv.moduleId) ?? 0;
+    const isError = errorModules.has(conv.moduleId);
+
+    // Determine conversion type
+    let conversionType: ConversionType = "non-cap";
+    if (!isError && conversionPrice > 0) {
+      const minCapNonCap = conv.capType === "uncapped" ? nonCapPrice : Math.min(nonCapPrice, isFinite(capPrice) ? capPrice : Infinity);
+      if (conv.hasFloor && floorPrice >= minCapNonCap) {
+        conversionType = "floor";
+      } else if (conv.capType !== "uncapped" && isFinite(capPrice) && capPrice <= nonCapPrice) {
+        conversionType = "cap";
+      }
+    }
+
+    // Per-investor results
+    const amounts = totalConvAmounts.get(conv.moduleId)!;
+    const investorResults: ConvertibleCalcResults["investors"] = conv.investorConfigs.map((ic, j) => {
+      const interest = conv.hasInterest ? ic.investment * conv.interestRate * conv.daysToConversion / 365 : 0;
+      return {
+        id: ic.id,
+        interest,
+        totalConversionAmount: amounts[j],
+        newShares: investorShares[j] ?? 0,
+      };
+    });
+
+    // Status
+    let status: ConvertibleCalcResults["status"] = "ok";
+    let statusMessage: string | undefined;
+
+    if (globalError || isError) {
+      status = "error";
+      statusMessage = isError
+        ? "Conversion price could not be determined"
+        : globalError;
+    } else if (conversionType === "non-cap" && nonCapPrice > 0 && sharePrice > 0) {
+      const expected = roundTo(sharePrice * (1 - conv.discount), SHARE_DECIMALS);
+      if (Math.abs(conversionPrice - expected) > conversionPrice * 0.005 + 0.001) {
+        status = "error";
+        statusMessage = "Non-cap discount mismatch";
+      }
+    }
+
+    const totalConverted = investorResults.reduce((s, r) => s + r.totalConversionAmount, 0);
+    const totalNewShares = investorResults.reduce((s, r) => s + r.newShares, 0);
+    const dilution = postMoneyCap > 0 ? totalNewShares / postMoneyCap : 0;
+    const actualDiscount = sharePrice > 0 && conversionPrice > 0
+      ? (sharePrice - conversionPrice) / sharePrice
+      : 0;
+
+    conversionResults[conv.moduleId] = {
+      conversionType,
+      conversionPrice,
+      roundSharePrice: sharePrice,
+      actualDiscount,
+      status,
+      statusMessage,
+      preMoneyActual,
+      totalConverted,
+      dilution,
+      investors: investorResults,
+    };
+
+    // Accumulate new shares per shareholder
+    for (const r of investorResults) {
+      if (r.newShares > 0) {
+        newSharesPerShareholder.set(r.id, (newSharesPerShareholder.get(r.id) ?? 0) + r.newShares);
+      }
+    }
+  }
+
+  return { conversionResults, newSharesPerShareholder, sharePrice, preMoneyActual };
+}
+
+// ── Display helpers ───────────────────────────────────────────────────────────
+
+function pct(value: number, total: number): string {
+  if (total === 0) return "0.00%";
+  return `${((value / total) * 100).toFixed(2)}%`;
+}
+
+// ── Component ─────────────────────────────────────────────────────────────────
+
+export function ConversionModule({
+  module,
+  onUpdate,
+  previousModule,
+  allModules = [],
+}: ConversionModuleProps) {
+  const prevConfig = normalizePrevConfig(previousModule ?? null);
+  const cfg = normalizeConversionConfig(module);
+
+  // Resolve share price
+  const connectedRound = cfg.connectedRoundId
+    ? allModules.find((m) => m.id === cfg.connectedRoundId && m.type === "priced-round")
+    : null;
+
+  const preConvCap = prevConfig.shareholders.reduce((s, i) => s + i.outputTotal, 0)
+    + prevConfig.esopPrograms.reduce((s, i) => s + i.outputTotal, 0);
+
+  let sharePrice = 0;
+  if (cfg.conversionSource === "priced-round" && connectedRound) {
+    sharePrice = typeof connectedRound.config?.computedSharePrice === "number"
+      ? connectedRound.config.computedSharePrice
+      : 0;
+  } else if (cfg.conversionSource === "manual" && preConvCap > 0) {
+    sharePrice = cfg.manualPreMoney / preConvCap;
+  }
+
+  const connectedConvertibles = getConnectedConvertibles(module.id, allModules);
+  const calc = computeConversion(prevConfig.shareholders, prevConfig.esopPrograms, sharePrice, connectedConvertibles);
+
+  // Persist updated line items downstream
+  const lastWrittenRef = useRef("");
+  useEffect(() => {
+    if (!previousModule) return;
+    const shareholders: LineItem[] = prevConfig.shareholders.map((sh) => {
+      const convNew = calc.newSharesPerShareholder.get(sh.id) ?? 0;
+      return {
+        id: sh.id, type: "shares" as const, label: sh.label,
+        inputTotal: sh.outputTotal, change: convNew, outputTotal: sh.outputTotal + convNew,
+      };
+    });
+    const esopPrograms: LineItem[] = prevConfig.esopPrograms.map((ep) => ({
+      id: ep.id, type: "esop" as const, label: ep.label,
+      inputTotal: ep.outputTotal, change: 0, outputTotal: ep.outputTotal,
+    }));
+    const conversionResults = calc.conversionResults;
+    const payload = JSON.stringify({ shareholders, esopPrograms, conversionResults });
+    if (payload === lastWrittenRef.current) return;
+    lastWrittenRef.current = payload;
+    onUpdate(module.id, { ...cfg, shareholders, esopPrograms, conversionResults });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previousModule?.config, module.config, allModules, module.id, onUpdate]);
+
+  // Display totals including conversion
+  const rows = prevConfig.shareholders.map((sh) => {
+    const convNew = calc.newSharesPerShareholder.get(sh.id) ?? 0;
+    return { id: sh.id, label: sh.label, total: sh.outputTotal, convNew, outputTotal: sh.outputTotal + convNew };
+  });
+  const esopRows = prevConfig.esopPrograms.map((ep) => ({
+    id: ep.id, label: ep.label, outputTotal: ep.outputTotal,
+  }));
+
+  const totalNfd = rows.reduce((s, r) => s + r.outputTotal, 0);
+  const totalFd = totalNfd + esopRows.reduce((s, r) => s + r.outputTotal, 0);
+
+  // Any errors to display
+  const errors: string[] = [];
+  for (const res of Object.values(calc.conversionResults)) {
+    if (res.status === "error" && res.statusMessage) {
+      errors.push(res.statusMessage);
+    }
+  }
+
+  const hasConversion = calc.newSharesPerShareholder.size > 0 || connectedConvertibles.length > 0;
+
+  return (
+    <div className="relative rounded-xl border-0 bg-transparent p-0 min-w-[320px]">
+      {errors.length > 0 && (
+        <div className="absolute bottom-[calc(100%+1rem)] left-0 right-0 z-20 flex items-center h-10 px-3 rounded-t-xl bg-red-900 border border-red-700 text-red-400 text-xs">
+          {errors[0]}
+        </div>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr className="h-9 border-b border-zinc-600 text-zinc-400 text-right">
+              {hasConversion && (
+                <th className="h-9 py-0 pl-4 pr-4 align-middle font-medium text-sm w-24 text-right whitespace-nowrap">New shares</th>
+              )}
+              <th className={`h-9 py-0 ${hasConversion ? "pr-4" : "pl-4 pr-4"} align-middle font-medium text-sm`}>Total</th>
+              <th className="h-9 py-0 pr-4 align-middle font-medium w-20 text-right text-sm">% nfd</th>
+              <th className="h-9 py-0 pr-4 align-middle font-medium w-20 text-right text-sm">% fd</th>
+            </tr>
+          </thead>
+          <tbody className="text-zinc-200">
+            {rows.map((row) => (
+              <tr key={row.id} className="h-8 border-b border-zinc-600">
+                {hasConversion && (
+                  <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+                    {row.convNew > 0 ? row.convNew.toLocaleString() : "—"}
+                  </td>
+                )}
+                <td className={`h-8 py-0 ${hasConversion ? "pr-4" : "pl-4 pr-4"} align-middle tabular-nums text-left text-sm`}>
+                  {row.outputTotal.toLocaleString()}
+                </td>
+                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm">
+                  {totalNfd > 0 ? pct(row.outputTotal, totalNfd) : "0.00%"}
+                </td>
+                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm">
+                  {totalFd > 0 ? pct(row.outputTotal, totalFd) : "0.00%"}
+                </td>
+              </tr>
+            ))}
+
+            {/* NFD subtotal */}
+            <tr className="h-9 border-b border-zinc-600 bg-zinc-700/30 font-medium">
+              {hasConversion && (
+                <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+                  {(() => { const t = Array.from(calc.newSharesPerShareholder.values()).reduce((s, n) => s + n, 0); return t > 0 ? t.toLocaleString() : "—"; })()}
+                </td>
+              )}
+              <td className={`h-9 py-0 ${hasConversion ? "pr-4" : "pl-4 pr-4"} align-middle text-zinc-400 tabular-nums text-sm`}>
+                {totalNfd.toLocaleString()}
+              </td>
+              <td className="h-9 py-0 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">
+                {totalNfd > 0 ? pct(totalNfd, totalNfd) : "0.00%"}
+              </td>
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+                {totalFd > 0 ? pct(totalNfd, totalFd) : "0.00%"}
+              </td>
+            </tr>
+
+            {/* ESOP rows */}
+            {esopRows.map((row) => (
+              <tr key={row.id} className="h-8 border-b border-zinc-600">
+                {hasConversion && (
+                  <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-600 text-sm">—</td>
+                )}
+                <td className={`h-8 py-0 ${hasConversion ? "pr-4" : "pl-4 pr-4"} align-middle tabular-nums text-left text-zinc-300 text-sm`}>
+                  {row.outputTotal.toLocaleString()}
+                </td>
+                <td className="h-8 py-0 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">—</td>
+                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm">
+                  {totalFd > 0 ? pct(row.outputTotal, totalFd) : "0.00%"}
+                </td>
+              </tr>
+            ))}
+
+            {/* FD total */}
+            <tr className="h-9 bg-zinc-700/40 font-medium">
+              {hasConversion && <td />}
+              <td className={`h-9 py-0 ${hasConversion ? "pr-4" : "pl-4 pr-4"} align-middle text-zinc-300 tabular-nums text-sm`}>
+                {totalFd.toLocaleString()}
+              </td>
+              <td className="h-9 py-0 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">—</td>
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">100.00%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+  );
+}
