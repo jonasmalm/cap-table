@@ -54,7 +54,7 @@ export function TotalsModule({ module, previousModule, displaySource }: TotalsMo
         <table className="w-full text-sm border-collapse">
           <thead>
             <tr className="h-9 border-b border-zinc-600 text-left text-zinc-400">
-              <th className="h-9 py-0 pl-4 pr-4 align-middle font-medium text-sm">Total</th>
+              <th className="h-9 py-0 pl-4 pr-4 align-middle font-medium text-sm text-right">Total</th>
               <th className="h-9 py-0 pr-4 align-middle font-medium w-20 text-right text-sm">% nfd</th>
               <th className="h-9 py-0 pr-4 align-middle font-medium w-20 text-right text-sm">% fd</th>
             </tr>
@@ -62,8 +62,8 @@ export function TotalsModule({ module, previousModule, displaySource }: TotalsMo
           <tbody className="text-zinc-200">
             {shareholders.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600 group relative">
-                <td className="h-8 py-0 pl-4 pr-4 align-middle tabular-nums text-left text-sm">
-                  {row.outputTotal}
+                <td className="h-8 py-0 pl-4 pr-4 align-middle tabular-nums text-right text-sm">
+                  {row.outputTotal === 0 ? "—" : row.outputTotal.toLocaleString()}
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm">
                   {totalNfd > 0 ? pct(row.outputTotal, totalNfd) : "0.00%"}
@@ -74,8 +74,8 @@ export function TotalsModule({ module, previousModule, displaySource }: TotalsMo
               </tr>
             ))}
             <tr className="h-9 border-b border-zinc-600 bg-zinc-700/30 font-medium">
-              <td className="h-9 py-0 pl-4 pr-4 align-middle text-zinc-400 tabular-nums text-sm">
-                {totalNfd}
+              <td className="h-9 py-0 pl-4 pr-4 align-middle text-zinc-400 tabular-nums text-right text-sm">
+                {totalNfd === 0 ? "—" : totalNfd.toLocaleString()}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">
                 {totalNfd > 0 ? pct(totalNfd, totalNfd) : "0.00%"}
@@ -86,8 +86,8 @@ export function TotalsModule({ module, previousModule, displaySource }: TotalsMo
             </tr>
             {esopPrograms.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600 group relative">
-                <td className="h-8 py-0 pl-4 pr-4 align-middle tabular-nums text-left text-zinc-300 text-sm">
-                  {row.outputTotal}
+                <td className="h-8 py-0 pl-4 pr-4 align-middle tabular-nums text-right text-zinc-300 text-sm">
+                  {row.outputTotal === 0 ? "—" : row.outputTotal.toLocaleString()}
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">
                   —
@@ -98,8 +98,8 @@ export function TotalsModule({ module, previousModule, displaySource }: TotalsMo
               </tr>
             ))}
             <tr className="h-9 bg-zinc-700/40 font-medium">
-              <td className="h-9 py-0 pl-4 pr-4 align-middle text-zinc-300 tabular-nums text-sm">
-                {totalFd}
+              <td className="h-9 py-0 pl-4 pr-4 align-middle text-zinc-300 tabular-nums text-right text-sm">
+                {totalFd === 0 ? "—" : totalFd.toLocaleString()}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">
                 —

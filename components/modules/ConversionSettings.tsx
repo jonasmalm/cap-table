@@ -120,14 +120,36 @@ export function ConversionSettings({
 
           {/* Manual pre-money */}
           {cfg.conversionSource === "manual" && (
-            <div className={rowClass}>
-              <span className={labelClass}>Pre-money valuation</span>
-              <CurrencyInput
-                value={cfg.manualPreMoney}
-                onChange={(v) => patch({ manualPreMoney: v })}
-                className={inputClass}
-              />
-            </div>
+            <>
+              <div className={rowClass}>
+                <span className={labelClass}>Pre-money valuation</span>
+                <CurrencyInput
+                  value={cfg.manualPreMoney}
+                  onChange={(v) => patch({ manualPreMoney: v })}
+                  className={inputClass}
+                />
+              </div>
+              <div className="flex flex-col gap-1 py-2">
+                <input
+                  type="range"
+                  min={100_000}
+                  max={30_000_000}
+                  step={100_000}
+                  value={cfg.manualPreMoney}
+                  onChange={(e) => patch({ manualPreMoney: Number(e.target.value) })}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="w-full h-1 accent-zinc-400 cursor-pointer"
+                />
+                <div className={rowClass}>
+                  <span className={labelClass}>Share price</span>
+                  <span className="text-xs tabular-nums text-zinc-300">
+                    {preConvCap > 0
+                      ? `$${(cfg.manualPreMoney / preConvCap).toFixed(2)}`
+                      : "—"}
+                  </span>
+                </div>
+              </div>
+            </>
           )}
 
           {/* Priced round connection button */}

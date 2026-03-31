@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, Fragment } from "react";
+import { useCallback, useState } from "react";
 import type { CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig } from "@/types/modules";
 import {
   createLineItem,
@@ -145,20 +145,11 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
                   />
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right">
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
+                  <FormattedShareInput
                     value={row.inputTotal + row.change}
-                    onChange={(e) => {
-                      const v = Math.max(0, Math.floor(Number(e.target.value) || 0));
-                      updateShareholder(i, {
-                        change: Math.max(0, v - row.inputTotal),
-                      });
-                    }}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                    aria-label={`Shares for ${row.label}`}
+                    onChange={(v) => updateShareholder(i, { change: Math.max(0, v - row.inputTotal) })}
+                    className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200"
+                    ariaLabel={`Shares for ${row.label}`}
                   />
                 </td>
               </tr>
@@ -173,7 +164,7 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-zinc-400 text-sm">Total non-fully diluted</td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
-                {totalNfd}
+                {totalNfd.toLocaleString()}
               </td>
             </tr>
             {esopPrograms.map((row, i) => (
@@ -207,20 +198,11 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
                   />
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right">
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
+                  <FormattedShareInput
                     value={row.inputTotal + row.change}
-                    onChange={(e) => {
-                      const v = Math.max(0, Math.floor(Number(e.target.value) || 0));
-                      updateEsop(i, {
-                        change: Math.max(0, v - row.inputTotal),
-                      });
-                    }}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-500 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-300 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                    aria-label={`Options for ${row.label}`}
+                    onChange={(v) => updateEsop(i, { change: Math.max(0, v - row.inputTotal) })}
+                    className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-500 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-300"
+                    ariaLabel={`Options for ${row.label}`}
                   />
                 </td>
               </tr>
@@ -229,13 +211,48 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
               <td className="w-8 h-9 py-0" />
               <td className="h-9 py-0 pr-4 align-middle text-zinc-300 text-sm">Total fully diluted</td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
-                {totalFd}
+                {totalFd.toLocaleString()}
               </td>
             </tr>
           </tbody>
         </table>
       </div>
     </div>
+  );
+}
+
+function FormattedShareInput({
+  value,
+  onChange,
+  className,
+  ariaLabel,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  className?: string;
+  ariaLabel?: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  const display = editing ? draft : (value === 0 ? "—" : value.toLocaleString());
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      value={display}
+      onFocus={() => { setDraft(String(value)); setEditing(true); }}
+      onBlur={() => {
+        const v = Math.max(0, Math.floor(Number(draft.replace(/[^0-9]/g, "")) || 0));
+        onChange(v);
+        setEditing(false);
+      }}
+      onChange={(e) => setDraft(e.target.value)}
+      onPointerDown={(e) => e.stopPropagation()}
+      className={className}
+      aria-label={ariaLabel}
+    />
   );
 }
 
