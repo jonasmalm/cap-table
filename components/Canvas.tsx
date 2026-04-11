@@ -142,8 +142,9 @@ const FixedModuleCard = React.forwardRef<
     moduleId: string;
     connectingHighlight?: boolean;
     onConnectClick?: () => void;
+    hasDuplicateNames?: boolean;
   }
->(function FixedModuleCard({ children, isOnlyModule, moduleId, connectingHighlight, onConnectClick }, ref) {
+>(function FixedModuleCard({ children, isOnlyModule, moduleId, connectingHighlight, onConnectClick, hasDuplicateNames }, ref) {
   const colors = MODULE_HEADER_COLORS.shareholder;
   const contentPaddingClass = isOnlyModule ? "pl-4 pr-4 pt-4 pb-4" : "pl-4 pr-0 pt-4 pb-4";
 
@@ -154,18 +155,26 @@ const FixedModuleCard = React.forwardRef<
       className={`flex flex-col rounded-xl border bg-zinc-800/80 shadow-lg flex-shrink-0 transition-colors ${
         connectingHighlight
           ? "border-zinc-400 ring-2 ring-zinc-400/50 cursor-pointer"
+          : hasDuplicateNames
+          ? "border-red-700"
           : colors.border
       }`}
       onClick={connectingHighlight ? onConnectClick : undefined}
     >
-      <div className={`${moduleHeaderBarClass} ${colors.bg} ${colors.border} cap-table-interactive ${connectingHighlight ? "cursor-pointer" : ""}`}>
-        <span className={`${colors.text} text-xs font-medium uppercase tracking-wider`}>
-          {MODULE_HEADER_LABELS.shareholder}
-        </span>
-        {connectingHighlight && (
-          <span className="text-zinc-400 text-xs font-medium">connect →</span>
-        )}
-      </div>
+      {hasDuplicateNames && !connectingHighlight ? (
+        <div className={`${moduleHeaderBarClass} bg-red-900 border-b border-red-700 cap-table-interactive`}>
+          <span className="text-red-400 text-xs font-medium">Duplicate names — all names must be unique</span>
+        </div>
+      ) : (
+        <div className={`${moduleHeaderBarClass} ${colors.bg} ${colors.border} cap-table-interactive ${connectingHighlight ? "cursor-pointer" : ""}`}>
+          <span className={`${colors.text} text-xs font-medium uppercase tracking-wider`}>
+            {MODULE_HEADER_LABELS.shareholder}
+          </span>
+          {connectingHighlight && (
+            <span className="text-zinc-400 text-xs font-medium">connect →</span>
+          )}
+        </div>
+      )}
       <div className={`${contentPaddingClass} cap-table-interactive`}>{children}</div>
     </div>
   );
@@ -433,6 +442,15 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
   const shareholders = (shareholder?.config?.shareholders ?? []) as LineItem[];
   const esopPrograms = (shareholder?.config?.esopPrograms ?? []) as LineItem[];
 
+  const duplicateShLabels = (() => {
+    const counts = new Map<string, number>();
+    for (const li of [...shareholders, ...esopPrograms]) {
+      counts.set(li.label, (counts.get(li.label) ?? 0) + 1);
+    }
+    return new Set([...counts.entries()].filter(([, c]) => c > 1).map(([l]) => l));
+  })();
+  const hasDuplicateNames = duplicateShLabels.size > 0;
+
   const isConnecting = connectingState !== null;
   const sourceModuleIndex = isConnecting
     ? modules.findIndex((m) => m.id === connectingState!.sourceModuleId)
@@ -523,6 +541,7 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
                   isOnlyModule={rest.length === 0}
                   connectingHighlight={false}
                   onConnectClick={() => handleModuleConnectClick(shareholder.id)}
+                  hasDuplicateNames={hasDuplicateNames}
                 >
                   <ModuleRenderer
                     module={shareholder}
@@ -587,6 +606,7 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
           ref={overlayRef}
           shareholders={shareholders}
           esopPrograms={esopPrograms}
+          duplicateLabels={duplicateShLabels}
         />
       )}
     </div>
@@ -595,8 +615,8 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
 
 const FrozenNameColumn = React.forwardRef<
   HTMLDivElement,
-  { shareholders: LineItem[]; esopPrograms: LineItem[] }
->(function FrozenNameColumn({ shareholders, esopPrograms }, ref) {
+  { shareholders: LineItem[]; esopPrograms: LineItem[]; duplicateLabels: Set<string> }
+>(function FrozenNameColumn({ shareholders, esopPrograms, duplicateLabels }, ref) {
   return (
     <div
       ref={ref}
@@ -617,7 +637,7 @@ const FrozenNameColumn = React.forwardRef<
             {shareholders.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600">
                 <td className="h-8 py-0 pr-6 align-middle">
-                  <span className="block h-7 text-sm text-zinc-400 leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px]">
+                  <span className={`block h-7 text-sm leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-red-400" : "text-zinc-400"}`}>
                     {row.label}
                   </span>
                 </td>
@@ -631,7 +651,7 @@ const FrozenNameColumn = React.forwardRef<
             {esopPrograms.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600">
                 <td className="h-8 py-0 pr-6 align-middle">
-                  <span className="block h-7 text-sm text-zinc-500 leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px]">
+                  <span className={`block h-7 text-sm leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-red-400" : "text-zinc-500"}`}>
                     {row.label}
                   </span>
                 </td>

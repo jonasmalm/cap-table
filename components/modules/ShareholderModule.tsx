@@ -33,6 +33,14 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
   const totalNfd = shareholders.reduce((s, i) => s + (i.inputTotal + i.change), 0);
   const totalFd = totalNfd + esopPrograms.reduce((s, i) => s + (i.inputTotal + i.change), 0);
 
+  const duplicateLabels = (() => {
+    const counts = new Map<string, number>();
+    for (const li of [...shareholders, ...esopPrograms]) {
+      counts.set(li.label, (counts.get(li.label) ?? 0) + 1);
+    }
+    return new Set([...counts.entries()].filter(([, c]) => c > 1).map(([l]) => l));
+  })();
+
   const updateShareholders = useCallback(
     (next: LineItem[]) => {
       onUpdate(module.id, { ...config, shareholders: next });
@@ -69,21 +77,26 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
 
   const insertShareholderAt = useCallback(
     (index: number) => {
+      const existing = new Set([...shareholders, ...esopPrograms].map((li) => li.label));
+      let n = 1;
+      while (existing.has(`Shareholder ${n}`)) n++;
       const next = [...shareholders];
-      next.splice(index, 0, createLineItem("shares", "New", 0, 0));
+      next.splice(index, 0, createLineItem("shares", `Shareholder ${n}`, 0, 0));
       updateShareholders(next);
     },
-    [shareholders, updateShareholders]
+    [shareholders, esopPrograms, updateShareholders]
   );
 
   const insertEsopAt = useCallback(
     (index: number) => {
+      const existing = new Set([...shareholders, ...esopPrograms].map((li) => li.label));
+      let n = 1;
+      while (existing.has(`ESOP ${n}`)) n++;
       const next = [...esopPrograms];
-      const n = index + 1;
       next.splice(index, 0, createLineItem("esop", `ESOP ${n}`, 0, 0));
       updateEsopPrograms(next);
     },
-    [esopPrograms, updateEsopPrograms]
+    [shareholders, esopPrograms, updateEsopPrograms]
   );
 
   const removeShareholder = useCallback(
@@ -143,7 +156,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                         updateShareholder(i, { label: e.target.value })
                       }
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="input-cell w-full min-w-[80px] h-7 text-sm text-left text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200"
+                      className={`input-cell w-full min-w-[80px] h-7 text-sm text-left bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200 ${duplicateLabels.has(row.label) ? "text-red-400" : "text-zinc-400"}`}
                       tabIndex={0}
                     />
                   </GridCell>
@@ -199,7 +212,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                         updateEsop(i, { label: e.target.value })
                       }
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="input-cell w-full min-w-[80px] h-7 text-sm text-left text-zinc-500 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-300"
+                      className={`input-cell w-full min-w-[80px] h-7 text-sm text-left bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-300 ${duplicateLabels.has(row.label) ? "text-red-400" : "text-zinc-500"}`}
                       tabIndex={0}
                       aria-label="ESOP program name"
                     />

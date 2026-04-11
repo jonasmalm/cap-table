@@ -9,7 +9,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import type { CanvasModule, ModuleTypeId, ModuleConfig } from "@/types/modules";
+import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem } from "@/types/modules";
 import { getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { serializeModules, deserializeModules } from "@/lib/serialization";
 import { ModulePalette } from "@/components/ModulePalette";
@@ -124,6 +124,13 @@ export default function Home() {
     URL.revokeObjectURL(url);
   }, [modules]);
 
+  const shareholderMod = modules[0];
+  const allShLabels = [
+    ...((shareholderMod?.config?.shareholders as LineItem[] | undefined) ?? []),
+    ...((shareholderMod?.config?.esopPrograms as LineItem[] | undefined) ?? []),
+  ].map((li) => li.label);
+  const hasDuplicateNames = new Set(allShLabels).size < allShLabels.length;
+
   const handleLoad = useCallback((file: File) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -146,7 +153,7 @@ export default function Home() {
   return (
     <div className="flex h-screen flex-col bg-[var(--background)]">
       <DndContext onDragEnd={handleDragEnd} sensors={sensors}>
-        <ModulePalette onSave={handleSave} onLoad={handleLoad} />
+        <ModulePalette onSave={handleSave} onLoad={handleLoad} saveDisabled={hasDuplicateNames} />
         <GridNavigationProvider>
           <Canvas modules={modules} onUpdateModule={handleUpdateModule} />
         </GridNavigationProvider>
