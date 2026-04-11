@@ -14,6 +14,7 @@ import { getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { serializeModules, deserializeModules } from "@/lib/serialization";
 import { ModulePalette } from "@/components/ModulePalette";
 import { Canvas, DELETE_ZONE_ID } from "@/components/Canvas";
+import { GridNavigationProvider } from "@/contexts/GridNavigationContext";
 
 function nextId() {
   return `mod-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -146,7 +147,9 @@ export default function Home() {
     <div className="flex h-screen flex-col bg-[var(--background)]">
       <DndContext onDragEnd={handleDragEnd} sensors={sensors}>
         <ModulePalette onSave={handleSave} onLoad={handleLoad} />
-        <Canvas modules={modules} onUpdateModule={handleUpdateModule} />
+        <GridNavigationProvider>
+          <Canvas modules={modules} onUpdateModule={handleUpdateModule} />
+        </GridNavigationProvider>
       </DndContext>
     </div>
   );

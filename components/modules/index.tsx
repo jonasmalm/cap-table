@@ -29,6 +29,7 @@ interface ModuleRendererProps {
   /** For Totals: the module whose output to display (skips back over other Totals). */
   displaySource?: CanvasModule | null;
   allModules?: CanvasModule[];
+  columnOffset?: number;
 }
 
 interface ModuleSettingsRendererProps {
@@ -110,6 +111,7 @@ export function ModuleRenderer({
   previousModule,
   displaySource,
   allModules = [],
+  columnOffset = 0,
 }: ModuleRendererProps) {
   switch (module.type) {
     case "shareholder":
@@ -117,6 +119,7 @@ export function ModuleRenderer({
         <ShareholderModule
           module={module}
           onUpdate={onUpdate ?? (() => {})}
+          columnOffset={columnOffset}
         />
       );
     case "priced-round":
@@ -125,6 +128,7 @@ export function ModuleRenderer({
           module={module}
           onUpdate={onUpdate ?? (() => {})}
           previousModule={previousModule ?? null}
+          columnOffset={columnOffset}
         />
       );
     case "options-pool":
@@ -134,6 +138,7 @@ export function ModuleRenderer({
           onUpdate={onUpdate ?? (() => {})}
           previousModule={previousModule ?? null}
           allModules={allModules}
+          columnOffset={columnOffset}
         />
       );
     case "stock-split":
@@ -151,6 +156,7 @@ export function ModuleRenderer({
           onUpdate={onUpdate ?? (() => {})}
           previousModule={previousModule ?? null}
           allModules={allModules}
+          columnOffset={columnOffset}
         />
       );
     case "conversion":

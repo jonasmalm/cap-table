@@ -10,11 +10,13 @@ import type {
   PricedRoundRowConfig,
 } from "@/types/modules";
 import { defaultShareholderConfig } from "@/types/modules";
+import { GridCell } from "@/components/GridCell";
 
 interface PricedRoundModuleProps {
   module: CanvasModule;
   onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
+  columnOffset?: number;
 }
 
 export function normalizePrevConfig(module: CanvasModule | null | undefined): ModuleLineItemsConfig {
@@ -222,7 +224,7 @@ function CurrencyInput({
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function PricedRoundModule({ module, onUpdate, previousModule }: PricedRoundModuleProps) {
+export function PricedRoundModule({ module, onUpdate, previousModule, columnOffset = 0 }: PricedRoundModuleProps) {
   const prevConfig = normalizePrevConfig(previousModule ?? null);
   const cfg = normalizePricedConfig(module);
   const calc = computePricedRound(prevConfig.shareholders, prevConfig.esopPrograms, cfg);
@@ -283,7 +285,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule }: PricedRo
             </tr>
           </thead>
           <tbody className="text-zinc-400">
-            {calc.rows.map((row) => {
+            {calc.rows.map((row, i) => {
               const rc = cfg.rowConfigs.find((r) => r.id === row.id) ?? { id: row.id, proRata: false, targetInvestment: 0 };
               return (
                 <tr key={row.id} className="h-8 border-b border-zinc-600">
@@ -303,13 +305,15 @@ export function PricedRoundModule({ module, onUpdate, previousModule }: PricedRo
                         {row.targetInvestment > 0 ? fmtMoney(row.targetInvestment, d) : "—"}
                       </span>
                     ) : (
-                      <CurrencyInput
-                        value={rc.targetInvestment}
-                        decimals={d}
-                        onChange={(v) => updateRowConfig(row.id, { targetInvestment: v })}
-                        className={inputCellClass}
-                        ariaLabel={`Target investment for ${row.label}`}
-                      />
+                      <GridCell col={columnOffset + 0} row={i}>
+                        <CurrencyInput
+                          value={rc.targetInvestment}
+                          decimals={d}
+                          onChange={(v) => updateRowConfig(row.id, { targetInvestment: v })}
+                          className={inputCellClass}
+                          ariaLabel={`Target investment for ${row.label}`}
+                        />
+                      </GridCell>
                     )}
                   </td>
                   <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">

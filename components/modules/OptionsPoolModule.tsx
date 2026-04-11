@@ -10,12 +10,14 @@ import type {
   OptionsPoolMode,
 } from "@/types/modules";
 import { defaultShareholderConfig } from "@/types/modules";
+import { GridCell } from "@/components/GridCell";
 
 interface OptionsPoolModuleProps {
   module: CanvasModule;
   onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
+  columnOffset?: number;
 }
 
 function normalizeConfig(module: CanvasModule | null | undefined): ModuleLineItemsConfig {
@@ -177,6 +179,7 @@ export function OptionsPoolModule({
   onUpdate,
   previousModule,
   allModules = [],
+  columnOffset = 0,
 }: OptionsPoolModuleProps) {
   const prevConfig = normalizeConfig(previousModule ?? null);
   const ourConfig = normalizeConfig(module);
@@ -297,12 +300,14 @@ export function OptionsPoolModule({
                         </span>
                       </span>
                     ) : (
-                      <FormattedShareInput
-                        value={row.change}
-                        onChange={(v) => updateEsopChange(i, v)}
-                        className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200"
-                        ariaLabel={`New options for ${row.label}`}
-                      />
+                      <GridCell col={columnOffset + 0} row={shareholders.length + i}>
+                        <FormattedShareInput
+                          value={row.change}
+                          onChange={(v) => updateEsopChange(i, v)}
+                          className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200"
+                          ariaLabel={`New options for ${row.label}`}
+                        />
+                      </GridCell>
                     )}
                   </td>
                 </tr>

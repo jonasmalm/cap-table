@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import type { CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig } from "@/types/modules";
+import { GridCell } from "@/components/GridCell";
 import {
   createLineItem,
   defaultShareholderConfig,
@@ -10,6 +11,7 @@ import {
 interface ShareholderModuleProps {
   module: CanvasModule;
   onUpdate: (moduleId: string, config: ModuleConfig) => void;
+  columnOffset?: number;
 }
 
 function normalizeConfig(module: CanvasModule): ModuleLineItemsConfig {
@@ -24,7 +26,7 @@ function updateLineItemOutput(item: LineItem): LineItem {
   return { ...item, outputTotal: item.inputTotal + item.change };
 }
 
-export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) {
+export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: ShareholderModuleProps) {
   const config = normalizeConfig(module);
   const { shareholders, esopPrograms } = config;
 
@@ -133,24 +135,28 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
                   </button>
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle">
-                  <input
-                    type="text"
-                    value={row.label}
-                    onChange={(e) =>
-                      updateShareholder(i, { label: e.target.value })
-                    }
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className="input-cell w-full min-w-[80px] h-7 text-sm text-left text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200"
-                    tabIndex={0}
-                  />
+                  <GridCell col={columnOffset + 0} row={i}>
+                    <input
+                      type="text"
+                      value={row.label}
+                      onChange={(e) =>
+                        updateShareholder(i, { label: e.target.value })
+                      }
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className="input-cell w-full min-w-[80px] h-7 text-sm text-left text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200"
+                      tabIndex={0}
+                    />
+                  </GridCell>
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right">
-                  <FormattedShareInput
-                    value={row.inputTotal + row.change}
-                    onChange={(v) => updateShareholder(i, { change: Math.max(0, v - row.inputTotal) })}
-                    className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200"
-                    ariaLabel={`Shares for ${row.label}`}
-                  />
+                  <GridCell col={columnOffset + 1} row={i}>
+                    <FormattedShareInput
+                      value={row.inputTotal + row.change}
+                      onChange={(v) => updateShareholder(i, { change: Math.max(0, v - row.inputTotal) })}
+                      className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200"
+                      ariaLabel={`Shares for ${row.label}`}
+                    />
+                  </GridCell>
                 </td>
               </tr>
             ))}
@@ -185,25 +191,29 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
                   </button>
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle">
-                  <input
-                    type="text"
-                    value={row.label}
-                    onChange={(e) =>
-                      updateEsop(i, { label: e.target.value })
-                    }
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className="input-cell w-full min-w-[80px] h-7 text-sm text-left text-zinc-500 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-300"
-                    tabIndex={0}
-                    aria-label="ESOP program name"
-                  />
+                  <GridCell col={columnOffset + 0} row={shareholders.length + i}>
+                    <input
+                      type="text"
+                      value={row.label}
+                      onChange={(e) =>
+                        updateEsop(i, { label: e.target.value })
+                      }
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className="input-cell w-full min-w-[80px] h-7 text-sm text-left text-zinc-500 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-300"
+                      tabIndex={0}
+                      aria-label="ESOP program name"
+                    />
+                  </GridCell>
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right">
-                  <FormattedShareInput
-                    value={row.inputTotal + row.change}
-                    onChange={(v) => updateEsop(i, { change: Math.max(0, v - row.inputTotal) })}
-                    className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-500 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-300"
-                    ariaLabel={`Options for ${row.label}`}
-                  />
+                  <GridCell col={columnOffset + 1} row={shareholders.length + i}>
+                    <FormattedShareInput
+                      value={row.inputTotal + row.change}
+                      onChange={(v) => updateEsop(i, { change: Math.max(0, v - row.inputTotal) })}
+                      className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-500 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-300"
+                      ariaLabel={`Options for ${row.label}`}
+                    />
+                  </GridCell>
                 </td>
               </tr>
             ))}

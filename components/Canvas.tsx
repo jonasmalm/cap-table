@@ -10,6 +10,16 @@ import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 
 export const DELETE_ZONE_ID = "delete-zone";
 
+function getEditableColumnCount(type: ModuleTypeId): number {
+  switch (type) {
+    case "shareholder":   return 2;
+    case "priced-round":  return 1;
+    case "convertible":   return 1;
+    case "options-pool":  return 1;
+    default:              return 0;
+  }
+}
+
 function DeleteDropZone() {
   const { setNodeRef, isOver } = useDroppable({
     id: DELETE_ZONE_ID,
@@ -224,6 +234,14 @@ function collectConnections(modules: CanvasModule[]): Connection[] {
 export function Canvas({ modules, onUpdateModule }: CanvasProps) {
   const shareholder = modules[0];
   const rest = modules.slice(1);
+
+  // Compute global column offsets for each module (editable columns only)
+  const columnOffsets = new Map<string, number>();
+  let _colOffset = 0;
+  for (const mod of modules) {
+    columnOffsets.set(mod.id, _colOffset);
+    _colOffset += getEditableColumnCount(mod.type);
+  }
 
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const moduleCardRef = useRef<HTMLDivElement>(null);
@@ -510,6 +528,7 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
                     module={shareholder}
                     onUpdate={onUpdateModule}
                     allModules={modules}
+                    columnOffset={columnOffsets.get(shareholder.id) ?? 0}
                   />
                 </FixedModuleCard>
               </div>
@@ -552,6 +571,7 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
                         previousModule={previousModule}
                         displaySource={displaySource}
                         allModules={modules}
+                        columnOffset={columnOffsets.get(mod.id) ?? 0}
                       />
                     </DraggableModuleCard>
                   </div>

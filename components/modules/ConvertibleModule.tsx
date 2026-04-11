@@ -12,12 +12,14 @@ import type {
 } from "@/types/modules";
 import { defaultShareholderConfig } from "@/types/modules";
 import { fmtMoney } from "./PricedRoundModule";
+import { GridCell } from "@/components/GridCell";
 
 interface ConvertibleModuleProps {
   module: CanvasModule;
   onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
+  columnOffset?: number;
 }
 
 export function normalizeConvertibleConfig(module: CanvasModule): ConvertibleConfig {
@@ -95,6 +97,7 @@ export function ConvertibleModule({
   onUpdate,
   previousModule,
   allModules = [],
+  columnOffset = 0,
 }: ConvertibleModuleProps) {
   const prevConfig = normalizePrevConfig(previousModule ?? null);
   const cfg = normalizeConvertibleConfig(module);
@@ -186,18 +189,20 @@ export function ConvertibleModule({
             </tr>
           </thead>
           <tbody className="text-zinc-400">
-            {prevConfig.shareholders.map((sh) => {
+            {prevConfig.shareholders.map((sh, i) => {
               const investment = getInvestment(sh.id);
               const invResult = calcResults?.investors.find((r) => r.id === sh.id);
               return (
                 <tr key={sh.id} className="h-8 border-b border-zinc-600">
                   <td className="h-8 py-0 pl-4 pr-4 align-middle text-right">
-                    <CurrencyInput
-                      value={investment}
-                      onChange={(v) => updateInvestment(sh.id, v)}
-                      className={inputCellClass}
-                      ariaLabel={`Investment for ${sh.label}`}
-                    />
+                    <GridCell col={columnOffset + 0} row={i}>
+                      <CurrencyInput
+                        value={investment}
+                        onChange={(v) => updateInvestment(sh.id, v)}
+                        className={inputCellClass}
+                        ariaLabel={`Investment for ${sh.label}`}
+                      />
+                    </GridCell>
                   </td>
                   {showInterest && (
                     <>
