@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import type { ModuleTypeId } from "@/types/modules";
 import { MODULE_LABELS } from "@/types/modules";
@@ -13,6 +14,11 @@ const MODULE_TYPES: ModuleTypeId[] = [
   "stock-split",
   "totals",
 ];
+
+interface ModulePaletteProps {
+  onSave: () => void;
+  onLoad: (file: File) => void;
+}
 
 interface PaletteItemProps {
   type: ModuleTypeId;
@@ -42,7 +48,9 @@ function PaletteItem({ type }: PaletteItemProps) {
   );
 }
 
-export function ModulePalette() {
+export function ModulePalette({ onSave, onLoad }: ModulePaletteProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   return (
     <header className="flex items-center gap-2 border-b border-zinc-800 bg-zinc-900/95 px-4 py-3 shadow-sm">
       <span className="mr-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
@@ -51,6 +59,35 @@ export function ModulePalette() {
       {MODULE_TYPES.map((type) => (
         <PaletteItem key={type} type={type} />
       ))}
+
+      <div className="ml-auto flex items-center gap-2">
+        <div className="h-5 w-px bg-zinc-700" />
+        <button
+          type="button"
+          onClick={onSave}
+          className="rounded-lg border border-zinc-600 bg-zinc-800/90 px-4 py-2.5 text-sm font-medium text-zinc-200 shadow-sm transition hover:border-zinc-500 hover:bg-zinc-700/90 active:scale-[0.98]"
+        >
+          Save
+        </button>
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="rounded-lg border border-zinc-600 bg-zinc-800/90 px-4 py-2.5 text-sm font-medium text-zinc-200 shadow-sm transition hover:border-zinc-500 hover:bg-zinc-700/90 active:scale-[0.98]"
+        >
+          Load
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) onLoad(file);
+            e.target.value = "";
+          }}
+        />
+      </div>
     </header>
   );
 }

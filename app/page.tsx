@@ -11,6 +11,7 @@ import {
 } from "@dnd-kit/core";
 import type { CanvasModule, ModuleTypeId, ModuleConfig } from "@/types/modules";
 import { getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
+import { serializeModules, deserializeModules } from "@/lib/serialization";
 import { ModulePalette } from "@/components/ModulePalette";
 import { Canvas, DELETE_ZONE_ID } from "@/components/Canvas";
 
@@ -111,6 +112,30 @@ export default function Home() {
     []
   );
 
+  const handleSave = useCallback(() => {
+    const json = serializeModules(modules);
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "cap-table.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [modules]);
+
+  const handleLoad = useCallback((file: File) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const loaded = deserializeModules(e.target!.result as string);
+        setModules(loaded);
+      } catch (err) {
+        alert("Failed to load file: " + (err as Error).message);
+      }
+    };
+    reader.readAsText(file);
+  }, []);
+
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 8 },
@@ -120,7 +145,7 @@ export default function Home() {
   return (
     <div className="flex h-screen flex-col bg-[var(--background)]">
       <DndContext onDragEnd={handleDragEnd} sensors={sensors}>
-        <ModulePalette />
+        <ModulePalette onSave={handleSave} onLoad={handleLoad} />
         <Canvas modules={modules} onUpdateModule={handleUpdateModule} />
       </DndContext>
     </div>
