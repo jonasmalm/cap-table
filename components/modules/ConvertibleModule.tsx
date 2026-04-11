@@ -211,7 +211,7 @@ export function ConvertibleModule({
                   )}
                   <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                     {invResult?.newShares != null && invResult.newShares > 0
-                      ? invResult.newShares.toLocaleString()
+                      ? invResult.newShares.toLocaleString("en-US")
                       : "—"}
                   </td>
                 </tr>
@@ -234,7 +234,7 @@ export function ConvertibleModule({
                 </>
               )}
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
-                {totalNewShares > 0 ? totalNewShares.toLocaleString() : "—"}
+                {totalNewShares > 0 ? totalNewShares.toLocaleString("en-US") : "—"}
               </td>
             </tr>
 
@@ -268,7 +268,7 @@ export function ConvertibleModule({
                 </>
               )}
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
-                {totalNewShares > 0 ? totalNewShares.toLocaleString() : "—"}
+                {totalNewShares > 0 ? totalNewShares.toLocaleString("en-US") : "—"}
               </td>
             </tr>
           </tbody>

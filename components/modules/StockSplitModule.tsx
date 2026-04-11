@@ -77,49 +77,49 @@ export function StockSplitModule({ module, onUpdate, previousModule }: StockSpli
             {shareholders.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600">
                 <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-sm text-zinc-400">
-                  {row.inputTotal.toLocaleString()}
+                  {row.inputTotal.toLocaleString("en-US")}
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-500">
-                  {row.change > 0 ? `+${row.change.toLocaleString()}` : row.change.toLocaleString()}
+                  {row.change > 0 ? `+${row.change.toLocaleString("en-US")}` : row.change.toLocaleString("en-US")}
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm">
-                  {row.outputTotal.toLocaleString()}
+                  {row.outputTotal.toLocaleString("en-US")}
                 </td>
               </tr>
             ))}
             <tr className="h-9 border-b border-zinc-600 bg-zinc-700/30 font-medium">
               <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-sm text-zinc-400">
-                {totalBefore.toLocaleString()}
+                {totalBefore.toLocaleString("en-US")}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-500">
-                {totalChange > 0 ? `+${totalChange.toLocaleString()}` : totalChange.toLocaleString()}
+                {totalChange > 0 ? `+${totalChange.toLocaleString("en-US")}` : totalChange.toLocaleString("en-US")}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-sm">
-                {totalAfter.toLocaleString()}
+                {totalAfter.toLocaleString("en-US")}
               </td>
             </tr>
             {esopPrograms.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600">
                 <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-sm text-zinc-400">
-                  {row.inputTotal.toLocaleString()}
+                  {row.inputTotal.toLocaleString("en-US")}
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-500">
-                  {row.change > 0 ? `+${row.change.toLocaleString()}` : row.change.toLocaleString()}
+                  {row.change > 0 ? `+${row.change.toLocaleString("en-US")}` : row.change.toLocaleString("en-US")}
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-300">
-                  {row.outputTotal.toLocaleString()}
+                  {row.outputTotal.toLocaleString("en-US")}
                 </td>
               </tr>
             ))}
             <tr className="h-9 bg-zinc-700/40 font-medium">
               <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-sm text-zinc-400">
-                {(totalBefore + esopBefore).toLocaleString()}
+                {(totalBefore + esopBefore).toLocaleString("en-US")}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-500">
-                {(() => { const c = totalChange + esopChange; return c > 0 ? `+${c.toLocaleString()}` : c.toLocaleString(); })()}
+                {(() => { const c = totalChange + esopChange; return c > 0 ? `+${c.toLocaleString("en-US")}` : c.toLocaleString("en-US"); })()}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-200">
-                {(totalAfter + esopAfter).toLocaleString()}
+                {(totalAfter + esopAfter).toLocaleString("en-US")}
               </td>
             </tr>
           </tbody>

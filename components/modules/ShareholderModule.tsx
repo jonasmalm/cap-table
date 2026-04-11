@@ -164,7 +164,7 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-zinc-400 text-sm">Total non-fully diluted</td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
-                {totalNfd.toLocaleString()}
+                {totalNfd.toLocaleString("en-US")}
               </td>
             </tr>
             {esopPrograms.map((row, i) => (
@@ -211,7 +211,7 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
               <td className="w-8 h-9 py-0" />
               <td className="h-9 py-0 pr-4 align-middle text-zinc-300 text-sm">Total fully diluted</td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
-                {totalFd.toLocaleString()}
+                {totalFd.toLocaleString("en-US")}
               </td>
             </tr>
           </tbody>
@@ -235,7 +235,7 @@ function FormattedShareInput({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
 
-  const display = editing ? draft : (value === 0 ? "—" : value.toLocaleString());
+  const display = editing ? draft : (value === 0 ? "—" : value.toLocaleString("en-US"));
 
   return (
     <input

@@ -481,11 +481,11 @@ export function ConversionModule({
               <tr key={row.id} className="h-8 border-b border-zinc-600">
                 {hasConversion && (
                   <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
-                    {row.convNew > 0 ? row.convNew.toLocaleString() : "—"}
+                    {row.convNew > 0 ? row.convNew.toLocaleString("en-US") : "—"}
                   </td>
                 )}
                 <td className={`h-8 py-0 ${hasConversion ? "pr-4" : "pl-4 pr-4"} align-middle tabular-nums text-right text-sm`}>
-                  {row.outputTotal === 0 ? "—" : row.outputTotal.toLocaleString()}
+                  {row.outputTotal === 0 ? "—" : row.outputTotal.toLocaleString("en-US")}
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm">
                   {totalNfd > 0 ? pct(row.outputTotal, totalNfd) : "0.00%"}
@@ -500,11 +500,11 @@ export function ConversionModule({
             <tr className="h-9 border-b border-zinc-600 bg-zinc-700/30 font-medium">
               {hasConversion && (
                 <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
-                  {(() => { const t = Array.from(calc.newSharesPerShareholder.values()).reduce((s, n) => s + n, 0); return t > 0 ? t.toLocaleString() : "—"; })()}
+                  {(() => { const t = Array.from(calc.newSharesPerShareholder.values()).reduce((s, n) => s + n, 0); return t > 0 ? t.toLocaleString("en-US") : "—"; })()}
                 </td>
               )}
               <td className={`h-9 py-0 ${hasConversion ? "pr-4" : "pl-4 pr-4"} align-middle text-zinc-400 tabular-nums text-right text-sm`}>
-                {totalNfd === 0 ? "—" : totalNfd.toLocaleString()}
+                {totalNfd === 0 ? "—" : totalNfd.toLocaleString("en-US")}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">
                 {totalNfd > 0 ? pct(totalNfd, totalNfd) : "0.00%"}
@@ -521,7 +521,7 @@ export function ConversionModule({
                   <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-600 text-sm">—</td>
                 )}
                 <td className={`h-8 py-0 ${hasConversion ? "pr-4" : "pl-4 pr-4"} align-middle tabular-nums text-right text-zinc-300 text-sm`}>
-                  {row.outputTotal === 0 ? "—" : row.outputTotal.toLocaleString()}
+                  {row.outputTotal === 0 ? "—" : row.outputTotal.toLocaleString("en-US")}
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">—</td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm">
@@ -534,7 +534,7 @@ export function ConversionModule({
             <tr className="h-9 bg-zinc-700/40 font-medium">
               {hasConversion && <td />}
               <td className={`h-9 py-0 ${hasConversion ? "pr-4" : "pl-4 pr-4"} align-middle text-zinc-300 tabular-nums text-right text-sm`}>
-                {totalFd === 0 ? "—" : totalFd.toLocaleString()}
+                {totalFd === 0 ? "—" : totalFd.toLocaleString("en-US")}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">—</td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">100.00%</td>

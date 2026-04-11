@@ -313,7 +313,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule }: PricedRo
                     )}
                   </td>
                   <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
-                    {row.newShares > 0 ? row.newShares.toLocaleString() : "—"}
+                    {row.newShares > 0 ? row.newShares.toLocaleString("en-US") : "—"}
                   </td>
                   <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                     {fmtMoney(row.actualInvestment, d)}
@@ -327,7 +327,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule }: PricedRo
               <td />
               <td />
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
-                {totalNewSharesNfd > 0 ? totalNewSharesNfd.toLocaleString() : "—"}
+                {totalNewSharesNfd > 0 ? totalNewSharesNfd.toLocaleString("en-US") : "—"}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
                 {fmtMoney(totalActualNfd, d)}
@@ -349,7 +349,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule }: PricedRo
               <td />
               <td />
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
-                {totalNewSharesNfd > 0 ? totalNewSharesNfd.toLocaleString() : "—"}
+                {totalNewSharesNfd > 0 ? totalNewSharesNfd.toLocaleString("en-US") : "—"}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
                 {fmtMoney(calc.totalInvested, d)}
