@@ -185,7 +185,7 @@ export function ConvertibleModule({
               <th className="h-9 py-0 pr-4 align-middle font-medium text-sm w-24">New shares</th>
             </tr>
           </thead>
-          <tbody className="text-zinc-200">
+          <tbody className="text-zinc-400">
             {prevConfig.shareholders.map((sh) => {
               const investment = getInvestment(sh.id);
               const invResult = calcResults?.investors.find((r) => r.id === sh.id);
@@ -220,20 +220,20 @@ export function ConvertibleModule({
 
             {/* NFD subtotal */}
             <tr className="h-9 border-b border-zinc-600 bg-zinc-700/30 font-medium">
-              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                 {totalInvestment > 0 ? fmtMoney(totalInvestment, 0) : "—"}
               </td>
               {showInterest && (
                 <>
-                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                     {totalInterest > 0 ? fmtMoney(totalInterest, 0) : "—"}
                   </td>
-                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                     {totalConvAmount > 0 ? fmtMoney(totalConvAmount, 0) : "—"}
                   </td>
                 </>
               )}
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                 {totalNewShares > 0 ? totalNewShares.toLocaleString("en-US") : "—"}
               </td>
             </tr>
@@ -254,20 +254,20 @@ export function ConvertibleModule({
 
             {/* FD total */}
             <tr className="h-9 bg-zinc-700/40 font-medium">
-              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                 {totalInvestment > 0 ? fmtMoney(totalInvestment, 0) : "—"}
               </td>
               {showInterest && (
                 <>
-                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                     {totalInterest > 0 ? fmtMoney(totalInterest, 0) : "—"}
                   </td>
-                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                     {totalConvAmount > 0 ? fmtMoney(totalConvAmount, 0) : "—"}
                   </td>
                 </>
               )}
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                 {totalNewShares > 0 ? totalNewShares.toLocaleString("en-US") : "—"}
               </td>
             </tr>

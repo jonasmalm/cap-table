@@ -114,10 +114,10 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
     "bg-zinc-900/80 border border-zinc-600 rounded text-zinc-300 text-xs px-2 py-1.5 h-7 focus:outline-none focus:ring-1 focus:ring-zinc-500 cursor-pointer";
 
   return (
-    <div className="rounded-xl border border-zinc-700 bg-zinc-800/80 shadow-lg flex-shrink-0 mb-2 cap-table-interactive">
+    <div className="rounded-xl border border-indigo-500/30 bg-zinc-800/80 shadow-lg flex-shrink-0 mb-2 cap-table-interactive">
       {/* Header bar matching module card style */}
-      <div className="flex items-center border-b border-zinc-700 px-4 py-2 h-10 min-h-10 box-border">
-        <span className="text-zinc-500 text-xs font-medium uppercase tracking-wider">Round settings</span>
+      <div className="flex items-center border-b border-indigo-500/30 bg-indigo-500/10 px-4 py-2 h-10 min-h-10 box-border">
+        <span className="text-indigo-400 text-xs font-medium uppercase tracking-wider">Round settings</span>
       </div>
 
       <div className="px-4 pt-3 pb-4">

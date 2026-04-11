@@ -73,7 +73,7 @@ export function StockSplitModule({ module, onUpdate, previousModule }: StockSpli
               <th className="h-9 py-0 pr-4 align-middle font-medium w-24 text-right text-sm">After</th>
             </tr>
           </thead>
-          <tbody className="text-zinc-200">
+          <tbody className="text-zinc-400">
             {shareholders.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600">
                 <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-sm text-zinc-400">
@@ -106,7 +106,7 @@ export function StockSplitModule({ module, onUpdate, previousModule }: StockSpli
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-500">
                   {row.change > 0 ? `+${row.change.toLocaleString("en-US")}` : row.change.toLocaleString("en-US")}
                 </td>
-                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-300">
+                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-400">
                   {row.outputTotal.toLocaleString("en-US")}
                 </td>
               </tr>
@@ -118,7 +118,7 @@ export function StockSplitModule({ module, onUpdate, previousModule }: StockSpli
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-500">
                 {(() => { const c = totalChange + esopChange; return c > 0 ? `+${c.toLocaleString("en-US")}` : c.toLocaleString("en-US"); })()}
               </td>
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-200">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-400">
                 {(totalAfter + esopAfter).toLocaleString("en-US")}
               </td>
             </tr>

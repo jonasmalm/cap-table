@@ -138,9 +138,9 @@ export function ConvertibleSettings({
   const rowClass = "flex items-center justify-between gap-4";
 
   return (
-    <div className="rounded-xl border border-zinc-700 bg-zinc-800/80 shadow-lg flex-shrink-0 mb-2 cap-table-interactive">
-      <div className="flex items-center border-b border-zinc-700 px-4 py-2 h-10 min-h-10 box-border">
-        <span className="text-zinc-500 text-xs font-medium uppercase tracking-wider">Convertible settings</span>
+    <div className="rounded-xl border border-orange-500/30 bg-zinc-800/80 shadow-lg flex-shrink-0 mb-2 cap-table-interactive">
+      <div className="flex items-center border-b border-orange-500/30 bg-orange-500/10 px-4 py-2 h-10 min-h-10 box-border">
+        <span className="text-orange-400 text-xs font-medium uppercase tracking-wider">Convertible settings</span>
       </div>
 
       <div className="px-4 pt-3 pb-4 flex gap-8 items-start">

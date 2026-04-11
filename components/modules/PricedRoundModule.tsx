@@ -282,7 +282,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule }: PricedRo
               <th className="h-9 py-0 pr-4 align-middle font-medium text-sm w-32">Actual investment</th>
             </tr>
           </thead>
-          <tbody className="text-zinc-200">
+          <tbody className="text-zinc-400">
             {calc.rows.map((row) => {
               const rc = cfg.rowConfigs.find((r) => r.id === row.id) ?? { id: row.id, proRata: false, targetInvestment: 0 };
               return (
@@ -326,10 +326,10 @@ export function PricedRoundModule({ module, onUpdate, previousModule }: PricedRo
             <tr className="h-9 border-b border-zinc-600 bg-zinc-700/30 font-medium">
               <td />
               <td />
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                 {totalNewSharesNfd > 0 ? totalNewSharesNfd.toLocaleString("en-US") : "—"}
               </td>
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                 {fmtMoney(totalActualNfd, d)}
               </td>
             </tr>
@@ -348,10 +348,10 @@ export function PricedRoundModule({ module, onUpdate, previousModule }: PricedRo
             <tr className="h-9 bg-zinc-700/40 font-medium">
               <td />
               <td />
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                 {totalNewSharesNfd > 0 ? totalNewSharesNfd.toLocaleString("en-US") : "—"}
               </td>
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                 {fmtMoney(calc.totalInvested, d)}
               </td>
             </tr>

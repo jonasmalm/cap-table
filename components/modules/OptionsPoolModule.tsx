@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type {
   CanvasModule,
   LineItem,
@@ -137,6 +137,41 @@ function computeRawAutoChange(
   return Math.round(eNew / splitProduct) - inputTotal;
 }
 
+function FormattedShareInput({
+  value,
+  onChange,
+  className,
+  ariaLabel,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  className?: string;
+  ariaLabel?: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  const display = editing ? draft : (value === 0 ? "—" : value.toLocaleString("en-US"));
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      value={display}
+      onFocus={() => { setDraft(String(value)); setEditing(true); }}
+      onBlur={() => {
+        const v = Math.max(0, Math.floor(Number(draft.replace(/[^0-9]/g, "")) || 0));
+        onChange(v);
+        setEditing(false);
+      }}
+      onChange={(e) => setDraft(e.target.value)}
+      onPointerDown={(e) => e.stopPropagation()}
+      className={className}
+      aria-label={ariaLabel}
+    />
+  );
+}
+
 export function OptionsPoolModule({
   module,
   onUpdate,
@@ -221,17 +256,17 @@ export function OptionsPoolModule({
               </th>
             </tr>
           </thead>
-          <tbody className="text-zinc-200">
+          <tbody className="text-zinc-400">
             {shareholders.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600">
                 <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-500 text-sm">
-                  {row.change}
+                  {row.change === 0 ? "—" : row.change.toLocaleString("en-US")}
                 </td>
               </tr>
             ))}
             <tr className="h-9 border-b border-zinc-600 bg-zinc-700/30 font-medium">
               <td className="h-9 py-0 pl-4 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">
-                {sumChangeNfd}
+                {sumChangeNfd === 0 ? "—" : sumChangeNfd.toLocaleString("en-US")}
               </td>
             </tr>
             {esopPrograms.map((row, i) => {
@@ -258,22 +293,15 @@ export function OptionsPoolModule({
                           </span>
                         )}
                         <span className={`text-sm tabular-nums leading-7 ${isInfeasible ? "text-red-400" : "text-zinc-400"}`}>
-                          {row.change}
+                          {row.change === 0 ? "—" : row.change.toLocaleString("en-US")}
                         </span>
                       </span>
                     ) : (
-                      <input
-                        type="number"
-                        min={0}
-                        step={1}
+                      <FormattedShareInput
                         value={row.change}
-                        onChange={(e) => {
-                          const v = Math.max(0, Math.floor(Number(e.target.value) || 0));
-                          updateEsopChange(i, v);
-                        }}
-                        onPointerDown={(e) => e.stopPropagation()}
-                        className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                        aria-label={`New options for ${row.label}`}
+                        onChange={(v) => updateEsopChange(i, v)}
+                        className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200"
+                        ariaLabel={`New options for ${row.label}`}
                       />
                     )}
                   </td>
@@ -281,8 +309,8 @@ export function OptionsPoolModule({
               );
             })}
             <tr className="h-9 bg-zinc-700/40 font-medium">
-              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
-                {sumChangeFd}
+              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+                {sumChangeFd === 0 ? "—" : sumChangeFd.toLocaleString("en-US")}
               </td>
             </tr>
           </tbody>

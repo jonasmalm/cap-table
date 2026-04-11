@@ -51,6 +51,16 @@ const MODULE_HEADER_LABELS: Record<ModuleTypeId, string> = {
   totals: "Totals",
 };
 
+const MODULE_HEADER_COLORS: Record<ModuleTypeId, { text: string; bg: string; border: string }> = {
+  shareholder:    { text: "text-slate-400",   bg: "bg-slate-500/10",   border: "border-slate-500/30" },
+  "priced-round": { text: "text-indigo-400",  bg: "bg-indigo-500/10",  border: "border-indigo-500/30" },
+  "options-pool": { text: "text-emerald-400", bg: "bg-emerald-500/10", border: "border-emerald-500/30" },
+  "stock-split":  { text: "text-cyan-400",    bg: "bg-cyan-500/10",    border: "border-cyan-500/30" },
+  convertible:    { text: "text-orange-400",  bg: "bg-orange-500/10",  border: "border-orange-500/30" },
+  conversion:     { text: "text-amber-400",   bg: "bg-amber-500/10",   border: "border-amber-500/30" },
+  totals:         { text: "text-zinc-500",     bg: "",                  border: "border-zinc-700" },
+};
+
 interface CanvasProps {
   modules: CanvasModule[];
   onUpdateModule?: (moduleId: string, config: ModuleConfig) => void;
@@ -75,6 +85,7 @@ function DraggableModuleCard({
   });
 
   const headerTitle = MODULE_HEADER_LABELS[module.type];
+  const colors = MODULE_HEADER_COLORS[module.type];
   const contentPaddingClass = isLastModule ? "pl-0 pr-4 pt-4 pb-4" : "pl-0 pr-0 pt-4 pb-4";
 
   return (
@@ -85,20 +96,20 @@ function DraggableModuleCard({
         isDragging ? "opacity-60" : ""
       } ${connectingHighlight
           ? "border-zinc-400 ring-2 ring-zinc-400/50 cursor-pointer"
-          : "border-zinc-700"
+          : colors.border
       }`}
       onClick={connectingHighlight ? onConnectClick : undefined}
     >
       <div
         {...(connectingHighlight ? {} : listeners)}
         {...(connectingHighlight ? {} : attributes)}
-        className={`${moduleHeaderBarClass} justify-between ${connectingHighlight ? "cursor-pointer" : "touch-none cursor-grab active:cursor-grabbing"} cap-table-interactive`}
+        className={`${moduleHeaderBarClass} ${colors.bg} ${colors.border} justify-between ${connectingHighlight ? "cursor-pointer" : "touch-none cursor-grab active:cursor-grabbing"} cap-table-interactive`}
         aria-label={connectingHighlight ? "Click to connect" : "Drag to reorder"}
       >
-        <span className="text-zinc-500 text-xs font-medium uppercase tracking-wider">
+        <span className={`${colors.text} text-xs font-medium uppercase tracking-wider`}>
           {headerTitle}
         </span>
-        {!connectingHighlight && <span className="text-zinc-500 text-xs">⋮⋮</span>}
+        {!connectingHighlight && <span className={`${colors.text} text-xs opacity-60`}>⋮⋮</span>}
         {connectingHighlight && (
           <span className="text-zinc-400 text-xs font-medium">connect →</span>
         )}
@@ -109,7 +120,7 @@ function DraggableModuleCard({
 }
 
 const moduleHeaderBarClass =
-  "flex items-center border-b border-zinc-700 px-4 py-2 h-10 min-h-10 box-border";
+  "flex items-center border-b px-4 py-2 h-10 min-h-10 box-border";
 
 import React from "react";
 
@@ -123,6 +134,7 @@ const FixedModuleCard = React.forwardRef<
     onConnectClick?: () => void;
   }
 >(function FixedModuleCard({ children, isOnlyModule, moduleId, connectingHighlight, onConnectClick }, ref) {
+  const colors = MODULE_HEADER_COLORS.shareholder;
   const contentPaddingClass = isOnlyModule ? "pl-4 pr-4 pt-4 pb-4" : "pl-4 pr-0 pt-4 pb-4";
 
   return (
@@ -132,12 +144,12 @@ const FixedModuleCard = React.forwardRef<
       className={`flex flex-col rounded-xl border bg-zinc-800/80 shadow-lg flex-shrink-0 transition-colors ${
         connectingHighlight
           ? "border-zinc-400 ring-2 ring-zinc-400/50 cursor-pointer"
-          : "border-zinc-700"
+          : colors.border
       }`}
       onClick={connectingHighlight ? onConnectClick : undefined}
     >
-      <div className={`${moduleHeaderBarClass} cap-table-interactive ${connectingHighlight ? "cursor-pointer" : ""}`}>
-        <span className="text-zinc-500 text-xs font-medium uppercase tracking-wider">
+      <div className={`${moduleHeaderBarClass} ${colors.bg} ${colors.border} cap-table-interactive ${connectingHighlight ? "cursor-pointer" : ""}`}>
+        <span className={`${colors.text} text-xs font-medium uppercase tracking-wider`}>
           {MODULE_HEADER_LABELS.shareholder}
         </span>
         {connectingHighlight && (

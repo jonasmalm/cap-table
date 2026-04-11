@@ -114,7 +114,7 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
               <th className="h-9 py-0 pr-4 align-middle font-medium w-28 text-right text-sm">Shares</th>
             </tr>
           </thead>
-          <tbody className="text-zinc-200 overflow-visible">
+          <tbody className="text-zinc-400 overflow-visible">
             {shareholders.map((row, i) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600 group relative">
                 <td className="w-8 h-8 py-0 pl-1 pr-0 align-middle">
@@ -163,7 +163,7 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
                 />
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-zinc-400 text-sm">Total non-fully diluted</td>
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                 {totalNfd.toLocaleString("en-US")}
               </td>
             </tr>
@@ -209,8 +209,8 @@ export function ShareholderModule({ module, onUpdate }: ShareholderModuleProps) 
             ))}
             <tr className="h-9 bg-zinc-700/40 font-medium">
               <td className="w-8 h-9 py-0" />
-              <td className="h-9 py-0 pr-4 align-middle text-zinc-300 text-sm">Total fully diluted</td>
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-zinc-400 text-sm">Total fully diluted</td>
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                 {totalFd.toLocaleString("en-US")}
               </td>
             </tr>

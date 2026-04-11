@@ -27,3 +27,8 @@ body {
   width: 100% !important;
   height: 100% !important;
 }
+
+/* White font on editable table cells */
+.input-cell {
+  color: white;
+}

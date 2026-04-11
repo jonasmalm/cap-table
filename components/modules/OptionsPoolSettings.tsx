@@ -123,9 +123,9 @@ export function OptionsPoolSettings({
     "input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border border-zinc-600 rounded px-2 py-0 focus:outline-none focus:ring-1 focus:ring-zinc-500 focus:text-zinc-200";
 
   return (
-    <div className="rounded-xl border border-zinc-700 bg-zinc-800/80 shadow-lg flex-shrink-0 mb-2 cap-table-interactive">
-      <div className="flex items-center border-b border-zinc-700 px-4 py-2 h-10 min-h-10 box-border">
-        <span className="text-zinc-500 text-xs font-medium uppercase tracking-wider">
+    <div className="rounded-xl border border-emerald-500/30 bg-zinc-800/80 shadow-lg flex-shrink-0 mb-2 cap-table-interactive">
+      <div className="flex items-center border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 h-10 min-h-10 box-border">
+        <span className="text-emerald-400 text-xs font-medium uppercase tracking-wider">
           ESOP settings
         </span>
       </div>

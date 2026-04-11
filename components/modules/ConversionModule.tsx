@@ -476,7 +476,7 @@ export function ConversionModule({
               <th className="h-9 py-0 pr-4 align-middle font-medium w-20 text-right text-sm">% fd</th>
             </tr>
           </thead>
-          <tbody className="text-zinc-200">
+          <tbody className="text-zinc-400">
             {rows.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600">
                 {hasConversion && (
@@ -509,7 +509,7 @@ export function ConversionModule({
               <td className="h-9 py-0 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">
                 {totalNfd > 0 ? pct(totalNfd, totalNfd) : "0.00%"}
               </td>
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                 {totalFd > 0 ? pct(totalNfd, totalFd) : "0.00%"}
               </td>
             </tr>
@@ -520,7 +520,7 @@ export function ConversionModule({
                 {hasConversion && (
                   <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-600 text-sm">—</td>
                 )}
-                <td className={`h-8 py-0 ${hasConversion ? "pr-4" : "pl-4 pr-4"} align-middle tabular-nums text-right text-zinc-300 text-sm`}>
+                <td className={`h-8 py-0 ${hasConversion ? "pr-4" : "pl-4 pr-4"} align-middle tabular-nums text-right text-zinc-400 text-sm`}>
                   {row.outputTotal === 0 ? "—" : row.outputTotal.toLocaleString("en-US")}
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">—</td>
@@ -533,11 +533,11 @@ export function ConversionModule({
             {/* FD total */}
             <tr className="h-9 bg-zinc-700/40 font-medium">
               {hasConversion && <td />}
-              <td className={`h-9 py-0 ${hasConversion ? "pr-4" : "pl-4 pr-4"} align-middle text-zinc-300 tabular-nums text-right text-sm`}>
+              <td className={`h-9 py-0 ${hasConversion ? "pr-4" : "pl-4 pr-4"} align-middle text-zinc-400 tabular-nums text-right text-sm`}>
                 {totalFd === 0 ? "—" : totalFd.toLocaleString("en-US")}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">—</td>
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-200 text-sm">100.00%</td>
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">100.00%</td>
             </tr>
           </tbody>
         </table>
