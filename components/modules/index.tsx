@@ -128,6 +128,7 @@ export function ModuleRenderer({
           module={module}
           onUpdate={onUpdate ?? (() => {})}
           previousModule={previousModule ?? null}
+          allModules={allModules}
           columnOffset={columnOffset}
         />
       );

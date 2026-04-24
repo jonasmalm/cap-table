@@ -10,9 +10,10 @@ import type {
   ConvertibleInvestorConfig,
   ConvertibleCalcResults,
 } from "@/types/modules";
-import { defaultShareholderConfig } from "@/types/modules";
+import { defaultShareholderConfig, createLineItem, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { fmtMoney } from "./PricedRoundModule";
 import { GridCell } from "@/components/GridCell";
+import { useGridNavigation, type PasteHandler } from "@/contexts/GridNavigationContext";
 
 interface ConvertibleModuleProps {
   module: CanvasModule;
@@ -49,6 +50,14 @@ function normalizePrevConfig(module: CanvasModule | null | undefined): ModuleLin
     shareholders: Array.isArray(c.shareholders) ? c.shareholders : def.shareholders,
     esopPrograms: Array.isArray(c.esopPrograms) ? c.esopPrograms : def.esopPrograms,
   };
+}
+
+function parseNumberInput(s: string): number {
+  const isEuropeanDecimal = /,\d{1,2}$/.test(s.replace(/\s/g, ""));
+  const normalized = isEuropeanDecimal
+    ? s.replace(/[\s.]/g, "").replace(",", ".")
+    : s.replace(/[\s,]/g, "");
+  return parseFloat(normalized) || 0;
 }
 
 // ── Currency input ─────────────────────────────────────────────────────────────
@@ -141,6 +150,42 @@ export function ConvertibleModule({
   }
 
   const showInterest = cfg.hasInterest;
+
+  const { registerPasteHandler } = useGridNavigation();
+  const pasteHandlerFnRef = useRef<PasteHandler>(() => {});
+  pasteHandlerFnRef.current = (col, row, lines) => {
+    if (col !== columnOffset) return;
+    const shareholderModule = allModules?.find((m) => m.type === "shareholder");
+    const baseShareholders = [...((shareholderModule?.config?.shareholders ?? []) as LineItem[])];
+    const baseEsops = (shareholderModule?.config?.esopPrograms ?? []) as LineItem[];
+    const newInvestorConfigs = [...cfg.investorConfigs];
+    let addedToBase = false;
+    lines.forEach((line, i) => {
+      const rowIdx = row + i;
+      const v = Math.max(0, parseNumberInput(line));
+      if (rowIdx < prevConfig.shareholders.length) {
+        const sh = prevConfig.shareholders[rowIdx];
+        const existing = newInvestorConfigs.findIndex((ic) => ic.id === sh.id);
+        const updated: ConvertibleInvestorConfig = { id: sh.id, investment: v };
+        if (existing >= 0) newInvestorConfigs[existing] = updated;
+        else newInvestorConfigs.push(updated);
+      } else {
+        const used = new Set([...baseShareholders, ...baseEsops].map((li) => li.label));
+        let n = 1; while (used.has(`Shareholder ${n}`)) n++;
+        const newSh = createLineItem("shares", `Shareholder ${n}`, 0, 0);
+        baseShareholders.push(newSh);
+        newInvestorConfigs.push({ id: newSh.id, investment: v });
+        addedToBase = true;
+      }
+    });
+    if (addedToBase && shareholderModule) {
+      onUpdate(SHAREHOLDER_MODULE_ID, { ...shareholderModule.config, shareholders: baseShareholders });
+    }
+    onUpdate(module.id, { ...cfg, investorConfigs: newInvestorConfigs });
+  };
+  useEffect(() => {
+    return registerPasteHandler((col, row, lines) => pasteHandlerFnRef.current(col, row, lines));
+  }, [registerPasteHandler]);
 
   const inputCellClass =
     "input-cell w-28 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200";

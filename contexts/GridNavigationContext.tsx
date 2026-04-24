@@ -4,6 +4,8 @@ import { createContext, useContext, useRef, useState, useEffect, useCallback } f
 
 type GridMode = "none" | "navigate" | "edit";
 
+export type PasteHandler = (col: number, row: number, lines: string[]) => void;
+
 interface CellCoord {
   col: number;
   row: number;
@@ -17,6 +19,7 @@ interface GridNavigationContextValue {
   selectCell(col: number, row: number): void;
   enterEditMode(): void;
   exitMode(): void;
+  registerPasteHandler(handler: PasteHandler): () => void;
 }
 
 const GridNavigationContext = createContext<GridNavigationContextValue | null>(null);
@@ -96,6 +99,14 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
   const exitMode = useCallback(() => {
     setMode("none");
     setSelectedCell(null);
+  }, []);
+
+  // Paste handler registry
+  const pasteHandlers = useRef<Set<PasteHandler>>(new Set());
+
+  const registerPasteHandler = useCallback((handler: PasteHandler) => {
+    pasteHandlers.current.add(handler);
+    return () => { pasteHandlers.current.delete(handler); };
   }, []);
 
   // Find the nearest registered cell scanning in a direction
@@ -245,6 +256,24 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [findNearest, findNextForEnter]);
 
+  // Paste handler: intercept paste events when a cell is selected
+  useEffect(() => {
+    function onPaste(e: ClipboardEvent) {
+      const currentMode = modeRef.current;
+      const currentCell = selectedCellRef.current;
+      if (currentMode === "none" || !currentCell) return;
+      e.preventDefault();
+      const text = e.clipboardData?.getData("text") ?? "";
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
+      if (lines.length === 0) return;
+      for (const handler of pasteHandlers.current) {
+        handler(currentCell.col, currentCell.row, lines);
+      }
+    }
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
+
   // Outside-click handler: clicking outside any grid cell exits mode
   useEffect(() => {
     function onMouseDown(e: MouseEvent) {
@@ -263,7 +292,7 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
 
   return (
     <GridNavigationContext.Provider
-      value={{ mode, selectedCell, registerCell, unregisterCell, selectCell, enterEditMode, exitMode }}
+      value={{ mode, selectedCell, registerCell, unregisterCell, selectCell, enterEditMode, exitMode, registerPasteHandler }}
     >
       {children}
     </GridNavigationContext.Provider>

@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig } from "@/types/modules";
 import { GridCell } from "@/components/GridCell";
 import {
   createLineItem,
   defaultShareholderConfig,
 } from "@/types/modules";
+import { useGridNavigation, type PasteHandler } from "@/contexts/GridNavigationContext";
 
 interface ShareholderModuleProps {
   module: CanvasModule;
@@ -26,9 +27,18 @@ function updateLineItemOutput(item: LineItem): LineItem {
   return { ...item, outputTotal: item.inputTotal + item.change };
 }
 
+function parseNumberInput(s: string): number {
+  const isEuropeanDecimal = /,\d{1,2}$/.test(s.replace(/\s/g, ""));
+  const normalized = isEuropeanDecimal
+    ? s.replace(/[\s.]/g, "").replace(",", ".")
+    : s.replace(/[\s,]/g, "");
+  return parseFloat(normalized) || 0;
+}
+
 export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: ShareholderModuleProps) {
   const config = normalizeConfig(module);
   const { shareholders, esopPrograms } = config;
+  const { registerPasteHandler } = useGridNavigation();
 
   const totalNfd = shareholders.reduce((s, i) => s + (i.inputTotal + i.change), 0);
   const totalFd = totalNfd + esopPrograms.reduce((s, i) => s + (i.inputTotal + i.change), 0);
@@ -115,6 +125,63 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
     },
     [esopPrograms, updateEsopPrograms]
   );
+
+  const pasteHandlerFnRef = useRef<PasteHandler>(() => {});
+  pasteHandlerFnRef.current = (col, row, lines) => {
+    if (col < columnOffset || col > columnOffset + 1) return;
+    const localCol = col - columnOffset;
+
+    if (row < shareholders.length) {
+      const next = [...shareholders];
+      lines.forEach((line, i) => {
+        const idx = row + i;
+        if (idx < next.length) {
+          next[idx] = updateLineItemOutput(
+            localCol === 0
+              ? { ...next[idx], label: line }
+              : { ...next[idx], change: Math.max(0, Math.floor(parseNumberInput(line)) - next[idx].inputTotal) }
+          );
+        } else {
+          if (localCol === 0) {
+            next.push(createLineItem("shares", line, 0, 0));
+          } else {
+            const v = Math.max(0, Math.floor(parseNumberInput(line)));
+            const used = new Set([...next, ...esopPrograms].map((li) => li.label));
+            let n = 1; while (used.has(`Shareholder ${n}`)) n++;
+            next.push(createLineItem("shares", `Shareholder ${n}`, 0, v));
+          }
+        }
+      });
+      updateShareholders(next);
+    } else if (row >= shareholders.length && row < shareholders.length + esopPrograms.length) {
+      const esopStart = row - shareholders.length;
+      const next = [...esopPrograms];
+      lines.forEach((line, i) => {
+        const idx = esopStart + i;
+        if (idx < next.length) {
+          next[idx] = updateLineItemOutput(
+            localCol === 0
+              ? { ...next[idx], label: line }
+              : { ...next[idx], change: Math.max(0, Math.floor(parseNumberInput(line)) - next[idx].inputTotal) }
+          );
+        } else {
+          if (localCol === 0) {
+            next.push(createLineItem("esop", line, 0, 0));
+          } else {
+            const v = Math.max(0, Math.floor(parseNumberInput(line)));
+            const used = new Set([...shareholders, ...next].map((li) => li.label));
+            let n = 1; while (used.has(`ESOP ${n}`)) n++;
+            next.push(createLineItem("esop", `ESOP ${n}`, 0, v));
+          }
+        }
+      });
+      updateEsopPrograms(next);
+    }
+  };
+
+  useEffect(() => {
+    return registerPasteHandler((col, row, lines) => pasteHandlerFnRef.current(col, row, lines));
+  }, [registerPasteHandler]);
 
   return (
     <div className="rounded-xl border-0 bg-transparent p-0 min-w-[320px]">

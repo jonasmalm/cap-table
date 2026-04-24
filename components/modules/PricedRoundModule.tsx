@@ -9,14 +9,24 @@ import type {
   PricedRoundConfig,
   PricedRoundRowConfig,
 } from "@/types/modules";
-import { defaultShareholderConfig } from "@/types/modules";
+import { defaultShareholderConfig, createLineItem, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { GridCell } from "@/components/GridCell";
+import { useGridNavigation, type PasteHandler } from "@/contexts/GridNavigationContext";
 
 interface PricedRoundModuleProps {
   module: CanvasModule;
   onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
+  allModules?: CanvasModule[];
   columnOffset?: number;
+}
+
+function parseNumberInput(s: string): number {
+  const isEuropeanDecimal = /,\d{1,2}$/.test(s.replace(/\s/g, ""));
+  const normalized = isEuropeanDecimal
+    ? s.replace(/[\s.]/g, "").replace(",", ".")
+    : s.replace(/[\s,]/g, "");
+  return parseFloat(normalized) || 0;
 }
 
 export function normalizePrevConfig(module: CanvasModule | null | undefined): ModuleLineItemsConfig {
@@ -224,7 +234,7 @@ function CurrencyInput({
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function PricedRoundModule({ module, onUpdate, previousModule, columnOffset = 0 }: PricedRoundModuleProps) {
+export function PricedRoundModule({ module, onUpdate, previousModule, allModules, columnOffset = 0 }: PricedRoundModuleProps) {
   const prevConfig = normalizePrevConfig(previousModule ?? null);
   const cfg = normalizePricedConfig(module);
   const calc = computePricedRound(prevConfig.shareholders, prevConfig.esopPrograms, cfg);
@@ -263,6 +273,43 @@ export function PricedRoundModule({ module, onUpdate, previousModule, columnOffs
   const totalNewSharesNfd = calc.rows.reduce((s, r) => s + r.newShares, 0);
   const totalActualNfd = calc.rows.reduce((s, r) => s + r.actualInvestment, 0);
   const d = cfg.shareDecimals;
+
+  const { registerPasteHandler } = useGridNavigation();
+  const pasteHandlerFnRef = useRef<PasteHandler>(() => {});
+  pasteHandlerFnRef.current = (col, row, lines) => {
+    if (col !== columnOffset) return;
+    const shareholderModule = allModules?.find((m) => m.type === "shareholder");
+    const baseShareholders = [...((shareholderModule?.config?.shareholders ?? []) as LineItem[])];
+    const baseEsops = (shareholderModule?.config?.esopPrograms ?? []) as LineItem[];
+    const newRowConfigs = [...cfg.rowConfigs];
+    let addedToBase = false;
+    lines.forEach((line, i) => {
+      const rowIdx = row + i;
+      const v = Math.max(0, parseNumberInput(line));
+      if (rowIdx < calc.rows.length) {
+        const rowId = calc.rows[rowIdx].id;
+        const rcIdx = newRowConfigs.findIndex((r) => r.id === rowId);
+        const rc = rcIdx >= 0 ? newRowConfigs[rcIdx] : { id: rowId, proRata: false, targetInvestment: 0 };
+        const updated = { ...rc, targetInvestment: v };
+        if (rcIdx >= 0) newRowConfigs[rcIdx] = updated;
+        else newRowConfigs.push(updated);
+      } else {
+        const used = new Set([...baseShareholders, ...baseEsops].map((li) => li.label));
+        let n = 1; while (used.has(`Shareholder ${n}`)) n++;
+        const newSh = createLineItem("shares", `Shareholder ${n}`, 0, 0);
+        baseShareholders.push(newSh);
+        newRowConfigs.push({ id: newSh.id, proRata: false, targetInvestment: v });
+        addedToBase = true;
+      }
+    });
+    if (addedToBase && shareholderModule) {
+      onUpdate(SHAREHOLDER_MODULE_ID, { ...shareholderModule.config, shareholders: baseShareholders });
+    }
+    onUpdate(module.id, { ...cfg, rowConfigs: newRowConfigs });
+  };
+  useEffect(() => {
+    return registerPasteHandler((col, row, lines) => pasteHandlerFnRef.current(col, row, lines));
+  }, [registerPasteHandler]);
 
   const inputCellClass =
     "input-cell w-28 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200";

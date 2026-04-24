@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   CanvasModule,
   LineItem,
@@ -9,8 +9,9 @@ import type {
   OptionsPoolAutoTarget,
   OptionsPoolMode,
 } from "@/types/modules";
-import { defaultShareholderConfig } from "@/types/modules";
+import { defaultShareholderConfig, createLineItem, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { GridCell } from "@/components/GridCell";
+import { useGridNavigation, type PasteHandler } from "@/contexts/GridNavigationContext";
 
 interface OptionsPoolModuleProps {
   module: CanvasModule;
@@ -18,6 +19,14 @@ interface OptionsPoolModuleProps {
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
   columnOffset?: number;
+}
+
+function parseNumberInput(s: string): number {
+  const isEuropeanDecimal = /,\d{1,2}$/.test(s.replace(/\s/g, ""));
+  const normalized = isEuropeanDecimal
+    ? s.replace(/[\s.]/g, "").replace(",", ".")
+    : s.replace(/[\s,]/g, "");
+  return parseFloat(normalized) || 0;
 }
 
 function normalizeConfig(module: CanvasModule | null | undefined): ModuleLineItemsConfig {
@@ -247,6 +256,44 @@ export function OptionsPoolModule({
   }, [mode, allModules, module.id]);
 
   const isAutomatic = mode === "automatic";
+
+  const { registerPasteHandler } = useGridNavigation();
+  const pasteHandlerFnRef = useRef<PasteHandler>(() => {});
+  pasteHandlerFnRef.current = (col, row, lines) => {
+    if (col !== columnOffset) return;
+    if (row < shareholders.length) return;
+    const esopStart = row - shareholders.length;
+    const shareholderModule = allModules?.find((m) => m.type === "shareholder");
+    const baseShareholders = (shareholderModule?.config?.shareholders ?? []) as LineItem[];
+    const baseEsops = [...((shareholderModule?.config?.esopPrograms ?? []) as LineItem[])];
+    const newOurEsops = [...ourConfig.esopPrograms];
+    let addedToBase = false;
+    lines.forEach((line, i) => {
+      const idx = esopStart + i;
+      const v = Math.max(0, Math.floor(parseNumberInput(line)));
+      if (idx < esopPrograms.length) {
+        const prog = esopPrograms[idx];
+        const ourIdx = newOurEsops.findIndex((e) => e.id === prog.id);
+        const updated = { ...prog, change: v, outputTotal: prog.inputTotal + v };
+        if (ourIdx >= 0) newOurEsops[ourIdx] = updated;
+        else newOurEsops.push(updated);
+      } else {
+        const used = new Set([...baseShareholders, ...baseEsops].map((li) => li.label));
+        let n = 1; while (used.has(`ESOP ${n}`)) n++;
+        const newEsop = createLineItem("esop", `ESOP ${n}`, 0, 0);
+        baseEsops.push(newEsop);
+        newOurEsops.push({ ...newEsop, change: v, outputTotal: v });
+        addedToBase = true;
+      }
+    });
+    if (addedToBase && shareholderModule) {
+      onUpdate(SHAREHOLDER_MODULE_ID, { ...shareholderModule.config, esopPrograms: baseEsops });
+    }
+    onUpdate(module.id, { shareholders, esopPrograms: newOurEsops });
+  };
+  useEffect(() => {
+    return registerPasteHandler((col, row, lines) => pasteHandlerFnRef.current(col, row, lines));
+  }, [registerPasteHandler]);
 
   return (
     <div className="rounded-xl border-0 bg-transparent p-0 min-w-[120px]">
