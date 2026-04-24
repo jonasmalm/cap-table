@@ -33,6 +33,8 @@ export function GridCell({ col, row, children }: GridCellProps) {
     }
     // Prevent native focus from reaching the input; we control focus explicitly.
     e.preventDefault();
+    // Blur any currently focused element (e.g. an input in edit mode) so its cursor disappears.
+    (document.activeElement as HTMLElement)?.blur();
     if (!isSelected) {
       selectCell(col, row);
     } else if (isNavigate) {

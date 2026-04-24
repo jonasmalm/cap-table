@@ -54,6 +54,8 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
 
   // Pending focus: set to true when we want to focus the selected input after React commits
   const pendingFocusRef = useRef(false);
+  // Character typed in navigate mode that should seed the input when edit mode opens
+  const pendingCharRef = useRef<string | null>(null);
 
   // Keep stable refs to state so event handlers have current values without stale closures
   const modeRef = useRef<GridMode>("none");
@@ -69,7 +71,17 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
     const key = cellKey(selectedCell.col, selectedCell.row);
     const wrapperEl = registry.current.get(key);
     const input = wrapperEl?.querySelector<HTMLInputElement>("input");
-    input?.focus();
+    if (input) {
+      input.focus();
+      const char = pendingCharRef.current;
+      pendingCharRef.current = null;
+      if (char) {
+        input.select();
+        const nativeSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        nativeSetter?.call(input, char);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }
   }, [mode, selectedCell]);
 
   const registerCell = useCallback((col: number, row: number, el: HTMLElement) => {
@@ -201,6 +213,14 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
           if (next) {
             setSelectedCell(next);
           }
+          return;
+        }
+        const isPrintable = e.key.length === 1 && !e.ctrlKey && !e.metaKey;
+        if (isPrintable) {
+          e.preventDefault();
+          pendingCharRef.current = e.key;
+          setMode("edit");
+          pendingFocusRef.current = true;
         }
         return;
       }
