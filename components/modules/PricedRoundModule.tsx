@@ -317,7 +317,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
   return (
     <div className="relative rounded-xl border-0 bg-transparent p-0 min-w-[380px]">
       {calc.proRataError && (
-        <div className="absolute bottom-[calc(100%+1rem)] left-0 right-0 z-20 flex items-center h-10 px-3 rounded-t-xl bg-amber-900 border border-amber-700 text-amber-400 text-xs">
+        <div className="absolute bottom-[calc(100%+1rem)] left-0 right-0 z-20 pointer-events-none flex items-center h-10 px-3 rounded-t-xl bg-amber-900 border border-amber-700 text-amber-400 text-xs">
           {calc.proRataError}
         </div>
       )}

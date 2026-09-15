@@ -2,6 +2,7 @@
 
 import { Fragment, useRef, useCallback, useEffect, useState } from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
+import type { ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
 import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem, OptionsPoolAutoTarget, ConvertibleConfig } from "@/types/modules";
 import { ModuleRenderer, ModuleSettingsRenderer } from "./modules";
 import type { ConnectingState } from "./modules";
@@ -26,26 +27,25 @@ function DeleteDropZone() {
     data: { type: "delete" as const },
   });
   const { active } = useDndContext();
-  const isDragActive = active !== null;
   const isDraggingModule = active?.data?.current?.type === "module";
+
+  // Mounted for the whole duration of any drag (dim for a palette drag, since dropping a new
+  // module here is a no-op; brighter red once a placed module is actually over it). Mounting
+  // it — rather than animating a collapsed box open — means dnd-kit measures it at its real
+  // size and position, instead of catching it mid-transition and freezing a stale rect.
+  if (!active) return null;
 
   return (
     <div
       ref={setNodeRef}
-      className={`
-        flex-shrink-0 flex items-center justify-center rounded-lg border-2 border-dashed overflow-hidden
-        w-full max-w-full transition-all duration-150
-        ${isDragActive ? "min-h-12 mb-3" : "min-h-0 h-0 border-transparent bg-transparent"}
-        ${isDragActive && (isOver && isDraggingModule
+      className={`flex items-center justify-center rounded-lg border-2 border-dashed
+        min-h-12 w-full transition-colors ${isOver && isDraggingModule
           ? "border-red-500 bg-red-500/20"
-          : "border-red-900/60 bg-red-950/40")}
-      `}
+          : "border-red-900/60 bg-red-950/40"}`}
     >
-      {isDragActive && (
-        <span className={`text-sm font-medium whitespace-nowrap ${isOver && isDraggingModule ? "text-red-400" : "text-red-600/80"}`}>
-          Drop here to remove module
-        </span>
-      )}
+      <span className={`text-sm font-medium whitespace-nowrap ${isOver && isDraggingModule ? "text-red-400" : "text-red-600/80"}`}>
+        Drop here to remove module
+      </span>
     </div>
   );
 }
@@ -74,18 +74,18 @@ const MODULE_HEADER_COLORS: Record<ModuleTypeId, { text: string; bg: string; bor
 interface CanvasProps {
   modules: CanvasModule[];
   onUpdateModule?: (moduleId: string, config: ModuleConfig) => void;
+  /** Bumped by the parent to request a re-fit of the view (e.g. after loading a file). */
+  viewResetToken?: number;
 }
 
 function DraggableModuleCard({
   module,
   children,
-  isLastModule,
   connectingHighlight,
   onConnectClick,
 }: {
   module: CanvasModule;
   children: React.ReactNode;
-  isLastModule: boolean;
   connectingHighlight?: boolean;
   onConnectClick?: () => void;
 }) {
@@ -96,7 +96,13 @@ function DraggableModuleCard({
 
   const headerTitle = MODULE_HEADER_LABELS[module.type];
   const colors = MODULE_HEADER_COLORS[module.type];
-  const contentPaddingClass = isLastModule ? "pl-0 pr-4 pt-4 pb-4" : "pl-0 pr-0 pt-4 pb-4";
+  // Content stays flush (pl-0 pr-0) so it's exactly as wide as the header bar above it —
+  // floating overlays (pending/error banners) size themselves off this content box and
+  // must match the header's width exactly. End-of-row breathing room for the last module
+  // is added on the outer column wrapper (see rest.map in Canvas), not here — margin on the
+  // card itself would shrink only the card (not the settings panel above it, a stretched
+  // sibling in the same column), throwing the two out of alignment.
+  const contentPaddingClass = "pl-0 pr-0 pt-4 pb-4";
 
   return (
     <div
@@ -240,7 +246,7 @@ function collectConnections(modules: CanvasModule[]): Connection[] {
   return result;
 }
 
-export function Canvas({ modules, onUpdateModule }: CanvasProps) {
+export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasProps) {
   const shareholder = modules[0];
   const rest = modules.slice(1);
 
@@ -266,6 +272,40 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
   const modulesRowRef = useRef<HTMLDivElement>(null);
   // Tracks the current zoom scale so measurements can be converted from viewport → local SVG space
   const scaleRef = useRef(1);
+  const transformRef = useRef<ReactZoomPanPinchRef>(null);
+
+  // Park the view so the cap table starts at the container's top-left with a little padding.
+  // Replaces `centerOnInit`, which only ran on mount and so never re-fitted loaded content.
+  const fitToTopLeft = useCallback(() => {
+    const wrapper = transformRef.current;
+    const row = modulesRowRef.current;
+    const container = canvasContainerRef.current;
+    if (!wrapper || !row || !container) return;
+
+    const PADDING = 24;
+    const rowRect = row.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    const { positionX, positionY, scale } = wrapper.instance.transformState;
+
+    // Undo the live transform to find where the row sits in untransformed content space,
+    // then translate that point to the container's padded top-left corner at 1x zoom.
+    const contentX = (rowRect.left - containerRect.left - positionX) / scale;
+    const contentY = (rowRect.top - containerRect.top - positionY) / scale;
+
+    wrapper.setTransform(PADDING - contentX, PADDING - contentY, 1, 0);
+  }, []);
+
+  useEffect(() => {
+    // Two frames: the first lets freshly loaded modules commit, the second lets them lay out.
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(fitToTopLeft);
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [viewResetToken, fitToTopLeft]);
 
   const updateFrozenColumn = useCallback((scale = 1) => {
     if (!moduleCardRef.current || !canvasContainerRef.current || !overlayRef.current) return;
@@ -478,19 +518,18 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
         </div>
       )}
       <TransformWrapper
+        ref={transformRef}
         initialScale={1}
         minScale={0.25}
         maxScale={2}
-        centerOnInit
         limitToBounds={false}
         panning={{
           velocityDisabled: true,
           excluded: ["cap-table-interactive"],
         }}
-        doubleClick={{
-          mode: "reset",
-          excluded: ["input", "textarea"],
-        }}
+        // Double-click "reset" restored the *initial* (pre-load) transform, throwing the
+        // view into empty space after loading a file.
+        doubleClick={{ disabled: true }}
         onTransformed={(_, state) => {
           scaleRef.current = state.scale;
           updateFrozenColumn(state.scale);
@@ -501,9 +540,6 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
           wrapperClass="!w-full !h-full"
           contentClass="!w-full !h-full flex flex-col items-center pt-12 pb-24"
         >
-          <div className="w-full max-w-full flex-shrink-0 px-4">
-            <DeleteDropZone />
-          </div>
           <div ref={modulesRowRef} className="relative flex flex-row items-stretch gap-0 min-w-max px-4">
             {/* SVG connection lines — |_| U-shape from ESOP module down to connected module */}
             {svgLines.length > 0 && (
@@ -567,9 +603,13 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
                 (connectingState!.sourceType === "convertible" && mod.type === "conversion") ||
                 (connectingState!.sourceType === "conversion" && mod.type === "priced-round")
               );
+              const isLastModule = i === rest.length - 1;
               return (
                 <Fragment key={mod.id}>
-                  <div ref={colRef(mod.id)} className="flex flex-col justify-end">
+                  <div
+                    ref={colRef(mod.id)}
+                    className={`flex flex-col justify-end ${isLastModule ? "mr-4" : ""}`}
+                  >
                     <ModuleSettingsRenderer
                       module={mod}
                       onUpdate={onUpdateModule}
@@ -580,7 +620,6 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
                     />
                     <DraggableModuleCard
                       module={mod}
-                      isLastModule={i === rest.length - 1}
                       connectingHighlight={isConnectable}
                       onConnectClick={() => handleModuleConnectClick(mod.id)}
                     >
@@ -601,6 +640,12 @@ export function Canvas({ modules, onUpdateModule }: CanvasProps) {
           </div>
         </TransformComponent>
       </TransformWrapper>
+      {/* Outside the zoom/pan transform: stays on screen and spans the full width no matter
+          how far the canvas is panned or how wide the cap table is. `pointer-events-none` is
+          safe because dnd-kit hit-tests cached rects, not the element under the cursor. */}
+      <div className="pointer-events-none absolute top-0 left-0 right-0 z-40 px-4 pt-3">
+        <DeleteDropZone />
+      </div>
       {shareholder && (
         <FrozenNameColumn
           ref={overlayRef}
@@ -637,7 +682,8 @@ const FrozenNameColumn = React.forwardRef<
             {shareholders.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600">
                 <td className="h-8 py-0 pr-6 align-middle">
-                  <span className={`block h-7 text-sm leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-red-400" : "text-zinc-400"}`}>
+                  {/* Mirrors the real row: names render via .input-cell (white), not the dimmer zinc classes. */}
+                  <span className={`block h-7 text-sm leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-red-400" : "text-white"}`}>
                     {row.label}
                   </span>
                 </td>
@@ -651,14 +697,14 @@ const FrozenNameColumn = React.forwardRef<
             {esopPrograms.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600">
                 <td className="h-8 py-0 pr-6 align-middle">
-                  <span className={`block h-7 text-sm leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-red-400" : "text-zinc-500"}`}>
+                  <span className={`block h-7 text-sm leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-red-400" : "text-white"}`}>
                     {row.label}
                   </span>
                 </td>
               </tr>
             ))}
             <tr className="h-9 bg-zinc-700/60 font-medium">
-              <td className="h-9 py-0 pr-6 align-middle text-zinc-300 text-sm whitespace-nowrap">
+              <td className="h-9 py-0 pr-6 align-middle text-zinc-400 text-sm whitespace-nowrap">
                 Total fully diluted
               </td>
             </tr>
