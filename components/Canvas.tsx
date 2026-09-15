@@ -81,13 +81,11 @@ interface CanvasProps {
 function DraggableModuleCard({
   module,
   children,
-  isLastModule,
   connectingHighlight,
   onConnectClick,
 }: {
   module: CanvasModule;
   children: React.ReactNode;
-  isLastModule: boolean;
   connectingHighlight?: boolean;
   onConnectClick?: () => void;
 }) {
@@ -98,7 +96,13 @@ function DraggableModuleCard({
 
   const headerTitle = MODULE_HEADER_LABELS[module.type];
   const colors = MODULE_HEADER_COLORS[module.type];
-  const contentPaddingClass = isLastModule ? "pl-0 pr-4 pt-4 pb-4" : "pl-0 pr-0 pt-4 pb-4";
+  // Content stays flush (pl-0 pr-0) so it's exactly as wide as the header bar above it —
+  // floating overlays (pending/error banners) size themselves off this content box and
+  // must match the header's width exactly. End-of-row breathing room for the last module
+  // is added on the outer column wrapper (see rest.map in Canvas), not here — margin on the
+  // card itself would shrink only the card (not the settings panel above it, a stretched
+  // sibling in the same column), throwing the two out of alignment.
+  const contentPaddingClass = "pl-0 pr-0 pt-4 pb-4";
 
   return (
     <div
@@ -599,9 +603,13 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
                 (connectingState!.sourceType === "convertible" && mod.type === "conversion") ||
                 (connectingState!.sourceType === "conversion" && mod.type === "priced-round")
               );
+              const isLastModule = i === rest.length - 1;
               return (
                 <Fragment key={mod.id}>
-                  <div ref={colRef(mod.id)} className="flex flex-col justify-end">
+                  <div
+                    ref={colRef(mod.id)}
+                    className={`flex flex-col justify-end ${isLastModule ? "mr-4" : ""}`}
+                  >
                     <ModuleSettingsRenderer
                       module={mod}
                       onUpdate={onUpdateModule}
@@ -612,7 +620,6 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
                     />
                     <DraggableModuleCard
                       module={mod}
-                      isLastModule={i === rest.length - 1}
                       connectingHighlight={isConnectable}
                       onConnectClick={() => handleModuleConnectClick(mod.id)}
                     >
@@ -675,7 +682,8 @@ const FrozenNameColumn = React.forwardRef<
             {shareholders.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600">
                 <td className="h-8 py-0 pr-6 align-middle">
-                  <span className={`block h-7 text-sm leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-red-400" : "text-zinc-400"}`}>
+                  {/* Mirrors the real row: names render via .input-cell (white), not the dimmer zinc classes. */}
+                  <span className={`block h-7 text-sm leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-red-400" : "text-white"}`}>
                     {row.label}
                   </span>
                 </td>
@@ -689,14 +697,14 @@ const FrozenNameColumn = React.forwardRef<
             {esopPrograms.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600">
                 <td className="h-8 py-0 pr-6 align-middle">
-                  <span className={`block h-7 text-sm leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-red-400" : "text-zinc-500"}`}>
+                  <span className={`block h-7 text-sm leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-red-400" : "text-white"}`}>
                     {row.label}
                   </span>
                 </td>
               </tr>
             ))}
             <tr className="h-9 bg-zinc-700/60 font-medium">
-              <td className="h-9 py-0 pr-6 align-middle text-zinc-300 text-sm whitespace-nowrap">
+              <td className="h-9 py-0 pr-6 align-middle text-zinc-400 text-sm whitespace-nowrap">
                 Total fully diluted
               </td>
             </tr>
