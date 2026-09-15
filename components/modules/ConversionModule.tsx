@@ -460,7 +460,7 @@ export function ConversionModule({
   return (
     <div className="relative rounded-xl border-0 bg-transparent p-0 min-w-[320px]">
       {errors.length > 0 && (
-        <div className="absolute bottom-[calc(100%+1rem)] left-0 right-0 z-20 flex items-center h-10 px-3 rounded-t-xl bg-red-900 border border-red-700 text-red-400 text-xs">
+        <div className="absolute bottom-[calc(100%+1rem)] left-0 right-0 z-20 pointer-events-none flex items-center h-10 px-3 rounded-t-xl bg-red-900 border border-red-700 text-red-400 text-xs">
           {errors[0]}
         </div>
       )}

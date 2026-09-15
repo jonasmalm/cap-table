@@ -20,7 +20,11 @@ export function DropSlot({ index, children }: DropSlotProps) {
   const isDragActive = activeDrag !== null;
   const isOverThisSlot = isOver;
 
-  // When not dragging: zero width so modules sit flush. When dragging: min width so slot is hittable.
+  // When not dragging: zero width so modules sit flush. When dragging: min width so slot is
+  // hittable, and it visibly grows further on hover to separate the two modules. This is safe
+  // to animate: collision detection (app/page.tsx) picks the slot nearest the pointer rather
+  // than depending on precise rect overlap, and droppable rects are re-measured periodically
+  // during the drag instead of being frozen at drag start.
   const showExpandedDropZone = isOverThisSlot;
   const showMinWidthForDrag = isDragActive && !isOverThisSlot;
 
