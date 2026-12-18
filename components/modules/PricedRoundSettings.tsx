@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import type { CanvasModule, ModuleConfig, PricedRoundConfig, ValuationMode, ProRataBase } from "@/types/modules";
+import type { UpdateModuleOptions, CanvasModule, ModuleConfig, PricedRoundConfig, ValuationMode, ProRataBase } from "@/types/modules";
 import { NumberStepper } from "@/components/NumberStepper";
 import { normalizePrevConfig, normalizePricedConfig, computePricedRound, fmtMoney } from "./PricedRoundModule";
 
 interface PricedRoundSettingsProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
   previousModule?: CanvasModule | null;
 }
 

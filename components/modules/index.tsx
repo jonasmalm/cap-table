@@ -1,6 +1,6 @@
 "use client";
 
-import type { CanvasModule, ModuleConfig } from "@/types/modules";
+import type { UpdateModuleOptions, CanvasModule, ModuleConfig } from "@/types/modules";
 import { ShareholderModule } from "./ShareholderModule";
 import { PricedRoundModule } from "./PricedRoundModule";
 import { PricedRoundSettings } from "./PricedRoundSettings";
@@ -24,7 +24,7 @@ export interface ConnectingState {
 
 interface ModuleRendererProps {
   module: CanvasModule;
-  onUpdate?: (moduleId: string, config: ModuleConfig) => void;
+  onUpdate?: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
   previousModule?: CanvasModule | null;
   /** For Totals: the module whose output to display (skips back over other Totals). */
   displaySource?: CanvasModule | null;
@@ -34,7 +34,7 @@ interface ModuleRendererProps {
 
 interface ModuleSettingsRendererProps {
   module: CanvasModule;
-  onUpdate?: (moduleId: string, config: ModuleConfig) => void;
+  onUpdate?: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
   onStartConnecting?: (sourceModuleId: string, autoTargetIndex: number, sourceType?: "options-pool" | "convertible" | "conversion") => void;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type {
+import type { UpdateModuleOptions,
   CanvasModule,
   LineItem,
   ModuleLineItemsConfig,
@@ -11,11 +11,11 @@ import type {
 } from "@/types/modules";
 import { defaultShareholderConfig, createLineItem, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { GridCell } from "@/components/GridCell";
-import { useGridNavigation, type PasteHandler } from "@/contexts/GridNavigationContext";
+import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
 
 interface OptionsPoolModuleProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
   columnOffset?: number;
@@ -226,7 +226,7 @@ export function OptionsPoolModule({
     if (!previousModule) return;
     const hasDerivedData = shareholders.length > 0 || esopPrograms.length > 0;
     if (hasDerivedData) {
-      onUpdate(module.id, { shareholders, esopPrograms });
+      onUpdate(module.id, { shareholders, esopPrograms }, { derived: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previousModule?.id, previousModule?.config, module.id, onUpdate]);
@@ -249,7 +249,7 @@ export function OptionsPoolModule({
     });
 
     if (changed) {
-      onUpdate(module.id, { shareholders, esopPrograms: nextEsops });
+      onUpdate(module.id, { shareholders, esopPrograms: nextEsops }, { derived: true });
     }
     // Re-run when allModules changes (connected module outputs update)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -257,7 +257,7 @@ export function OptionsPoolModule({
 
   const isAutomatic = mode === "automatic";
 
-  const { registerPasteHandler } = useGridNavigation();
+  const { registerPasteHandler, registerClearHandler } = useGridNavigation();
   const pasteHandlerFnRef = useRef<PasteHandler>(() => {});
   pasteHandlerFnRef.current = (col, row, lines) => {
     if (col !== columnOffset) return;
@@ -294,6 +294,23 @@ export function OptionsPoolModule({
   useEffect(() => {
     return registerPasteHandler((col, row, lines) => pasteHandlerFnRef.current(col, row, lines));
   }, [registerPasteHandler]);
+
+  const clearHandlerFnRef = useRef<ClearHandler>(() => {});
+  clearHandlerFnRef.current = (cells) => {
+    const next = [...esopPrograms];
+    let changed = false;
+    for (const { col, row } of cells) {
+      if (col !== columnOffset) continue;
+      const idx = row - shareholders.length;
+      if (idx < 0 || idx >= next.length) continue;
+      next[idx] = { ...next[idx], change: 0, outputTotal: next[idx].inputTotal };
+      changed = true;
+    }
+    if (changed) onUpdate(module.id, { shareholders, esopPrograms: next });
+  };
+  useEffect(() => {
+    return registerClearHandler((cells) => clearHandlerFnRef.current(cells));
+  }, [registerClearHandler]);
 
   return (
     <div className="rounded-xl border-0 bg-transparent p-0 min-w-[120px]">
@@ -347,7 +364,7 @@ export function OptionsPoolModule({
                         </span>
                       </span>
                     ) : (
-                      <GridCell col={columnOffset + 0} row={shareholders.length + i}>
+                      <GridCell col={columnOffset + 0} row={shareholders.length + i} isEmpty={row.change === 0}>
                         <FormattedShareInput
                           value={row.change}
                           onChange={(v) => updateEsopChange(i, v)}

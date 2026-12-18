@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type {
+import type { UpdateModuleOptions,
   CanvasModule,
   ModuleConfig,
   CapType,
@@ -13,7 +13,7 @@ import { fmtMoney } from "./PricedRoundModule";
 
 interface ConvertibleSettingsProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
   allModules: CanvasModule[];
   onStartConnecting: (sourceModuleId: string, autoTargetIndex: number, sourceType?: "options-pool" | "convertible") => void;
   connectingState: { sourceModuleId: string; sourceType: string; autoTargetIndex: number } | null;

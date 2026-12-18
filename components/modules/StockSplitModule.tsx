@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig, StockSplitConfig } from "@/types/modules";
+import type { UpdateModuleOptions, CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig, StockSplitConfig } from "@/types/modules";
 import { defaultShareholderConfig } from "@/types/modules";
 
 interface StockSplitModuleProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
   previousModule?: CanvasModule | null;
 }
 
@@ -58,7 +58,7 @@ export function StockSplitModule({ module, onUpdate, previousModule }: StockSpli
     const payload = JSON.stringify({ shareholders, esopPrograms });
     if (payload === lastWrittenRef.current) return;
     lastWrittenRef.current = payload;
-    onUpdate(module.id, { ...cfg, shareholders, esopPrograms });
+    onUpdate(module.id, { ...cfg, shareholders, esopPrograms }, { derived: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previousModule?.config, module.config, module.id, onUpdate]);
 

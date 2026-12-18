@@ -19,6 +19,10 @@ interface ModulePaletteProps {
   onSave: () => void;
   onLoad: (file: File) => void;
   saveDisabled?: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
 }
 
 interface PaletteItemProps {
@@ -49,7 +53,18 @@ function PaletteItem({ type }: PaletteItemProps) {
   );
 }
 
-export function ModulePalette({ onSave, onLoad, saveDisabled }: ModulePaletteProps) {
+const headerButtonClass =
+  "rounded-lg border border-zinc-600 bg-zinc-800/90 px-4 py-2.5 text-sm font-medium text-zinc-200 shadow-sm transition hover:border-zinc-500 hover:bg-zinc-700/90 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed";
+
+export function ModulePalette({
+  onSave,
+  onLoad,
+  saveDisabled,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
+}: ModulePaletteProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -62,6 +77,26 @@ export function ModulePalette({ onSave, onLoad, saveDisabled }: ModulePalettePro
       ))}
 
       <div className="ml-auto flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onUndo}
+          disabled={!canUndo}
+          title="Undo (Ctrl+Z)"
+          aria-label="Undo"
+          className={headerButtonClass}
+        >
+          ↶
+        </button>
+        <button
+          type="button"
+          onClick={onRedo}
+          disabled={!canRedo}
+          title="Redo (Ctrl+Y)"
+          aria-label="Redo"
+          className={headerButtonClass}
+        >
+          ↷
+        </button>
         <div className="h-5 w-px bg-zinc-700" />
         <button
           type="button"

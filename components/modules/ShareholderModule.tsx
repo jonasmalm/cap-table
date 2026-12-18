@@ -1,17 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig } from "@/types/modules";
+import type { UpdateModuleOptions, CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig } from "@/types/modules";
 import { GridCell } from "@/components/GridCell";
 import {
   createLineItem,
   defaultShareholderConfig,
 } from "@/types/modules";
-import { useGridNavigation, type PasteHandler } from "@/contexts/GridNavigationContext";
+import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
 
 interface ShareholderModuleProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
   columnOffset?: number;
 }
 
@@ -38,7 +38,7 @@ function parseNumberInput(s: string): number {
 export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: ShareholderModuleProps) {
   const config = normalizeConfig(module);
   const { shareholders, esopPrograms } = config;
-  const { registerPasteHandler } = useGridNavigation();
+  const { registerPasteHandler, registerClearHandler } = useGridNavigation();
 
   const totalNfd = shareholders.reduce((s, i) => s + (i.inputTotal + i.change), 0);
   const totalFd = totalNfd + esopPrograms.reduce((s, i) => s + (i.inputTotal + i.change), 0);
@@ -183,6 +183,27 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
     return registerPasteHandler((col, row, lines) => pasteHandlerFnRef.current(col, row, lines));
   }, [registerPasteHandler]);
 
+  const clearHandlerFnRef = useRef<ClearHandler>(() => {});
+  clearHandlerFnRef.current = (cells) => {
+    const nextShareholders = [...shareholders];
+    const nextEsops = [...esopPrograms];
+    let changed = false;
+    for (const { col, row } of cells) {
+      if (col < columnOffset || col > columnOffset + 1) continue;
+      const isLabel = col === columnOffset;
+      const list = row < shareholders.length ? nextShareholders : nextEsops;
+      const idx = row < shareholders.length ? row : row - shareholders.length;
+      if (idx < 0 || idx >= list.length) continue;
+      list[idx] = updateLineItemOutput(isLabel ? { ...list[idx], label: "" } : { ...list[idx], change: 0 });
+      changed = true;
+    }
+    if (changed) onUpdate(module.id, { ...config, shareholders: nextShareholders, esopPrograms: nextEsops });
+  };
+
+  useEffect(() => {
+    return registerClearHandler((cells) => clearHandlerFnRef.current(cells));
+  }, [registerClearHandler]);
+
   return (
     <div className="rounded-xl border-0 bg-transparent p-0 min-w-[320px]">
       <div className="overflow-x-auto">
@@ -215,7 +236,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                   </button>
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle">
-                  <GridCell col={columnOffset + 0} row={i}>
+                  <GridCell col={columnOffset + 0} row={i} isEmpty={row.label.trim() === ""}>
                     <input
                       type="text"
                       value={row.label}
@@ -229,7 +250,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                   </GridCell>
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right">
-                  <GridCell col={columnOffset + 1} row={i}>
+                  <GridCell col={columnOffset + 1} row={i} isEmpty={row.inputTotal + row.change === 0}>
                     <FormattedShareInput
                       value={row.inputTotal + row.change}
                       onChange={(v) => updateShareholder(i, { change: Math.max(0, v - row.inputTotal) })}
@@ -271,7 +292,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                   </button>
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle">
-                  <GridCell col={columnOffset + 0} row={shareholders.length + i}>
+                  <GridCell col={columnOffset + 0} row={shareholders.length + i} isEmpty={row.label.trim() === ""}>
                     <input
                       type="text"
                       value={row.label}
@@ -286,7 +307,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                   </GridCell>
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right">
-                  <GridCell col={columnOffset + 1} row={shareholders.length + i}>
+                  <GridCell col={columnOffset + 1} row={shareholders.length + i} isEmpty={row.inputTotal + row.change === 0}>
                     <FormattedShareInput
                       value={row.inputTotal + row.change}
                       onChange={(v) => updateEsop(i, { change: Math.max(0, v - row.inputTotal) })}

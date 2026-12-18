@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type {
+import type { UpdateModuleOptions,
   CanvasModule,
   LineItem,
   ModuleConfig,
@@ -17,7 +17,7 @@ import { fmtMoney } from "./PricedRoundModule";
 
 interface ConversionModuleProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
 }
@@ -431,7 +431,7 @@ export function ConversionModule({
     const payload = JSON.stringify({ shareholders, esopPrograms, conversionResults });
     if (payload === lastWrittenRef.current) return;
     lastWrittenRef.current = payload;
-    onUpdate(module.id, { ...cfg, shareholders, esopPrograms, conversionResults });
+    onUpdate(module.id, { ...cfg, shareholders, esopPrograms, conversionResults }, { derived: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previousModule?.config, module.config, allModules, module.id, onUpdate]);
 
