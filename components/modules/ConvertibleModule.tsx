@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import type {
+import type { UpdateModuleOptions,
   CanvasModule,
   LineItem,
   ModuleLineItemsConfig,
@@ -13,11 +13,11 @@ import type {
 import { defaultShareholderConfig, createLineItem, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { fmtMoney } from "./PricedRoundModule";
 import { GridCell } from "@/components/GridCell";
-import { useGridNavigation, type PasteHandler } from "@/contexts/GridNavigationContext";
+import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
 
 interface ConvertibleModuleProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
   columnOffset?: number;
@@ -132,7 +132,7 @@ export function ConvertibleModule({
     const payload = JSON.stringify({ shareholders, esopPrograms });
     if (payload === lastWrittenRef.current) return;
     lastWrittenRef.current = payload;
-    onUpdate(module.id, { ...cfg, shareholders, esopPrograms });
+    onUpdate(module.id, { ...cfg, shareholders, esopPrograms }, { derived: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previousModule?.config, module.config, module.id, onUpdate]);
 
@@ -151,7 +151,7 @@ export function ConvertibleModule({
 
   const showInterest = cfg.hasInterest;
 
-  const { registerPasteHandler } = useGridNavigation();
+  const { registerPasteHandler, registerClearHandler } = useGridNavigation();
   const pasteHandlerFnRef = useRef<PasteHandler>(() => {});
   pasteHandlerFnRef.current = (col, row, lines) => {
     if (col !== columnOffset) return;
@@ -186,6 +186,22 @@ export function ConvertibleModule({
   useEffect(() => {
     return registerPasteHandler((col, row, lines) => pasteHandlerFnRef.current(col, row, lines));
   }, [registerPasteHandler]);
+
+  const clearHandlerFnRef = useRef<ClearHandler>(() => {});
+  clearHandlerFnRef.current = (cells) => {
+    const clearIds = new Set<string>();
+    for (const { col, row } of cells) {
+      if (col !== columnOffset) continue;
+      const sh = prevConfig.shareholders[row];
+      if (sh) clearIds.add(sh.id);
+    }
+    if (clearIds.size === 0) return;
+    const next = cfg.investorConfigs.map((ic) => (clearIds.has(ic.id) ? { ...ic, investment: 0 } : ic));
+    onUpdate(module.id, { ...cfg, investorConfigs: next });
+  };
+  useEffect(() => {
+    return registerClearHandler((cells) => clearHandlerFnRef.current(cells));
+  }, [registerClearHandler]);
 
   const inputCellClass =
     "input-cell w-28 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200";
@@ -240,7 +256,7 @@ export function ConvertibleModule({
               return (
                 <tr key={sh.id} className="h-8 border-b border-zinc-600">
                   <td className="h-8 py-0 pl-4 pr-4 align-middle text-right">
-                    <GridCell col={columnOffset + 0} row={i}>
+                    <GridCell col={columnOffset + 0} row={i} isEmpty={investment === 0}>
                       <CurrencyInput
                         value={investment}
                         onChange={(v) => updateInvestment(sh.id, v)}

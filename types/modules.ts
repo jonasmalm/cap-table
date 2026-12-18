@@ -15,6 +15,16 @@ export interface LineItem {
 /** Wide config type used in onUpdate callbacks — all modules share the base line items, extra fields are preserved. */
 export type ModuleConfig = Partial<ModuleLineItemsConfig> & Record<string, unknown>;
 
+export interface UpdateModuleOptions {
+  /**
+   * True for values the app computes itself (pass-through line items, share prices, conversion
+   * results, automatic option pool sizes). Derived updates are never recorded in undo/redo history.
+   */
+  derived?: boolean;
+}
+
+export type UpdateModuleFn = (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
+
 /** Config shared by all modules: at least line items. Other modules add e.g. valuations, share price, discount. */
 export interface ModuleLineItemsConfig {
   /** Shareholder rows (type 'shares'), ordered. */

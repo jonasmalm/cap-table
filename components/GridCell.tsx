@@ -6,16 +6,25 @@ import { useGridNavigation } from "@/contexts/GridNavigationContext";
 interface GridCellProps {
   col: number;
   row: number;
+  /** Whether the cell has no value; used by Ctrl+Arrow to find the edge of filled-in blocks. */
+  isEmpty?: boolean;
   children: React.ReactNode;
 }
 
-export function GridCell({ col, row, children }: GridCellProps) {
-  const { mode, selectedCell, registerCell, unregisterCell, selectCell, enterEditMode } = useGridNavigation();
+export function GridCell({ col, row, isEmpty = false, children }: GridCellProps) {
+  const { mode, selectedCell, selectionRange, registerCell, unregisterCell, selectCell, extendSelectionTo, enterEditMode } =
+    useGridNavigation();
   const divRef = useRef<HTMLDivElement>(null);
 
   const isSelected = selectedCell?.col === col && selectedCell?.row === row;
   const isEdit = isSelected && mode === "edit";
   const isNavigate = isSelected && mode === "navigate";
+  const inRange =
+    !!selectionRange &&
+    col >= selectionRange.minCol &&
+    col <= selectionRange.maxCol &&
+    row >= selectionRange.minRow &&
+    row <= selectionRange.maxRow;
 
   useEffect(() => {
     const el = divRef.current;
@@ -27,6 +36,12 @@ export function GridCell({ col, row, children }: GridCellProps) {
   }, [col, row]);
 
   function handleMouseDown(e: React.MouseEvent) {
+    if (e.shiftKey && selectedCell && !isEdit) {
+      // Shift+click extends the selection from the anchor cell to this one
+      e.preventDefault();
+      extendSelectionTo(col, row);
+      return;
+    }
     if (isEdit) {
       // Already in edit mode — let native mouse events reach the input (cursor positioning etc.)
       return;
@@ -57,7 +72,8 @@ export function GridCell({ col, row, children }: GridCellProps) {
       ref={divRef}
       onMouseDown={handleMouseDown}
       onFocusCapture={handleFocusCapture}
-      className={`relative ${
+      data-empty={isEmpty ? "true" : undefined}
+      className={`relative ${inRange ? "bg-blue-500/15 " : ""}${
         isEdit
           ? "ring-2 ring-inset ring-blue-400/80 rounded-sm"
           : isNavigate

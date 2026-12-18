@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import type {
+import type { UpdateModuleOptions,
   CanvasModule,
   LineItem,
   ModuleLineItemsConfig,
@@ -11,11 +11,11 @@ import type {
 } from "@/types/modules";
 import { defaultShareholderConfig, createLineItem, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { GridCell } from "@/components/GridCell";
-import { useGridNavigation, type PasteHandler } from "@/contexts/GridNavigationContext";
+import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
 
 interface PricedRoundModuleProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
   columnOffset?: number;
@@ -254,7 +254,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
     const payload = JSON.stringify({ shareholders, esopPrograms, computedSharePrice });
     if (payload === lastWrittenRef.current) return;
     lastWrittenRef.current = payload;
-    onUpdate(module.id, { ...cfg, shareholders, esopPrograms, computedSharePrice });
+    onUpdate(module.id, { ...cfg, shareholders, esopPrograms, computedSharePrice }, { derived: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previousModule?.config, module.config, module.id, onUpdate]);
 
@@ -274,7 +274,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
   const totalActualNfd = calc.rows.reduce((s, r) => s + r.actualInvestment, 0);
   const d = cfg.shareDecimals;
 
-  const { registerPasteHandler } = useGridNavigation();
+  const { registerPasteHandler, registerClearHandler } = useGridNavigation();
   const pasteHandlerFnRef = useRef<PasteHandler>(() => {});
   pasteHandlerFnRef.current = (col, row, lines) => {
     if (col !== columnOffset) return;
@@ -310,6 +310,22 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
   useEffect(() => {
     return registerPasteHandler((col, row, lines) => pasteHandlerFnRef.current(col, row, lines));
   }, [registerPasteHandler]);
+
+  const clearHandlerFnRef = useRef<ClearHandler>(() => {});
+  clearHandlerFnRef.current = (cells) => {
+    const clearIds = new Set<string>();
+    for (const { col, row } of cells) {
+      if (col !== columnOffset) continue;
+      const r = calc.rows[row];
+      if (r) clearIds.add(r.id);
+    }
+    if (clearIds.size === 0) return;
+    const next = cfg.rowConfigs.map((rc) => (clearIds.has(rc.id) ? { ...rc, targetInvestment: 0 } : rc));
+    onUpdate(module.id, { ...cfg, rowConfigs: next });
+  };
+  useEffect(() => {
+    return registerClearHandler((cells) => clearHandlerFnRef.current(cells));
+  }, [registerClearHandler]);
 
   const inputCellClass =
     "input-cell w-28 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200";
@@ -352,7 +368,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
                         {row.targetInvestment > 0 ? fmtMoney(row.targetInvestment, d) : "—"}
                       </span>
                     ) : (
-                      <GridCell col={columnOffset + 0} row={i}>
+                      <GridCell col={columnOffset + 0} row={i} isEmpty={rc.targetInvestment === 0}>
                         <CurrencyInput
                           value={rc.targetInvestment}
                           decimals={d}

@@ -3,10 +3,11 @@
 import { Fragment, useRef, useCallback, useEffect, useState } from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import type { ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
-import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem, OptionsPoolAutoTarget, ConvertibleConfig } from "@/types/modules";
+import type { UpdateModuleOptions, CanvasModule, ModuleTypeId, ModuleConfig, LineItem, OptionsPoolAutoTarget, ConvertibleConfig } from "@/types/modules";
 import { ModuleRenderer, ModuleSettingsRenderer } from "./modules";
 import type { ConnectingState } from "./modules";
 import { DropSlot } from "./DropSlot";
+import { useGridNavigation } from "@/contexts/GridNavigationContext";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 
 export const DELETE_ZONE_ID = "delete-zone";
@@ -73,7 +74,7 @@ const MODULE_HEADER_COLORS: Record<ModuleTypeId, { text: string; bg: string; bor
 
 interface CanvasProps {
   modules: CanvasModule[];
-  onUpdateModule?: (moduleId: string, config: ModuleConfig) => void;
+  onUpdateModule?: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
   /** Bumped by the parent to request a re-fit of the view (e.g. after loading a file). */
   viewResetToken?: number;
 }
@@ -306,6 +307,42 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
       cancelAnimationFrame(inner);
     };
   }, [viewResetToken, fitToTopLeft]);
+
+  // Keyboard navigation: pan just enough to bring the target cell fully into view
+  const { registerRevealHandler } = useGridNavigation();
+  useEffect(() => {
+    return registerRevealHandler((el, cell) => {
+      const wrapper = transformRef.current;
+      const container = canvasContainerRef.current;
+      if (!wrapper || !container) return;
+
+      const MARGIN = 32;
+      const cellRect = el.getBoundingClientRect();
+      const containerRect = container.getBoundingClientRect();
+      let left = containerRect.left + MARGIN;
+      const right = containerRect.right - MARGIN;
+      const top = containerRect.top + MARGIN;
+      const bottom = containerRect.bottom - MARGIN;
+
+      // Keep cells clear of the frozen shareholder-name column when it is showing.
+      // Column 0 is the real name column, which that overlay mirrors, so it may sit under it.
+      const overlay = overlayRef.current;
+      if (cell.col !== 0 && overlay && overlay.style.display !== "none") {
+        left = Math.max(left, overlay.getBoundingClientRect().right + MARGIN / 2);
+      }
+
+      let dx = 0;
+      if (cellRect.left < left) dx = left - cellRect.left;
+      else if (cellRect.right > right) dx = right - cellRect.right;
+      let dy = 0;
+      if (cellRect.top < top) dy = top - cellRect.top;
+      else if (cellRect.bottom > bottom) dy = bottom - cellRect.bottom;
+      if (dx === 0 && dy === 0) return;
+
+      const { positionX, positionY, scale } = wrapper.instance.transformState;
+      wrapper.setTransform(positionX + dx, positionY + dy, scale, 120, "easeOut");
+    });
+  }, [registerRevealHandler]);
 
   const updateFrozenColumn = useCallback((scale = 1) => {
     if (!moduleCardRef.current || !canvasContainerRef.current || !overlayRef.current) return;

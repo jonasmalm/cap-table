@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import {
   DndContext,
   DragEndEvent,
@@ -11,12 +11,13 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import type { CollisionDetection, UniqueIdentifier } from "@dnd-kit/core";
-import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem } from "@/types/modules";
+import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem, UpdateModuleOptions } from "@/types/modules";
 import { getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { serializeModules, deserializeModules } from "@/lib/serialization";
 import { ModulePalette } from "@/components/ModulePalette";
 import { Canvas, DELETE_ZONE_ID } from "@/components/Canvas";
 import { GridNavigationProvider } from "@/contexts/GridNavigationContext";
+import { useUndoableState } from "@/lib/useUndoableState";
 
 function nextId() {
   return `mod-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -86,7 +87,16 @@ const initialModules: CanvasModule[] = [
 ];
 
 export default function Home() {
-  const [modules, setModules] = useState<CanvasModule[]>(initialModules);
+  // Undo/redo history is kept in memory only; it is never part of the JSON export.
+  const {
+    state: modules,
+    update: setModules,
+    undo,
+    redo,
+    reset: resetModules,
+    canUndo,
+    canRedo,
+  } = useUndoableState<CanvasModule[]>(initialModules, 50);
   // Bumped whenever the view should be re-fitted to the content (e.g. after a load).
   const [viewResetToken, setViewResetToken] = useState(0);
 
@@ -138,20 +148,23 @@ export default function Home() {
         setModules((prev) => moveModule(prev, id, slotIndex));
       }
     },
-    []
+    [setModules]
   );
 
   const handleUpdateModule = useCallback(
-    (moduleId: string, config: ModuleConfig) => {
-      setModules((prev) =>
-        prev.map((m) =>
-          m.id === moduleId
-            ? { ...m, config: { ...m.config, ...config } }
-            : m
-        )
+    (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => {
+      setModules(
+        (prev) =>
+          prev.map((m) =>
+            m.id === moduleId
+              ? { ...m, config: { ...m.config, ...config } }
+              : m
+          ),
+        // Recalculated values aren't human edits: keep them out of undo/redo
+        { record: !options?.derived }
       );
     },
-    []
+    [setModules]
   );
 
   const handleSave = useCallback(() => {
@@ -177,14 +190,40 @@ export default function Home() {
     reader.onload = (e) => {
       try {
         const loaded = deserializeModules(e.target!.result as string);
-        setModules(loaded);
+        resetModules(loaded);
         setViewResetToken((t) => t + 1);
       } catch (err) {
         alert("Failed to load file: " + (err as Error).message);
       }
     };
     reader.readAsText(file);
-  }, []);
+  }, [resetModules]);
+
+  // Ctrl/Cmd+Z undo, Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z redo. While a text field is focused
+  // (a cell in edit mode, a settings input) the browser's own text undo applies instead.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLTextAreaElement ||
+        (active instanceof HTMLInputElement && active.type !== "checkbox") ||
+        (active instanceof HTMLElement && active.isContentEditable)
+      ) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if (key === "y" || (key === "z" && e.shiftKey)) {
+        e.preventDefault();
+        redo();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [undo, redo]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -205,7 +244,15 @@ export default function Home() {
           droppable: { strategy: MeasuringStrategy.WhileDragging, frequency: 100 },
         }}
       >
-        <ModulePalette onSave={handleSave} onLoad={handleLoad} saveDisabled={hasDuplicateNames} />
+        <ModulePalette
+          onSave={handleSave}
+          onLoad={handleLoad}
+          saveDisabled={hasDuplicateNames}
+          onUndo={undo}
+          onRedo={redo}
+          canUndo={canUndo}
+          canRedo={canRedo}
+        />
         <GridNavigationProvider>
           <Canvas
             modules={modules}
