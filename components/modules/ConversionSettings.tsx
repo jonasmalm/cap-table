@@ -7,7 +7,7 @@ import type { UpdateModuleOptions,
   ModuleConfig,
   ConversionSource,
 } from "@/types/modules";
-import { normalizeConversionConfig } from "./ConversionModule";
+import { normalizeConversionConfig, getConnectedConvertibles, solveManualSharePrice } from "./ConversionModule";
 import { normalizePrevConfig, fmtMoney } from "./PricedRoundModule";
 
 interface ConversionSettingsProps {
@@ -83,7 +83,12 @@ export function ConversionSettings({
       ? connectedRound.config.computedSharePrice
       : 0;
   } else if (cfg.conversionSource === "manual" && preConvCap > 0) {
-    sharePrice = cfg.manualPreMoney / preConvCap;
+    sharePrice = solveManualSharePrice(
+      prevConfig.shareholders,
+      prevConfig.esopPrograms,
+      cfg.manualPreMoney,
+      getConnectedConvertibles(module.id, allModules),
+    );
   }
 
   const isThisConnecting =
@@ -148,9 +153,7 @@ export function ConversionSettings({
                 <div className={rowClass}>
                   <span className={labelClass}>Share price</span>
                   <span className="text-[11px] tabular-nums text-ink-text">
-                    {preConvCap > 0
-                      ? `$${(cfg.manualPreMoney / preConvCap).toFixed(2)}`
-                      : "—"}
+                    {sharePrice > 0 ? `$${sharePrice.toFixed(2)}` : "—"}
                   </span>
                 </div>
               </div>

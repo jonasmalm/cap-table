@@ -373,6 +373,44 @@ export function computeConversion(
   return { conversionResults, newSharesPerShareholder, sharePrice, preMoneyActual };
 }
 
+/**
+ * Share price for a manual (fully-diluted) pre-money valuation.
+ *
+ * `preMoney` includes the shares the connected convertibles are about to receive,
+ * exactly like `targetPreMoney` on a downstream PricedRoundModule. Solve for P such that
+ *   P × (preConvCap + convertedShares(P)) = preMoney
+ * P × (preConvCap + convertedShares(P)) is non-decreasing in P, so bisect on (0, preMoney / preConvCap].
+ */
+export function solveManualSharePrice(
+  preConvShareholders: LineItem[],
+  preConvEsops: LineItem[],
+  preMoney: number,
+  convertibles: ConvCalcInput[]
+): number {
+  const preConvCap = preConvShareholders.reduce((s, i) => s + i.outputTotal, 0)
+    + preConvEsops.reduce((s, i) => s + i.outputTotal, 0);
+  if (preConvCap <= 0 || preMoney <= 0) return 0;
+
+  const upper = preMoney / preConvCap;
+  if (convertibles.length === 0) return upper;
+
+  const fdValue = (price: number) => {
+    const { newSharesPerShareholder } = computeConversion(preConvShareholders, preConvEsops, price, convertibles);
+    let converted = 0;
+    for (const n of newSharesPerShareholder.values()) converted += n;
+    return price * (preConvCap + converted);
+  };
+
+  let lo = 0;
+  let hi = upper;
+  for (let iter = 0; iter < 80 && hi - lo > hi * 1e-12; iter++) {
+    const mid = (lo + hi) / 2;
+    if (fdValue(mid) > preMoney) hi = mid;
+    else lo = mid;
+  }
+  return lo > 0 ? lo : hi;
+}
+
 // ── Display helpers ───────────────────────────────────────────────────────────
 
 function pct(value: number, total: number): string {
@@ -399,16 +437,17 @@ export function ConversionModule({
   const preConvCap = prevConfig.shareholders.reduce((s, i) => s + i.outputTotal, 0)
     + prevConfig.esopPrograms.reduce((s, i) => s + i.outputTotal, 0);
 
+  const connectedConvertibles = getConnectedConvertibles(module.id, allModules);
+
   let sharePrice = 0;
   if (cfg.conversionSource === "priced-round" && connectedRound) {
     sharePrice = typeof connectedRound.config?.computedSharePrice === "number"
       ? connectedRound.config.computedSharePrice
       : 0;
   } else if (cfg.conversionSource === "manual" && preConvCap > 0) {
-    sharePrice = cfg.manualPreMoney / preConvCap;
+    sharePrice = solveManualSharePrice(prevConfig.shareholders, prevConfig.esopPrograms, cfg.manualPreMoney, connectedConvertibles);
   }
 
-  const connectedConvertibles = getConnectedConvertibles(module.id, allModules);
   const calc = computeConversion(prevConfig.shareholders, prevConfig.esopPrograms, sharePrice, connectedConvertibles);
 
   // Persist updated line items downstream
