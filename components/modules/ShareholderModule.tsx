@@ -244,7 +244,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                         updateShareholder(i, { label: e.target.value })
                       }
                       onPointerDown={(e) => e.stopPropagation()}
-                      className={`input-cell w-full min-w-[80px] h-7 text-sm text-left bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text ${duplicateLabels.has(row.label) ? "text-mod-error" : "text-ink-soft"}`}
+                      className={`input-cell w-full min-w-[80px] h-7 text-sm text-left bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text ${duplicateLabels.has(row.label) ? "text-mod-error-text" : "text-ink-soft"}`}
                       tabIndex={0}
                     />
                   </GridCell>
@@ -300,7 +300,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                         updateEsop(i, { label: e.target.value })
                       }
                       onPointerDown={(e) => e.stopPropagation()}
-                      className={`input-cell w-full min-w-[80px] h-7 text-sm text-left bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text ${duplicateLabels.has(row.label) ? "text-mod-error" : "text-ink-muted"}`}
+                      className={`input-cell w-full min-w-[80px] h-7 text-sm text-left bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text ${duplicateLabels.has(row.label) ? "text-mod-error-text" : "text-ink-muted"}`}
                       tabIndex={0}
                       aria-label="ESOP program name"
                     />

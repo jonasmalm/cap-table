@@ -175,9 +175,9 @@ export function ConversionSettings({
                 }}
                 className={`chip
                 ${isThisConnecting
-                  ? "text-mod-conversion bg-mod-conversion/20 animate-pulse"
+                  ? "text-mod-conversion-text bg-mod-conversion/20 animate-pulse"
                   : connectedRound
-                  ? "text-mod-conversion bg-mod-conversion/15 hover:bg-mod-conversion/30"
+                  ? "text-mod-conversion-text bg-mod-conversion/15 hover:bg-mod-conversion/30"
                   : "text-ink-muted hover:text-ink-text"
                 }`}
                 aria-label="Connect to priced round"

@@ -289,9 +289,9 @@ export function ConvertibleSettings({
               }}
               className={`chip
                 ${isThisConnecting
-                  ? "text-mod-convertible bg-mod-convertible/20 animate-pulse"
+                  ? "text-mod-convertible-text bg-mod-convertible/20 animate-pulse"
                   : connectedConversion
-                  ? "text-mod-convertible bg-mod-convertible/15 hover:bg-mod-convertible/30"
+                  ? "text-mod-convertible-text bg-mod-convertible/15 hover:bg-mod-convertible/30"
                   : "text-ink-muted hover:text-ink-text"
                 }`}
               aria-label="Connect to Conversion module"

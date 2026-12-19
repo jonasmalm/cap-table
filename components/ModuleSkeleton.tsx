@@ -1,7 +1,7 @@
 "use client";
 
 import type { ModuleTypeId } from "@/types/modules";
-import { MODULE_THEME, MODULE_HEADER_LABELS, MODULE_SKELETON } from "./moduleTheme";
+import { MODULE_THEME, MODULE_HEADER_LABELS, MODULE_SKELETON, bandStyle } from "./moduleTheme";
 
 interface ModuleSkeletonProps {
   moduleType: ModuleTypeId;
@@ -41,7 +41,7 @@ export function ModuleSkeleton({ moduleType, width, height, shareholderCount, es
 
   return (
     <div className="flex flex-col bg-ink-bg" style={{ width, height }}>
-      <div className={`band ${accent ? "" : "band-outline"}`} style={accent ? { background: accent } : undefined}>
+      <div className={`band ${accent ? "" : "band-outline"}`} style={bandStyle(moduleType)}>
         <span>{MODULE_HEADER_LABELS[moduleType]}</span>
       </div>
       <div className="sheet">
@@ -66,7 +66,7 @@ export function ModuleSkeleton({ moduleType, width, height, shareholderCount, es
           </div>
           {Array.from({ length: esopCount }, (_, i) => row(`e${i}`, i + shareholderCount))}
           <div className="flex h-9 items-center justify-end bg-ink-text px-3">
-            <span aria-hidden className="block h-[6px] w-1/2 bg-[#0a0a0a]/30" />
+            <span aria-hidden className="block h-[6px] w-1/2 bg-ink-on-text/30" />
           </div>
         </div>
       </div>

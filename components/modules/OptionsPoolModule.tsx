@@ -354,12 +354,12 @@ export function OptionsPoolModule({
                         {isInfeasible && (
                           <span
                             title="Target % fd is already exceeded — cannot reduce existing shares"
-                            className="text-mod-error text-xs leading-none cursor-default"
+                            className="text-mod-error-text text-xs leading-none cursor-default"
                           >
                             ⚠
                           </span>
                         )}
-                        <span className={`text-sm tabular-nums leading-7 ${isInfeasible ? "text-mod-error" : "text-ink-soft"}`}>
+                        <span className={`text-sm tabular-nums leading-7 ${isInfeasible ? "text-mod-error-text" : "text-ink-soft"}`}>
                           {row.change === 0 ? "—" : row.change.toLocaleString("en-US")}
                         </span>
                       </span>

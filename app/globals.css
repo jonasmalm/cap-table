@@ -2,20 +2,84 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #0a0a0a;
-  --foreground: #ededed;
+/* ── Design tokens ─────────────────────────────────────────────────────────
+   The only place colours are defined. Tailwind (`ink-*`, `mod-*` in tailwind.config.ts),
+   the CSS below and components/moduleTheme.ts all read these variables, so switching
+   `data-theme` on <html> re-themes everything. */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces and lines */
+  --ink-bg: #0a0a0a;
   --ink-raise: #121212;
-  --ink-line: #2c2c2c;
   --ink-hair: #1e1e1e;
-  --ink-soft: #bdbdbd;
-  --muted: #8f8f8f;
+  --ink-line: #2c2c2c;
   --ink-dim: #3a3a3a;
+
+  /* Text: `input` is anything the user can edit, `text`/`soft`/`muted` is computed or static. */
+  --ink-input: #ffffff;
+  --ink-text: #ededed;
+  --ink-soft: #bdbdbd;
+  --ink-muted: #8f8f8f;
+  /* Text on an `ink-text` fill (primary button, totals row, checked box). */
+  --ink-on-text: #0a0a0a;
+
+  /* Shadows: colour plus a strength multiplier, so light mode can soften them. */
+  --shadow-rgb: 0 0 0;
+  --shadow-k: 1;
+
+  /* Module palette */
+  --mod-pool: #52b69a;
+  --mod-convertible: #d9ed92;
+  --mod-conversion: #99d98c;
+  --mod-priced: #168aad;
+  --mod-split: #1e6091;
+  --mod-error: #e06c75;
+
+  /* Text on a module-coloured fill */
+  --mod-pool-on: #0a0a0a;
+  --mod-convertible-on: #0a0a0a;
+  --mod-conversion-on: #0a0a0a;
+  --mod-priced-on: #ffffff;
+  --mod-split-on: #ffffff;
+  --mod-error-on: #0a0a0a;
+
+  /* Module colour used as text on the page background */
+  --mod-priced-text: var(--mod-priced);
+  --mod-convertible-text: var(--mod-convertible);
+  --mod-conversion-text: var(--mod-conversion);
+  --mod-pool-text: var(--mod-pool);
+  --mod-split-text: var(--mod-split);
+  --mod-error-text: var(--mod-error);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --ink-bg: #fafafa;
+  --ink-raise: #f0f0f0;
+  --ink-hair: #e6e6e6;
+  --ink-line: #d4d4d4;
+  --ink-dim: #c4c4c4;
+
+  --ink-input: #000000;
+  --ink-text: #4d4d4d;
+  --ink-soft: #5f5f5f;
+  --ink-muted: #8a8a8a;
+  --ink-on-text: #ffffff;
+
+  --shadow-k: 0.3;
+
+  /* The light accents are darkened when used as text so they stay readable on white. */
+  --mod-convertible-text: color-mix(in srgb, var(--mod-convertible) 50%, #000);
+  --mod-conversion-text: color-mix(in srgb, var(--mod-conversion) 55%, #000);
+  --mod-pool-text: color-mix(in srgb, var(--mod-pool) 75%, #000);
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
+  color: var(--ink-text);
+  background: var(--ink-bg);
 }
 
 /* Prevent drag preview from being clipped */
@@ -31,7 +95,7 @@ body {
 
 /* Editable table cells: investor-entered values read as bold white. */
 .input-cell {
-  color: #ffffff;
+  color: var(--ink-input);
   font-weight: 600;
 }
 
@@ -56,21 +120,23 @@ body {
   /* ── Module column ─────────────────────────────────────────────────────── */
   .band {
     @apply display-900 flex h-[78px] min-h-[78px] items-end justify-between gap-3 px-3 pb-2.5 text-[17px] leading-none;
-    color: #0a0a0a;
+    color: var(--ink-on-text);
   }
   .band-outline {
     background: transparent;
-    color: var(--foreground);
+    color: var(--ink-text);
     box-shadow: inset 0 0 0 1px var(--ink-dim);
   }
   .sheet {
     @apply flex-1 flex flex-col gap-3 px-3 pt-3 pb-4;
     border: 1px solid var(--ink-line);
     border-top: 0;
+    /* No divider between settings and the table: .table-block continues the side borders. */
+    border-bottom: 0;
   }
   .sheet-label {
     @apply display-700 text-[10px] leading-none;
-    color: var(--muted);
+    color: var(--ink-muted);
   }
   .sheet-row {
     @apply flex min-h-[23px] items-center justify-between gap-4 text-[11px];
@@ -78,7 +144,7 @@ body {
   }
   .sheet-row-label {
     @apply whitespace-nowrap text-[11px];
-    color: var(--muted);
+    color: var(--ink-muted);
   }
   .sheet-out {
     @apply grid grid-cols-[auto_1fr] text-[11px] tabular-nums;
@@ -89,37 +155,37 @@ body {
   }
   .sheet-out > :nth-child(odd) {
     @apply pr-6;
-    color: var(--muted);
+    color: var(--ink-muted);
   }
   .sheet-out > :nth-child(even) {
     @apply justify-end;
-    color: var(--foreground);
+    color: var(--ink-text);
   }
 
   /* Box-less inputs and selects; a solid underline appears only while focused. */
   .field {
     @apply h-[16px] rounded-none bg-transparent px-0 py-0 text-[11px] leading-[16px] tabular-nums outline-none;
-    color: var(--foreground);
+    color: var(--ink-text);
     border: 0;
     border-bottom: 1px solid transparent;
   }
   .field:focus {
-    border-bottom-color: var(--foreground);
+    border-bottom-color: var(--ink-text);
     box-shadow: none;
   }
   select.field {
     @apply cursor-pointer pr-4;
     -webkit-appearance: none;
     appearance: none;
-    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
-      linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%),
+      linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%);
     background-position: calc(100% - 7px) 50%, calc(100% - 3px) 50%;
     background-size: 4px 4px;
     background-repeat: no-repeat;
   }
   select.field option {
-    background: #121212;
-    color: var(--foreground);
+    background: var(--ink-raise);
+    color: var(--ink-text);
   }
 
   /* Square checkbox with an accent fill and a cross when checked. */
@@ -127,17 +193,17 @@ body {
     @apply h-3.5 w-3.5 cursor-pointer rounded-none align-middle;
     -webkit-appearance: none;
     appearance: none;
-    border: 1px solid var(--muted);
+    border: 1px solid var(--ink-muted);
     background: transparent;
   }
   .check:checked {
-    border-color: var(--foreground);
-    background-color: var(--foreground);
-    background-image: linear-gradient(45deg, transparent 43%, #0a0a0a 43%, #0a0a0a 57%, transparent 57%),
-      linear-gradient(-45deg, transparent 43%, #0a0a0a 43%, #0a0a0a 57%, transparent 57%);
+    border-color: var(--ink-text);
+    background-color: var(--ink-text);
+    background-image: linear-gradient(45deg, transparent 43%, var(--ink-on-text) 43%, var(--ink-on-text) 57%, transparent 57%),
+      linear-gradient(-45deg, transparent 43%, var(--ink-on-text) 43%, var(--ink-on-text) 57%, transparent 57%);
   }
   .check:focus-visible {
-    outline: 1px solid var(--foreground);
+    outline: 1px solid var(--ink-text);
     outline-offset: 1px;
   }
 
@@ -162,7 +228,7 @@ body {
     border-top: 0;
   }
   .sheet-table {
-    border-top: 2px solid var(--foreground);
+    border-top: 2px solid var(--ink-text);
   }
   .sheet-table td,
   .sheet-table td input,
@@ -174,7 +240,7 @@ body {
   }
   .sheet-table .t-head th {
     @apply display-700 whitespace-nowrap text-[10px];
-    color: var(--muted);
+    color: var(--ink-muted);
   }
   .sheet-table .t-head {
     border-color: var(--ink-line);
@@ -185,35 +251,69 @@ body {
     border-bottom: 1px solid var(--ink-dim);
   }
   .sheet-table .t-total {
-    background: var(--foreground);
+    background: var(--ink-text);
     font-weight: 700;
   }
   .sheet-table .t-total,
   .sheet-table .t-total * {
-    color: #0a0a0a !important;
+    color: var(--ink-on-text) !important;
   }
 
   /* ── Buttons ───────────────────────────────────────────────────────────── */
   .btn {
     @apply display-700 inline-flex h-9 items-center gap-2 rounded-none px-3 text-[11px] transition-colors;
-    color: var(--foreground);
+    color: var(--ink-text);
     border: 1px solid var(--ink-dim);
     background: transparent;
   }
   .btn:hover:not(:disabled) {
-    border-color: var(--foreground);
+    border-color: var(--ink-text);
   }
   .btn:disabled {
     @apply cursor-not-allowed opacity-40;
   }
   .btn-inv {
-    color: #0a0a0a;
-    background: var(--foreground);
-    border-color: var(--foreground);
+    color: var(--ink-on-text);
+    background: var(--ink-text);
+    border-color: var(--ink-text);
   }
   .btn-inv:hover:not(:disabled) {
-    background: #ffffff;
+    background: var(--ink-input);
+    border-color: var(--ink-input);
   }
+}
+
+/* ── Theme toggle ─────────────────────────────────────────────────────────
+   A two-slot track (moon | sun); the knob slides under the active icon. */
+.theme-toggle-track {
+  position: relative;
+  display: flex;
+  width: 44px;
+  height: 22px;
+}
+.theme-toggle-icon {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  transition: color 160ms;
+}
+.theme-toggle-icon.is-active {
+  color: var(--ink-on-text);
+}
+.theme-toggle-knob {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 22px;
+  height: 22px;
+  background: var(--ink-text);
+  transition: transform var(--dur-snappy) var(--ease-snappy);
+}
+.theme-toggle-knob.is-light {
+  transform: translateX(22px);
 }
 
 /* ── Drag & drop feel ──────────────────────────────────────────────────────
@@ -227,9 +327,8 @@ body {
   --dur-snappy: 260ms;
   --dur-settle: 420ms;
   --dur-slide: 320ms;
-  --shadow-lift: 0 28px 56px -12px rgba(0, 0, 0, 0.75), 0 10px 20px -8px rgba(0, 0, 0, 0.6),
-    0 0 0 1px rgba(255, 255, 255, 0.06);
-  --danger-rgb: 224, 108, 117;
+  --shadow-lift: 0 28px 56px -12px rgb(var(--shadow-rgb) / calc(0.75 * var(--shadow-k))), 0 10px 20px -8px rgb(var(--shadow-rgb) / calc(0.6 * var(--shadow-k))),
+    0 0 0 1px color-mix(in srgb, var(--ink-text) 6%, transparent);
 }
 
 /* Palette chips: lift a hair on hover, press in on grab, stay "out" while their ghost is carried. */
@@ -241,7 +340,7 @@ body {
 }
 .palette-chip:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 6px 14px -8px rgb(var(--shadow-rgb) / calc(0.9 * var(--shadow-k)));
 }
 .palette-chip:hover .palette-chip-swatch {
   transform: scale(1.3);
@@ -297,17 +396,17 @@ body {
   pointer-events: none;
   opacity: 0;
   transition: opacity 160ms ease-out, background-color 160ms, border-color 160ms;
-  border: 1px dashed color-mix(in srgb, var(--socket-accent, #ededed) 45%, transparent);
-  background: color-mix(in srgb, var(--socket-accent, #ededed) 5%, transparent);
-  box-shadow: inset 0 10px 24px -12px rgba(0, 0, 0, 0.9), inset 0 -10px 24px -14px rgba(0, 0, 0, 0.8);
+  border: 1px dashed color-mix(in srgb, var(--socket-accent, var(--ink-text)) 45%, transparent);
+  background: color-mix(in srgb, var(--socket-accent, var(--ink-text)) 5%, transparent);
+  box-shadow: inset 0 10px 24px -12px rgb(var(--shadow-rgb) / calc(0.9 * var(--shadow-k))), inset 0 -10px 24px -14px rgb(var(--shadow-rgb) / calc(0.8 * var(--shadow-k)));
 }
 .socket.is-open {
   opacity: 1;
 }
 .socket.is-hot,
 .drop-slot .socket.is-open {
-  border-color: color-mix(in srgb, var(--socket-accent, #ededed) 75%, transparent);
-  background: color-mix(in srgb, var(--socket-accent, #ededed) 9%, transparent);
+  border-color: color-mix(in srgb, var(--socket-accent, var(--ink-text)) 75%, transparent);
+  background: color-mix(in srgb, var(--socket-accent, var(--ink-text)) 9%, transparent);
 }
 
 /* The carried card. */
@@ -334,14 +433,14 @@ body {
 }
 .ghost-card {
   pointer-events: none;
-  background: var(--background);
+  background: var(--ink-bg);
 }
 .ghost-doom-tint {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: rgba(var(--danger-rgb), 0.28);
-  box-shadow: inset 0 0 0 2px rgb(var(--danger-rgb));
+  background: color-mix(in srgb, var(--mod-error) 28%, transparent);
+  box-shadow: inset 0 0 0 2px var(--mod-error);
   opacity: 0;
   transition: opacity 160ms ease-out;
 }
@@ -359,11 +458,11 @@ body {
   gap: 10px;
   width: 100%;
   height: 40px;
-  color: rgba(var(--danger-rgb), calc(0.65 + 0.35 * var(--danger)));
-  border: 1px dashed rgba(var(--danger-rgb), calc(0.35 + 0.5 * var(--danger)));
-  background-color: color-mix(in srgb, rgba(var(--danger-rgb), calc(0.03 + 0.12 * var(--danger))), var(--background));
-  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.9),
-    0 0 calc(36px * var(--danger)) calc(4px * var(--danger)) rgba(var(--danger-rgb), calc(0.35 * var(--danger)));
+  color: color-mix(in srgb, var(--mod-error) calc((0.65 + 0.35 * var(--danger)) * 100%), transparent);
+  border: 1px dashed color-mix(in srgb, var(--mod-error) calc((0.35 + 0.5 * var(--danger)) * 100%), transparent);
+  background-color: color-mix(in srgb, var(--mod-error) calc((0.03 + 0.12 * var(--danger)) * 100%), var(--ink-bg));
+  box-shadow: 0 12px 32px -12px rgb(var(--shadow-rgb) / calc(0.9 * var(--shadow-k))),
+    0 0 calc(36px * var(--danger)) calc(4px * var(--danger)) color-mix(in srgb, var(--mod-error) calc(35% * var(--danger)), transparent);
   transform: translateY(calc(-100% - 20px));
   transition: transform var(--dur-snappy) var(--ease-snappy), background-color 140ms, color 140ms;
 }
@@ -375,10 +474,10 @@ body {
   transition: transform 120ms ease-out;
 }
 .delete-zone.is-over {
-  background-color: rgb(var(--danger-rgb));
+  background-color: var(--mod-error);
   border-style: solid;
-  border-color: rgb(var(--danger-rgb));
-  color: #0a0a0a;
+  border-color: var(--mod-error);
+  color: var(--mod-error-on);
 }
 .bin-lid {
   transform-box: fill-box;
@@ -409,7 +508,7 @@ body {
 
 /* Drop "click": accent corner brackets snap in around the landed column, then fade. */
 .lock-brackets {
-  --lock-color: #ededed;
+  --lock-color: var(--ink-text);
   position: absolute;
   inset: -14px;
   z-index: 40;
@@ -445,7 +544,8 @@ body {
   .module-col.is-hole,
   .drop-slot.is-dragging,
   .delete-zone,
-  .bin-lid {
+  .bin-lid,
+  .theme-toggle-knob {
     transition: none !important;
   }
   .delete-zone.is-eating .bin-icon {
