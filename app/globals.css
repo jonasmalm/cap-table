@@ -215,3 +215,240 @@ body {
     background: #ffffff;
   }
 }
+
+/* ── Drag & drop feel ──────────────────────────────────────────────────────
+   Spring curves (--ease-snappy / --ease-settle / --ease-slide and matching --dur-*) are
+   generated in lib/motion.ts and installed on :root at startup; the fallbacks below apply
+   until then. */
+:root {
+  --ease-snappy: cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  --ease-settle: cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  --ease-slide: cubic-bezier(0.25, 1, 0.5, 1);
+  --dur-snappy: 260ms;
+  --dur-settle: 420ms;
+  --dur-slide: 320ms;
+  --shadow-lift: 0 28px 56px -12px rgba(0, 0, 0, 0.75), 0 10px 20px -8px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
+  --danger-rgb: 224, 108, 117;
+}
+
+/* Palette chips: lift a hair on hover, press in on grab, stay "out" while their ghost is carried. */
+.palette-chip {
+  transition: transform 140ms var(--ease-snappy), box-shadow 140ms ease-out, border-color 150ms;
+}
+.palette-chip-swatch {
+  transition: transform 160ms var(--ease-snappy);
+}
+.palette-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.9);
+}
+.palette-chip:hover .palette-chip-swatch {
+  transform: scale(1.3);
+}
+.palette-chip:active {
+  transform: translateY(0) scale(0.97);
+  box-shadow: none;
+}
+.palette-chip.is-lifted {
+  opacity: 0.45;
+  transform: none;
+  box-shadow: inset 0 0 0 1px var(--ink-dim);
+}
+
+/* Module band: pressing it darkens a touch, the first beat of the pickup. */
+.band-handle {
+  transition: filter 120ms ease-out;
+}
+.band-handle:active {
+  filter: brightness(0.9);
+}
+
+/* The column the carried card came from: an empty socket of its size, which closes (width → 0)
+   when another gap opens instead. */
+.module-col.is-hole {
+  overflow: hidden;
+  transition: width var(--dur-slide) var(--ease-slide);
+}
+.module-col.is-hole > :not(.socket) {
+  visibility: hidden;
+}
+
+/* The row eases taller/shorter while a taller new module is carried (min-height set inline). */
+.modules-row {
+  transition: min-height var(--dur-slide) var(--ease-slide);
+}
+
+/* Insertion gap between columns. */
+.drop-slot {
+  align-self: stretch;
+}
+.drop-slot.is-dragging {
+  transition: width var(--dur-slide) var(--ease-slide);
+}
+
+/* Recessed socket a card fits into. It reserves the card's exact width (so the drop lands
+   without a jump) but is drawn a little inside it, so it reads as a snug fit: the lifted card
+   (1.03x) overlaps its edges. Same rule for an opened gap and the hole a card left, so the
+   socket looks the same size wherever it appears. */
+.socket {
+  position: absolute;
+  inset: 0 6px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease-out, background-color 160ms, border-color 160ms;
+  border: 1px dashed color-mix(in srgb, var(--socket-accent, #ededed) 45%, transparent);
+  background: color-mix(in srgb, var(--socket-accent, #ededed) 5%, transparent);
+  box-shadow: inset 0 10px 24px -12px rgba(0, 0, 0, 0.9), inset 0 -10px 24px -14px rgba(0, 0, 0, 0.8);
+}
+.socket.is-open {
+  opacity: 1;
+}
+.socket.is-hot,
+.drop-slot .socket.is-open {
+  border-color: color-mix(in srgb, var(--socket-accent, #ededed) 75%, transparent);
+  background: color-mix(in srgb, var(--socket-accent, #ededed) 9%, transparent);
+}
+
+/* The carried card. */
+.ghost-pop {
+  will-change: transform;
+}
+.ghost-state {
+  transition: transform 220ms var(--ease-snappy);
+}
+/* Over the bin the card shrinks toward the hand (origin = grab point), as if being sucked in. */
+.ghost-state.is-doomed {
+  transform: scale(0.5) rotate(-4deg);
+}
+.ghost-card {
+  transition: filter 180ms ease-out;
+}
+.is-doomed .ghost-card {
+  filter: grayscale(0.7) brightness(0.75);
+}
+.ghost-lean {
+  box-shadow: var(--shadow-lift);
+  cursor: grabbing;
+  will-change: transform;
+}
+.ghost-card {
+  pointer-events: none;
+  background: var(--background);
+}
+.ghost-doom-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgba(var(--danger-rgb), 0.28);
+  box-shadow: inset 0 0 0 2px rgb(var(--danger-rgb));
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+.is-doomed .ghost-doom-tint {
+  opacity: 1;
+}
+
+/* Bin. Hidden above the top edge; slides down while a placed module is carried. Its hit area
+   stays a fixed 40px (approach feedback is glow/scale only) so it doesn't reach over the bands. */
+.delete-zone {
+  --danger: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  color: rgba(var(--danger-rgb), calc(0.65 + 0.35 * var(--danger)));
+  border: 1px dashed rgba(var(--danger-rgb), calc(0.35 + 0.5 * var(--danger)));
+  background-color: color-mix(in srgb, rgba(var(--danger-rgb), calc(0.03 + 0.12 * var(--danger))), var(--background));
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.9),
+    0 0 calc(36px * var(--danger)) calc(4px * var(--danger)) rgba(var(--danger-rgb), calc(0.35 * var(--danger)));
+  transform: translateY(calc(-100% - 20px));
+  transition: transform var(--dur-snappy) var(--ease-snappy), background-color 140ms, color 140ms;
+}
+.delete-zone.is-visible {
+  transform: none;
+}
+.delete-zone .bin-icon {
+  transform: scale(calc(1 + 0.25 * var(--danger)));
+  transition: transform 120ms ease-out;
+}
+.delete-zone.is-over {
+  background-color: rgb(var(--danger-rgb));
+  border-style: solid;
+  border-color: rgb(var(--danger-rgb));
+  color: #0a0a0a;
+}
+.bin-lid {
+  transform-box: fill-box;
+  transform-origin: 100% 100%;
+  transform: rotate(calc(var(--danger) * 22deg));
+  transition: transform 140ms var(--ease-snappy);
+}
+.delete-zone.is-over .bin-lid {
+  transform: rotate(32deg) translateY(-1px);
+}
+.delete-zone.is-eating .bin-lid {
+  transform: none;
+  transition-delay: 200ms;
+}
+.delete-zone.is-over .bin-icon {
+  transform: scale(1.3);
+}
+.delete-zone.is-eating .bin-icon {
+  animation: bin-gulp 320ms 240ms ease-out;
+}
+@keyframes bin-gulp {
+  0% { transform: none; }
+  30% { transform: translateY(2px) scale(1.12, 0.88); }
+  55% { transform: rotate(-8deg); }
+  75% { transform: rotate(6deg); }
+  100% { transform: none; }
+}
+
+/* Drop "click": accent corner brackets snap in around the landed column, then fade. */
+.lock-brackets {
+  --lock-color: #ededed;
+  position: absolute;
+  inset: -14px;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0;
+  animation: lock-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.lock-brackets > i {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 0 solid var(--lock-color);
+}
+.lock-brackets > .tl { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; }
+.lock-brackets > .tr { top: 0; right: 0; border-top-width: 2px; border-right-width: 2px; }
+.lock-brackets > .bl { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; }
+.lock-brackets > .br { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; }
+@keyframes lock-in {
+  0% { inset: -14px; opacity: 0; }
+  30% { inset: -3px; opacity: 1; }
+  65% { inset: -3px; opacity: 1; }
+  100% { inset: -3px; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palette-chip,
+  .palette-chip:hover,
+  .palette-chip:active,
+  .ghost-state.is-doomed,
+  .ghost-lean {
+    transform: none !important;
+  }
+  .module-col.is-hole,
+  .drop-slot.is-dragging,
+  .delete-zone,
+  .bin-lid {
+    transition: none !important;
+  }
+  .delete-zone.is-eating .bin-icon {
+    animation: none;
+  }
+}

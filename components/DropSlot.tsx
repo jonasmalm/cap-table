@@ -1,49 +1,41 @@
 "use client";
 
-import { useDndContext, useDroppable } from "@dnd-kit/core";
+import { useDroppable } from "@dnd-kit/core";
 
 interface DropSlotProps {
   index: number;
-  children?: React.ReactNode;
+  /** Width (layout px) to open to while a card hovers this slot; 0 keeps the slot closed. */
+  openWidth: number;
+  /** Accent of the carried module, used for the socket outline. */
+  accent: string;
+  /** Whether any drag is in progress (enables the spring transition). */
+  dragging: boolean;
 }
 
-/** Minimum width when a drag is in progress so the slot can receive pointer events and drops. */
-const DROP_SLOT_MIN_WIDTH_DRAGGING = 24;
-
-export function DropSlot({ index, children }: DropSlotProps) {
-  const { active: activeDrag } = useDndContext();
-  const { setNodeRef, isOver } = useDroppable({
+/**
+ * Insertion point between two columns. Closed it takes no space; while a card hovers it, it opens
+ * to exactly the card's width with a spring, so the neighbours glide apart and leave a recessed
+ * "socket" the card visibly fits into. Hit testing doesn't depend on its width: collision
+ * detection (app/page.tsx) picks the slot nearest the pointer.
+ */
+export function DropSlot({ index, openWidth, accent, dragging }: DropSlotProps) {
+  const { setNodeRef } = useDroppable({
     id: `slot-${index}`,
     data: { type: "slot" as const, index },
   });
 
-  const isDragActive = activeDrag !== null;
-  const isOverThisSlot = isOver;
-
-  // When not dragging: zero width so modules sit flush. When dragging: min width so slot is
-  // hittable, and it visibly grows further on hover to separate the two modules. This is safe
-  // to animate: collision detection (app/page.tsx) picks the slot nearest the pointer rather
-  // than depending on precise rect overlap, and droppable rects are re-measured periodically
-  // during the drag instead of being frozen at drag start.
-  const showExpandedDropZone = isOverThisSlot;
-  const showMinWidthForDrag = isDragActive && !isOverThisSlot;
+  const open = openWidth > 0;
 
   return (
     <div
       ref={setNodeRef}
-      className={`
-        flex-shrink-0 flex items-stretch transition-all duration-150
-        ${showExpandedDropZone
-          ? "min-w-[80px] border border-dashed border-ink-text bg-ink-text/5 justify-center items-center"
-          : "border-0 border-transparent"
-        }
-        ${!showExpandedDropZone && !showMinWidthForDrag ? "w-0 min-w-0 min-h-0" : ""}
-      `}
-      style={showMinWidthForDrag ? { minWidth: DROP_SLOT_MIN_WIDTH_DRAGGING } : undefined}
+      className={`drop-slot flex-shrink-0 relative ${dragging ? "is-dragging" : ""}`}
+      style={{ width: openWidth }}
     >
-      {isOverThisSlot && (
-        <span className="display-700 text-[10px] text-ink-text whitespace-nowrap">Drop here</span>
-      )}
+      <div
+        className={`socket ${open ? "is-open" : ""}`}
+        style={{ "--socket-accent": accent } as React.CSSProperties}
+      />
     </div>
   );
 }
