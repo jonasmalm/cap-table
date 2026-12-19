@@ -35,13 +35,24 @@ export interface ModuleLineItemsConfig {
 
 export type ValuationMode = "target-pre-money" | "target-dilution";
 export type ProRataBase = "fully-diluted" | "non-fully-diluted";
+/**
+ * "target-size": round has a fixed total size; pro-rata holders take their share of it and lead investors fill the rest.
+ * "on-top": pro-rata holders invest on top of the round so they keep their ownership.
+ */
+export type ProRataMode = "target-size" | "on-top";
 
 export interface PricedRoundRowConfig {
   /** Matches the shareholder LineItem id from previousModule. */
   id: string;
   proRata: boolean;
-  /** Target investment in currency units; only used when proRata is false. */
+  /** Lead investor (target-size mode only): gets the remainder of the target round size. */
+  lead: boolean;
+  /** Target investment in currency units; only used when the row is neither pro-rata nor lead. */
   targetInvestment: number;
+}
+
+export function defaultRowConfig(id: string): PricedRoundRowConfig {
+  return { id, proRata: false, lead: false, targetInvestment: 0 };
 }
 
 export interface PricedRoundConfig extends ModuleLineItemsConfig {
@@ -53,6 +64,11 @@ export interface PricedRoundConfig extends ModuleLineItemsConfig {
   /** Decimal places for share price (0–4). Default 2. */
   shareDecimals: number;
   proRataBase: ProRataBase;
+  /** When false, pro-rata and lead flags are ignored and every row is entered manually. */
+  proRataEnabled: boolean;
+  proRataMode: ProRataMode;
+  /** Total round size in currency units. Used when proRataMode is "target-size". */
+  targetRoundSize: number;
   /** Per-shareholder row settings (ESOP rows never have pro-rata or investment). */
   rowConfigs: PricedRoundRowConfig[];
   /** Computed share price written by the module for reading by other modules (e.g. Conversion). */
@@ -224,6 +240,9 @@ export function getDefaultConfig(type: ModuleTypeId): CanvasModule["config"] {
         targetDilution: 0.20,
         shareDecimals: 2,
         proRataBase: "non-fully-diluted" as ProRataBase,
+        proRataEnabled: false,
+        proRataMode: "target-size" as ProRataMode,
+        targetRoundSize: 1_000_000,
         rowConfigs: [],
       } as CanvasModule["config"];
     case "options-pool":
