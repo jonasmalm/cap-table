@@ -20,6 +20,8 @@ export interface PickupInfo {
    * pop begins exactly where the rubber-banded column was.
    */
   popFrom: { x: number; y: number } | null;
+  /** Canvas zoom at pickup: the ghost stays this size for the whole drag. */
+  scale: number;
 }
 
 /** Lift scale on top of the canvas zoom while carried. */
@@ -41,11 +43,11 @@ interface DragLayerProps {
  *   card  – zoom-scaled content: a DOM clone of the column, or an abstract skeleton
  */
 export function DragLayer({ modules, pickup }: DragLayerProps) {
-  const { active, scaleRef } = useDragFeel();
+  const { active } = useDragFeel();
   const { over, droppableRects } = useDndContext();
   const doomed = active?.kind === "module" && over?.id === DELETE_ZONE_ID;
 
-  const s = scaleRef.current;
+  const s = pickup?.scale ?? 1;
   const cardW = (active?.width ?? 0) * s;
   const cardH = (active?.height ?? 0) * s;
 
@@ -58,14 +60,9 @@ export function DragLayer({ modules, pickup }: DragLayerProps) {
       : { x: Math.min(64 * s, cardW * 0.3), y: 39 * s };
   const offset = pickup ? { x: pickup.grab.x - cardGrab.x, y: pickup.grab.y - cardGrab.y } : { x: 0, y: 0 };
   const origin = `${cardGrab.x}px ${cardGrab.y}px`;
-
-  // Geometry for the magnet modifier (it runs outside render, so read through a ref).
-  const geomRef = useRef({ offsetX: 0, offsetY: 0, width: 0 });
-  geomRef.current = { offsetX: offset.x, offsetY: offset.y, width: cardW };
+  const { x: offsetX, y: offsetY } = offset;
 
   const sourceIndex = active?.kind === "module" ? modules.findIndex((m) => m.id === active.id) : -1;
-  const magnetState = useRef({ sourceIndex, droppableRects });
-  magnetState.current = { sourceIndex, droppableRects };
 
   /**
    * Magnetic snap: near an open gap, the card is drawn part of the way into its socket. Visual
@@ -75,23 +72,22 @@ export function DragLayer({ modules, pickup }: DragLayerProps) {
     () => ({ transform, over: target, activeNodeRect }) => {
       if (!target || !activeNodeRect || target.data.current?.type !== "slot") return transform;
       if (prefersReducedMotion()) return transform;
-      const { sourceIndex: src, droppableRects: rects } = magnetState.current;
+      const src = sourceIndex;
       const slot = target.data.current.index as number;
       let rect = target.rect;
       // Next to its own spot the gap doesn't open: pull back into the hole it left instead.
       if (src >= 1 && (slot === src || slot === src + 1)) {
-        rect = rects.get(`slot-${src}`) ?? rect;
+        rect = droppableRects.get(`slot-${src}`) ?? rect;
       }
-      const g = geomRef.current;
-      const cardLeft = activeNodeRect.left + transform.x + g.offsetX;
-      const cardTop = activeNodeRect.top + transform.y + g.offsetY;
+      const cardLeft = activeNodeRect.left + transform.x + offsetX;
+      const cardTop = activeNodeRect.top + transform.y + offsetY;
       const dx = rect.left - cardLeft;
       const dy = rect.top - cardTop;
-      const reach = Math.max(g.width * 0.6, 80);
+      const reach = Math.max(cardW * 0.6, 80);
       const f = 0.32 * Math.max(0, 1 - Math.hypot(dx, dy) / reach);
       return { ...transform, x: transform.x + dx * f, y: transform.y + dy * f };
     },
-    []
+    [sourceIndex, droppableRects, offsetX, offsetY, cardW]
   );
 
   const shareholder = modules[0];
