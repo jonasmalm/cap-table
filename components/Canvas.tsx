@@ -1,16 +1,20 @@
 "use client";
 
-import { Fragment, useRef, useCallback, useEffect, useState } from "react";
+import { Fragment, useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import type { ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
 import type { UpdateModuleOptions, CanvasModule, ModuleTypeId, ModuleConfig, LineItem, OptionsPoolAutoTarget, ConvertibleConfig } from "@/types/modules";
+import { getDefaultConfig } from "@/types/modules";
 import { ModuleRenderer, ModuleSettingsRenderer } from "./modules";
 import type { ConnectingState } from "./modules";
 import { DropSlot } from "./DropSlot";
 import { useGridNavigation } from "@/contexts/GridNavigationContext";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import React from "react";
-import { MODULE_THEME, accentOf, ERROR_ACCENT } from "./moduleTheme";
+import { MODULE_THEME, MODULE_HEADER_LABELS, accentOf, ERROR_ACCENT } from "./moduleTheme";
+import { useDragFeel } from "@/contexts/DragFeelContext";
+import { animate, prefersReducedMotion, springs } from "@/lib/motion";
+import type { SpringPreset } from "@/lib/motion";
 
 export const DELETE_ZONE_ID = "delete-zone";
 
@@ -24,52 +28,64 @@ function getEditableColumnCount(type: ModuleTypeId): number {
   }
 }
 
-function DeleteDropZone() {
+/** Bin glyph; the lid hinges open with `--danger` (approach) and fully when over. */
+function BinIcon() {
+  return (
+    <svg data-delete-bin width="22" height="24" viewBox="0 0 22 24" fill="none" aria-hidden className="bin-icon">
+      <g className="bin-lid">
+        <path d="M2 5.5h18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" />
+        <path d="M8 5V2.5h6V5" stroke="currentColor" strokeWidth="1.6" />
+      </g>
+      <path d="M4.5 8.5l1.2 13h10.6l1.2-13" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="miter" />
+      <path d="M9 11.5v7M13 11.5v7" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+/**
+ * Bin that slides down from the top edge while a placed module is carried. It stays mounted at
+ * full size and only moves with `transform`, which dnd-kit's transform-agnostic measuring
+ * ignores, so its hit rect is always its resting position. `--danger` (0–1) is written by the
+ * drag-move handler in app/page.tsx as the pointer approaches, and drives its size and redness.
+ */
+function DeleteDropZone({ visible, eating }: { visible: boolean; eating: boolean }) {
   const { setNodeRef, isOver } = useDroppable({
     id: DELETE_ZONE_ID,
     data: { type: "delete" as const },
   });
-  const { active } = useDndContext();
-  const isDraggingModule = active?.data?.current?.type === "module";
-
-  // Mounted for the whole duration of any drag (dim for a palette drag, since dropping a new
-  // module here is a no-op; brighter red once a placed module is actually over it). Mounting
-  // it — rather than animating a collapsed box open — means dnd-kit measures it at its real
-  // size and position, instead of catching it mid-transition and freezing a stale rect.
-  if (!active) return null;
+  const hot = isOver && visible && !eating;
 
   return (
     <div
       ref={setNodeRef}
-      className={`flex items-center justify-center border border-dashed
-        min-h-12 w-full transition-colors ${isOver && isDraggingModule
-          ? "border-mod-error bg-[#2a1416]"
-          : "border-mod-error/40 bg-ink-bg"}`}
+      data-delete-zone
+      aria-hidden={!visible}
+      className={`delete-zone ${visible ? "is-visible" : ""} ${hot ? "is-over" : ""} ${eating ? "is-eating" : ""}`}
     >
-      <span className={`display-700 text-[11px] whitespace-nowrap ${isOver && isDraggingModule ? "text-mod-error" : "text-mod-error/70"}`}>
-        Drop here to remove module
+      <BinIcon />
+      <span className="display-700 text-[11px] whitespace-nowrap">
+        {hot ? "Release to remove" : "Drag here to remove"}
       </span>
     </div>
   );
 }
-
-/** Band title per module type. Shareholder uses BaseColumn; others use this in ModuleColumn. */
-const MODULE_HEADER_LABELS: Record<ModuleTypeId, string> = {
-  shareholder: "Shareholders",
-  "priced-round": "Priced round",
-  "options-pool": "New Options",
-  "stock-split": "Stock split",
-  convertible: "Convertible",
-  conversion: "Conversion",
-  totals: "Totals",
-};
 
 interface CanvasProps {
   modules: CanvasModule[];
   onUpdateModule?: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
   /** Bumped by the parent to request a re-fit of the view (e.g. after loading a file). */
   viewResetToken?: number;
+  /**
+   * While a new module is carried from the palette: the height its column will have once
+   * dropped (measured from its real settings), so the row and the preview can grow up front.
+   */
+  onCarriedHeight?: (height: number) => void;
 }
+
+const noop = () => {};
+
+/** How a column renders while it is the card being carried. */
+type ColumnDragMode = "idle" | "hole" | "collapsed";
 
 interface ModuleColumnProps {
   module: CanvasModule;
@@ -79,6 +95,15 @@ interface ModuleColumnProps {
   onConnectClick?: () => void;
   className?: string;
   columnRef?: (el: HTMLDivElement | null) => void;
+  /**
+   * While this module is carried: "hole" keeps an empty socket of its size where it was lifted
+   * from; "collapsed" closes it (the pointer is over another gap, which opens instead), so
+   * there is only ever one hole, where the card will land.
+   */
+  dragMode?: ColumnDragMode;
+  holeWidth?: number;
+  /** The hole is the current drop target (dropping puts the card back where it was). */
+  holeHot?: boolean;
 }
 
 /**
@@ -87,14 +112,26 @@ interface ModuleColumnProps {
  * at the bottom. The wrapper is `relative` so module overlays (error/pending banners rendered
  * inside the table component) can anchor to the top of the column and cover the band.
  */
-function ModuleColumn({ module, settings, table, connectingHighlight, onConnectClick, className = "", columnRef }: ModuleColumnProps) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+function ModuleColumn({
+  module,
+  settings,
+  table,
+  connectingHighlight,
+  onConnectClick,
+  className = "",
+  columnRef,
+  dragMode = "idle",
+  holeWidth = 0,
+  holeHot = false,
+}: ModuleColumnProps) {
+  const { attributes, listeners, setNodeRef } = useDraggable({
     id: module.id,
     data: { type: "module" as const, id: module.id },
   });
 
   const accent = MODULE_THEME[module.type].accent;
   const connectClick = connectingHighlight ? onConnectClick : undefined;
+  const isHole = dragMode !== "idle";
 
   return (
     <div
@@ -102,15 +139,19 @@ function ModuleColumn({ module, settings, table, connectingHighlight, onConnectC
         setNodeRef(el);
         columnRef?.(el);
       }}
+      data-module-col={module.id}
+      data-module-type={module.type}
       onClick={connectClick}
-      className={`relative flex flex-col flex-shrink-0 transition-opacity ${isDragging ? "opacity-60" : ""} ${
+      className={`module-col relative flex flex-col flex-shrink-0 ${isHole ? "is-hole" : ""} ${
         connectingHighlight ? "outline outline-2 -outline-offset-2 outline-ink-text cursor-pointer z-10" : ""
       } ${className}`}
+      style={isHole ? { width: dragMode === "collapsed" ? 0 : holeWidth } : undefined}
     >
       <div
         {...(connectingHighlight ? {} : listeners)}
         {...(connectingHighlight ? {} : attributes)}
-        className={`band ${accent ? "" : "band-outline"} ${connectingHighlight ? "cursor-pointer" : "touch-none cursor-grab active:cursor-grabbing"} cap-table-interactive`}
+        data-drag-kind="module"
+        className={`band ${accent ? "" : "band-outline"} ${connectingHighlight ? "cursor-pointer" : "band-handle touch-none cursor-grab active:cursor-grabbing"} cap-table-interactive`}
         style={accent ? { background: accent } : undefined}
         aria-label={connectingHighlight ? "Click to connect" : "Drag to reorder"}
       >
@@ -126,6 +167,12 @@ function ModuleColumn({ module, settings, table, connectingHighlight, onConnectC
       >
         {table}
       </div>
+      {isHole && (
+        <div
+          className={`socket is-open ${holeHot ? "is-hot" : ""}`}
+          style={{ "--socket-accent": accentOf(module.type) } as React.CSSProperties}
+        />
+      )}
     </div>
   );
 }
@@ -148,6 +195,8 @@ const BaseColumn = React.forwardRef<
   return (
     <div
       ref={columnRef}
+      data-module-col={moduleId}
+      data-module-type="shareholder"
       className={`relative flex flex-col flex-shrink-0 ${
         connectingHighlight ? "outline outline-2 -outline-offset-2 outline-ink-text cursor-pointer z-10" : ""
       }`}
@@ -240,7 +289,143 @@ function collectConnections(modules: CanvasModule[]): Connection[] {
   return result;
 }
 
-export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasProps) {
+interface Landing {
+  id: string;
+  rect: DOMRect;
+  isNew: boolean;
+  preset?: SpringPreset;
+  click?: boolean;
+}
+
+const LIFT_SHADOW = "0 28px 56px -12px rgba(0,0,0,0.75), 0 10px 20px -8px rgba(0,0,0,0.6)";
+const NO_SHADOW = "0 0 0 0 rgba(0,0,0,0), 0 0 0 0 rgba(0,0,0,0)";
+
+/**
+ * Drop landing for one column: it flies from where the ghost was released into its place, and
+ * on contact "clicks" in — a press-fit squash, corner brackets snapping shut around it, a band
+ * flash, and a small knock to the neighbours. A brand-new module's rows then rise in.
+ */
+function landColumn(
+  el: HTMLElement,
+  pos: { x: number; y: number },
+  landing: Landing,
+  content: DOMRect,
+  scale: number
+): Animation[] {
+  const out: Animation[] = [];
+  const push = (a: Animation | null) => {
+    if (a) out.push(a);
+  };
+  const preset = landing.preset ?? springs().land;
+  const dx = (landing.rect.left - content.left) / scale - pos.x;
+  const dy = (landing.rect.top - content.top) / scale - pos.y;
+  const sc = el.offsetWidth > 0 ? landing.rect.width / (el.offsetWidth * scale) : 1;
+  const contact = preset.contact || preset.duration * 0.4;
+  const type = el.dataset.moduleType as ModuleTypeId | undefined;
+  const accent = type ? accentOf(type) : "#ededed";
+
+  el.style.zIndex = "30";
+  const fly = animate(
+    el,
+    [
+      { transform: `translate(${dx}px, ${dy}px) scale(${sc})`, transformOrigin: "0 0" },
+      { transform: "none", transformOrigin: "0 0" },
+    ],
+    preset
+  );
+  push(fly);
+  push(animate(el, [{ boxShadow: LIFT_SHADOW }, { boxShadow: NO_SHADOW }], { duration: contact + 60, easing: "ease-in" }));
+  const clearZ = () => {
+    el.style.zIndex = "";
+  };
+  if (fly) fly.finished.then(clearZ, clearZ);
+  else clearZ();
+
+  if (landing.click !== false) {
+    // Press-fit: a quick squash as it seats (added on top of the fly), then back.
+    push(
+      animate(
+        el,
+        [
+          { transform: "scale(1)", offset: 0 },
+          { transform: "scale(0.982, 0.99)", offset: 0.3 },
+          { transform: "scale(1)", offset: 1 },
+        ],
+        { duration: 200, delay: contact, easing: "cubic-bezier(0.3, 0, 0.2, 1)", composite: "add" }
+      )
+    );
+    // The band flashes as it locks.
+    push(
+      animate(el.querySelector(".band"), [{ filter: "brightness(1.45)" }, { filter: "brightness(1)" }], {
+        duration: 260,
+        delay: contact,
+        easing: "ease-out",
+      })
+    );
+    // Neighbours take the knock: nudged outward, then back.
+    const neighbours: [Element | null, number][] = [
+      [prevColumn(el), -1],
+      [nextColumn(el), 1],
+    ];
+    for (const [n, dir] of neighbours) {
+      push(
+        animate(
+          n,
+          [
+            { transform: "translateX(0)" },
+            { transform: `translateX(${dir * 4}px)`, offset: 0.25 },
+            { transform: "translateX(0)" },
+          ],
+          { duration: 240, delay: contact, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)", composite: "add" }
+        )
+      );
+    }
+    // Corner brackets snap in around the card, like a lock engaging, then fade.
+    if (!prefersReducedMotion()) {
+      const lock = document.createElement("div");
+      lock.className = "lock-brackets";
+      lock.style.setProperty("--lock-color", accent);
+      lock.style.animationDelay = `${Math.max(0, contact - 60)}ms`;
+      lock.innerHTML = '<i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i>';
+      el.appendChild(lock);
+      const remove = () => lock.remove();
+      lock.addEventListener("animationend", remove, { once: true });
+      setTimeout(remove, contact + 1000);
+    }
+  }
+
+  if (landing.isNew) {
+    // Content of a brand-new module rises in, row by row, right after it clicks in.
+    const rows = Array.from(el.querySelectorAll<HTMLElement>(".sheet > *, .table-block tr")).slice(0, 40);
+    rows.forEach((row, i) => {
+      push(
+        animate(
+          row,
+          [
+            { opacity: 0, transform: "translateY(6px)" },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: 260, delay: contact + 40 + i * 15, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)", fill: "backwards" }
+        )
+      );
+    });
+  }
+  return out;
+}
+
+function prevColumn(el: Element): Element | null {
+  let n = el.previousElementSibling;
+  while (n && !(n as HTMLElement).dataset?.moduleCol) n = n.previousElementSibling;
+  return n;
+}
+
+function nextColumn(el: Element): Element | null {
+  let n = el.nextElementSibling;
+  while (n && !(n as HTMLElement).dataset?.moduleCol) n = n.nextElementSibling;
+  return n;
+}
+
+export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedHeight }: CanvasProps) {
   const shareholder = modules[0];
   const rest = modules.slice(1);
 
@@ -264,8 +449,12 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
 
   const [svgLines, setSvgLines] = useState<{ x1: number; x2: number; cardBottom: number; dropY: number; sourceType: "options-pool" | "convertible" | "conversion" }[]>([]);
   const modulesRowRef = useRef<HTMLDivElement>(null);
-  // Tracks the current zoom scale so measurements can be converted from viewport → local SVG space
-  const scaleRef = useRef(1);
+  // Current zoom scale (shared with the drag overlay) so measurements can be converted from
+  // viewport → local content space.
+  const { active: carried, deleting, scaleRef, canvasApi } = useDragFeel();
+  const { over } = useDndContext();
+  // Connector lines are hidden while columns are moving under them, then re-measured.
+  const [linesSettling, setLinesSettling] = useState(false);
   const transformRef = useRef<ReactZoomPanPinchRef>(null);
 
   // Park the view so the cap table starts at the container's top-left with a little padding.
@@ -476,6 +665,132 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
     recomputeSvgLines();
   }, [recomputeSvgLines]);
 
+  // ── Layout motion (FLIP) ────────────────────────────────────────────────────────────────
+  // Drops, deletes and undo/redo call `snapshot()` (and `land()` for the dropped card) just
+  // before they change `modules`. After the new layout commits, every column that moved is
+  // translated back to where it was on screen and springs to its new place.
+  const snapshotRef = useRef<{ at: number; rects: Map<string, { x: number; y: number }> } | null>(null);
+  const landingRef = useRef<Landing | null>(null);
+  const runningRef = useRef<Animation[]>([]);
+
+  /** Column positions in untransformed content space (stable across pan/zoom). */
+  const measureColumns = useCallback(() => {
+    const row = modulesRowRef.current;
+    const content = row?.parentElement;
+    if (!row || !content) return null;
+    const c = content.getBoundingClientRect();
+    const s = scaleRef.current;
+    const out = new Map<string, { x: number; y: number; el: HTMLElement }>();
+    row.querySelectorAll<HTMLElement>("[data-module-col]").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      out.set(el.dataset.moduleCol!, { x: (r.left - c.left) / s, y: (r.top - c.top) / s, el });
+    });
+    return out;
+  }, [scaleRef]);
+
+  useEffect(() => {
+    canvasApi.current = {
+      snapshot() {
+        const rects = measureColumns();
+        if (rects) snapshotRef.current = { at: performance.now(), rects };
+      },
+      land(moduleId, fromRect, options) {
+        landingRef.current = { id: moduleId, rect: fromRect, ...options };
+      },
+    };
+    return () => {
+      canvasApi.current = null;
+    };
+  }, [canvasApi, measureColumns]);
+
+  // Runs after every commit, but only does work when a snapshot or landing is pending.
+  useLayoutEffect(() => {
+    const snap = snapshotRef.current;
+    const landing = landingRef.current;
+    if (!snap && !landing) return;
+    snapshotRef.current = null;
+    landingRef.current = null;
+
+    for (const a of runningRef.current) a.cancel();
+    runningRef.current = [];
+
+    const now = measureColumns();
+    const content = modulesRowRef.current?.parentElement;
+    if (!now || !content) return;
+    const s = scaleRef.current;
+    const c = content.getBoundingClientRect();
+    const { slide } = springs();
+    const anims: Animation[] = [];
+    const fresh = snap && performance.now() - snap.at < 1000 ? snap.rects : null;
+
+    for (const [id, pos] of now) {
+      const el = pos.el;
+      if (landing && landing.id === id) {
+        anims.push(...landColumn(el, pos, landing, c, s));
+        continue;
+      }
+      const prev = fresh?.get(id);
+      if (!prev) continue;
+      const dx = prev.x - pos.x;
+      const dy = prev.y - pos.y;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+      const a = animate(el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], slide);
+      if (a) anims.push(a);
+    }
+
+    runningRef.current = anims;
+    if (anims.length === 0) return;
+    setLinesSettling(true);
+    Promise.allSettled(anims.map((a) => a.finished)).then(() => {
+      if (runningRef.current !== anims) return;
+      runningRef.current = [];
+      setLinesSettling(false);
+      recomputeSvgLines();
+    });
+  });
+
+  // ── Grow the row up front for a taller new module ───────────────────────────────────────
+  // A new module's settings may be taller than every column's today; once dropped, all columns
+  // stretch to it. Measure that height off-screen when the palette drag starts (settings only:
+  // presentational, no derived updates) so the row grows while carrying, not after the drop.
+  const measureRef = useRef<HTMLDivElement>(null);
+  const measuringType = carried?.kind === "palette" ? carried.moduleType : null;
+  const measureModule = useMemo<CanvasModule | null>(
+    () => (measuringType ? { id: "measure-new-module", type: measuringType, config: getDefaultConfig(measuringType) } : null),
+    [measuringType]
+  );
+  useLayoutEffect(() => {
+    const probe = measureRef.current;
+    const row = modulesRowRef.current;
+    if (!probe || !row || !measureModule) return;
+    const band = row.querySelector<HTMLElement>("[data-module-col] .band")?.offsetHeight ?? 78;
+    let table = 0;
+    row.querySelectorAll<HTMLElement>("[data-module-col] .table-block").forEach((t) => {
+      table = Math.max(table, t.offsetHeight);
+    });
+    onCarriedHeight?.(band + probe.offsetHeight + table);
+  }, [measureModule, onCarriedHeight]);
+
+  // The row's min-height follows the carried preview's height (animated). When the drag ends it
+  // eases back to where it started: a no-op after a drop (the new column holds the height), a
+  // smooth shrink after a cancel. Then it is released.
+  const [rowMinHeight, setRowMinHeight] = useState<number | undefined>(undefined);
+  const rowBaselineRef = useRef<number | null>(null);
+  const carriedPaletteHeight = carried?.kind === "palette" ? carried.height : null;
+  useLayoutEffect(() => {
+    if (carriedPaletteHeight !== null) {
+      if (rowBaselineRef.current === null) rowBaselineRef.current = carriedPaletteHeight;
+      setRowMinHeight(carriedPaletteHeight);
+      return;
+    }
+    const baseline = rowBaselineRef.current;
+    if (baseline === null) return;
+    rowBaselineRef.current = null;
+    setRowMinHeight(baseline);
+    const t = setTimeout(() => setRowMinHeight(undefined), 450);
+    return () => clearTimeout(t);
+  }, [carriedPaletteHeight]);
+
   function handleStartConnecting(sourceModuleId: string, autoTargetIndex: number, sourceType: "options-pool" | "convertible" | "conversion" = "options-pool") {
     setConnectingState({ sourceModuleId, sourceType, autoTargetIndex });
   }
@@ -526,6 +841,21 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
     ? modules.findIndex((m) => m.id === connectingState!.sourceModuleId)
     : -1;
 
+  // ── Carried-card layout ─────────────────────────────────────────────────────────────────
+  const overId = over ? String(over.id) : null;
+  const overSlotIndex = overId?.startsWith("slot-") ? Number(overId.slice(5)) : null;
+  const sourceIndex = carried?.kind === "module" ? modules.findIndex((m) => m.id === carried.id) : -1;
+  // Dropping a module into the gap on either side of itself leaves it where it is.
+  const isNoopSlot = (slot: number) => sourceIndex >= 1 && (slot === sourceIndex || slot === sourceIndex + 1);
+  const openSlot = carried && overSlotIndex !== null && !isNoopSlot(overSlotIndex) ? overSlotIndex : null;
+  const carriedAccent = carried ? accentOf(carried.moduleType) : "#ededed";
+  const slotProps = (index: number) => ({
+    index,
+    openWidth: openSlot === index && carried ? carried.width : 0,
+    accent: carriedAccent,
+    dragging: carried !== null,
+  });
+
   // Assign a ref callback for a module column
   function colRef(moduleId: string) {
     return (el: HTMLDivElement | null) => {
@@ -568,14 +898,38 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
       >
         <TransformComponent
           wrapperClass="!w-full !h-full"
-          contentClass="!w-full !h-full flex flex-col items-center pt-12 pb-24"
+          contentClass="!w-full !h-full flex flex-col items-start pt-12 pb-24"
         >
-          <div ref={modulesRowRef} className="relative flex flex-row items-stretch gap-1 min-w-max px-4">
+          <div
+            ref={modulesRowRef}
+            className="modules-row relative flex flex-row items-stretch gap-1 min-w-max px-4"
+            style={rowMinHeight !== undefined ? { minHeight: rowMinHeight } : undefined}
+          >
+            {/* Off-screen probe: the natural height of a carried new module's settings sheet. */}
+            {measureModule && (
+              <div
+                ref={measureRef}
+                aria-hidden
+                inert
+                className="sheet invisible pointer-events-none absolute left-0 top-0"
+                style={{ width: carried?.width, flex: "none" }}
+              >
+                <ModuleSettingsRenderer
+                  module={measureModule}
+                  onUpdate={noop}
+                  previousModule={modules[modules.length - 1]?.type === "totals" ? getPreviousDataModule(modules, modules.length) : modules[modules.length - 1]}
+                  allModules={modules}
+                  onStartConnecting={noop}
+                  connectingState={null}
+                />
+              </div>
+            )}
             {/* SVG connection lines — |_| U-shape from ESOP module down to connected module */}
             {svgLines.length > 0 && (
               <svg
-                className="absolute pointer-events-none"
+                className="absolute pointer-events-none transition-opacity duration-200"
                 style={{
+                  opacity: carried || linesSettling ? 0 : 1,
                   left: 0,
                   top: 0,
                   width: "100%",
@@ -617,7 +971,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
                 />
               </BaseColumn>
             )}
-            <DropSlot index={1} />
+            <DropSlot {...slotProps(1)} />
             {rest.map((mod, i) => {
               const previousModule = getPreviousDataModule(modules, i + 1);
               const displaySource =
@@ -632,15 +986,16 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
                 (connectingState!.sourceType === "convertible" && mod.type === "conversion") ||
                 (connectingState!.sourceType === "conversion" && mod.type === "priced-round")
               );
-              const isLastModule = i === rest.length - 1;
               return (
                 <Fragment key={mod.id}>
                   <ModuleColumn
                     module={mod}
                     columnRef={colRef(mod.id)}
-                    className={isLastModule ? "mr-4" : ""}
                     connectingHighlight={isConnectable}
                     onConnectClick={() => handleModuleConnectClick(mod.id)}
+                    dragMode={carried?.id === mod.id ? (openSlot !== null ? "collapsed" : "hole") : "idle"}
+                    holeWidth={carried?.width ?? 0}
+                    holeHot={overSlotIndex !== null && isNoopSlot(overSlotIndex)}
                     settings={
                       <ModuleSettingsRenderer
                         module={mod}
@@ -662,18 +1017,21 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
                       />
                     }
                   />
-                  <DropSlot index={i + 2} />
+                  <DropSlot {...slotProps(i + 2)} />
                 </Fragment>
               );
             })}
+            {/* Trailing breathing room. A spacer after the last slot (rather than a margin on the
+                last column) keeps the last gap the same distance from its neighbour as every other. */}
+            {rest.length > 0 && <div aria-hidden className="w-3 flex-shrink-0" />}
           </div>
         </TransformComponent>
       </TransformWrapper>
       {/* Outside the zoom/pan transform: stays on screen and spans the full width no matter
           how far the canvas is panned or how wide the cap table is. `pointer-events-none` is
           safe because dnd-kit hit-tests cached rects, not the element under the cursor. */}
-      <div className="pointer-events-none absolute top-0 left-0 right-0 z-40 px-4 pt-3">
-        <DeleteDropZone />
+      <div className="pointer-events-none absolute top-0 left-0 right-0 z-40 px-4 pt-2">
+        <DeleteDropZone visible={carried?.kind === "module" || deleting} eating={deleting} />
       </div>
       {shareholder && (
         <FrozenNameColumn

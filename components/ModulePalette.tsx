@@ -42,9 +42,11 @@ function PaletteItem({ type }: PaletteItemProps) {
       {...listeners}
       {...attributes}
       type="button"
-      className={`btn ${isDragging ? "opacity-50 cursor-grabbing" : "cursor-grab"}`}
+      data-drag-kind="palette"
+      data-palette-type={type}
+      className={`btn palette-chip ${isDragging ? "is-lifted cursor-grabbing" : "cursor-grab"}`}
     >
-      <span aria-hidden className="h-2.5 w-2.5 flex-shrink-0" style={{ background: accentOf(type) }} />
+      <span aria-hidden className="palette-chip-swatch h-2.5 w-2.5 flex-shrink-0" style={{ background: accentOf(type) }} />
       {MODULE_LABELS[type]}
     </button>
   );
