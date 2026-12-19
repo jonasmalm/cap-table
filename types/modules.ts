@@ -158,7 +158,11 @@ export interface ConversionModuleConfig extends ModuleLineItemsConfig {
   conversionSource: ConversionSource;
   /** ID of the priced round to read computedSharePrice from. Used when conversionSource === "priced-round". */
   connectedRoundId: string | null;
-  /** Pre-money valuation for manual pricing. Share price = manualPreMoney / preConversionCap. */
+  /**
+   * Fully-diluted pre-money valuation for manual pricing, including the shares the connected
+   * convertibles convert into (same meaning as PricedRoundModule's targetPreMoney).
+   * Share price P solves P × (preConversionCap + convertedShares(P)) = manualPreMoney.
+   */
   manualPreMoney: number;
   /** Computed per-convertible results, keyed by convertible module id. Written by this module. */
   conversionResults?: Record<string, ConvertibleCalcResults>;
