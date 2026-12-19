@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import type { UpdateModuleOptions, CanvasModule, ModuleConfig, PricedRoundConfig, ValuationMode, ProRataBase } from "@/types/modules";
+import type { UpdateModuleOptions, CanvasModule, ModuleConfig, PricedRoundConfig, ValuationMode, ProRataBase, ProRataMode } from "@/types/modules";
 import { NumberStepper } from "@/components/NumberStepper";
 import { normalizePrevConfig, normalizePricedConfig, computePricedRound, fmtMoney } from "./PricedRoundModule";
 
@@ -17,10 +17,12 @@ function CurrencyInput({
   value,
   onChange,
   className,
+  ariaLabel,
 }: {
   value: number;
   onChange: (v: number) => void;
   className?: string;
+  ariaLabel: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -48,7 +50,7 @@ function CurrencyInput({
       onChange={(e) => setDraft(e.target.value)}
       onPointerDown={(e) => e.stopPropagation()}
       className={className}
-      aria-label="Target pre-money valuation"
+      aria-label={ariaLabel}
     />
   );
 }
@@ -144,6 +146,7 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
                     value={cfg.targetPreMoney}
                     onChange={(v) => updateConfig({ targetPreMoney: v })}
                     className={inputCellClass}
+                    ariaLabel="Target pre-money valuation"
                   />
                 ) : (
                   <PercentInput
@@ -167,19 +170,67 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
               />
             </div>
 
-            {/* Pro-rata base */}
+            {/* Pro-rata toggle */}
             <div className="flex items-center justify-between gap-4">
-              <span className="text-xs text-zinc-400 whitespace-nowrap">Pro-rata based on</span>
-              <select
-                value={cfg.proRataBase}
-                onChange={(e) => updateConfig({ proRataBase: e.target.value as ProRataBase })}
+              <label htmlFor={`${module.id}-pro-rata`} className="text-xs text-zinc-400 whitespace-nowrap cursor-pointer">
+                Pro-rata
+              </label>
+              <input
+                id={`${module.id}-pro-rata`}
+                type="checkbox"
+                checked={cfg.proRataEnabled}
+                onChange={(e) => updateConfig({ proRataEnabled: e.target.checked })}
                 onPointerDown={(e) => e.stopPropagation()}
-                className={selectClass}
-              >
-                <option value="non-fully-diluted">Non-fully diluted</option>
-                <option value="fully-diluted">Fully diluted</option>
-              </select>
+                className="w-3.5 h-3.5 rounded border-zinc-500 bg-zinc-800 accent-zinc-400 cursor-pointer"
+              />
             </div>
+
+            {cfg.proRataEnabled && (
+              <>
+                {/* Pro-rata mode */}
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-xs text-zinc-400 whitespace-nowrap">Pro-rata mode</span>
+                  <select
+                    value={cfg.proRataMode}
+                    onChange={(e) => updateConfig({ proRataMode: e.target.value as ProRataMode })}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className={selectClass}
+                    aria-label="Pro-rata mode"
+                  >
+                    <option value="target-size">Target size</option>
+                    <option value="on-top">On top</option>
+                  </select>
+                </div>
+
+                {/* Pro-rata base */}
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-xs text-zinc-400 whitespace-nowrap">Pro-rata based on</span>
+                  <select
+                    value={cfg.proRataBase}
+                    onChange={(e) => updateConfig({ proRataBase: e.target.value as ProRataBase })}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className={selectClass}
+                    aria-label="Pro-rata based on"
+                  >
+                    <option value="non-fully-diluted">Non-fully diluted</option>
+                    <option value="fully-diluted">Fully diluted</option>
+                  </select>
+                </div>
+
+                {/* Target round size */}
+                {cfg.proRataMode === "target-size" && (
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-xs text-zinc-400 whitespace-nowrap">Target round size</span>
+                    <CurrencyInput
+                      value={cfg.targetRoundSize}
+                      onChange={(v) => updateConfig({ targetRoundSize: v })}
+                      className={inputCellClass}
+                      ariaLabel="Target round size"
+                    />
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
           {/* Outputs */}

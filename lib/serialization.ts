@@ -106,12 +106,13 @@ export function serializeModules(modules: CanvasModule[]): string {
 
       case "priced-round": {
         // rowConfigs: [{id: lineItemId, proRata, targetInvestment}]
-        const rowConfigs = (cfg?.rowConfigs as Array<{ id: string; proRata: boolean; targetInvestment: number }>) ?? [];
-        const rows: Record<string, { proRata: boolean; targetInvestment: number }> = {};
+        const rowConfigs = (cfg?.rowConfigs as Array<{ id: string; proRata: boolean; lead?: boolean; targetInvestment: number }>) ?? [];
+        const rows: Record<string, { proRata: boolean; lead: boolean; targetInvestment: number }> = {};
         for (const row of rowConfigs) {
           const label = lineItemIdToLabel.get(row.id);
-          if (label) rows[label] = { proRata: row.proRata, targetInvestment: row.targetInvestment };
+          if (label) rows[label] = { proRata: row.proRata, lead: !!row.lead, targetInvestment: row.targetInvestment };
         }
+        const legacyProRata = typeof cfg?.proRataEnabled !== "boolean" && rowConfigs.some((r) => r.proRata);
         return {
           type: "priced-round",
           settings: {
@@ -120,6 +121,9 @@ export function serializeModules(modules: CanvasModule[]): string {
             targetDilution: cfg?.targetDilution ?? 0.2,
             shareDecimals: cfg?.shareDecimals ?? 2,
             proRataBase: cfg?.proRataBase ?? "non-fully-diluted",
+            proRataEnabled: legacyProRata || (cfg?.proRataEnabled ?? false),
+            proRataMode: legacyProRata ? "on-top" : (cfg?.proRataMode ?? "target-size"),
+            targetRoundSize: cfg?.targetRoundSize ?? 1_000_000,
           },
           inputs: { rows },
         };
@@ -264,12 +268,15 @@ export function deserializeModules(json: string): CanvasModule[] {
       }
 
       case "priced-round": {
-        const rows = (inputs.rows ?? {}) as Record<string, { proRata: boolean; targetInvestment: number }>;
+        const rows = (inputs.rows ?? {}) as Record<string, { proRata: boolean; lead?: boolean; targetInvestment: number }>;
         const rowConfigs = Object.entries(rows).map(([label, row]) => ({
           id: labelToId.get(label) ?? label,
           proRata: bool(row.proRata),
+          lead: bool(row.lead),
           targetInvestment: num(row.targetInvestment),
         }));
+        // Files saved before the pro-rata toggle existed: keep "on top" behaviour if any row used pro-rata.
+        const legacyProRata = typeof settings.proRataEnabled !== "boolean" && rowConfigs.some((r) => r.proRata);
         return {
           id,
           type,
@@ -280,6 +287,9 @@ export function deserializeModules(json: string): CanvasModule[] {
             targetDilution: num(settings.targetDilution, 0.2),
             shareDecimals: num(settings.shareDecimals, 2),
             proRataBase: str(settings.proRataBase, "non-fully-diluted"),
+            proRataEnabled: legacyProRata || bool(settings.proRataEnabled),
+            proRataMode: legacyProRata ? "on-top" : str(settings.proRataMode, "target-size"),
+            targetRoundSize: num(settings.targetRoundSize, 1_000_000),
             rowConfigs,
           },
         };

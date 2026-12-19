@@ -88,10 +88,22 @@ How to calculate:
 
 ## Priced round
 
+Pro-rata is opt-in (settings checkbox, default off). When off, the Pro-rata and Lead columns are hidden and every target investment is entered manually. When on, there are two modes (default Target size):
+- On top: pro-rata holders invest on top of the round to keep their ownership
+	- Pro-rata = total invested (outputs) x ownership %
+	(This updates the total invested, so it runs calculation iterations until it converges)
+- Target size: user sets a target round size; a Lead column appears
+	- Pro-rata holders: pro-rata base fraction x target round size
+	- Lead investors: (target round size - SUM(target investment of all non-lead investors)) / no. of leads
+	- Other investors: entered manually
+	- Error (blocking): a shareholder marked both Lead and Pro-rata
+	- Warning: non-lead investments exceed the target round size (lead allocation clamped to 0)
+	- Warning: no lead marked (round total is the sum of the other investments)
+	- With target-dilution valuation, the target round size is used as the total target invested
+
 Columns
-- Pro-rata (checkmark); populates the target investment field and makes it uneditable
-	- Pro-rata is calculated as total invested (outputs) x ownership %
-	(Note that this will update the total invested, so let's run a few calculation iterations for it to sync up fully)
+- Pro-rata (checkmark, shown when pro-rata is enabled); populates the target investment field and makes it uneditable
+- Lead (checkmark, shown in Target size mode); populates the target investment field and makes it uneditable
 - Target investment (input column): How much each investor wants to invest (not editable for ESOP rows)
 - New shares: ROUNDDOWN(target / share price; 0)
 - Actual investment: new shares x share price
@@ -100,7 +112,10 @@ Settings pane:
 -Inputs:
 	- Valuation input (target pre or target dilution)
 	- Share price decimals (default 2): from 0 to 4
-	- Pro-rata based on fully diluted or non-fully diluted (default non-fully diluted)
+	- Pro-rata (checkbox, default off). When on:
+		- Pro-rata mode: Target size (default) or On top
+		- Pro-rata based on fully diluted or non-fully diluted (default non-fully diluted)
+		- Target round size (Target size mode only)
 - Outputs:
 	- Share price
 	- Pre-money (actual)

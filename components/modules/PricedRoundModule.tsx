@@ -9,7 +9,7 @@ import type { UpdateModuleOptions,
   PricedRoundConfig,
   PricedRoundRowConfig,
 } from "@/types/modules";
-import { defaultShareholderConfig, createLineItem, SHAREHOLDER_MODULE_ID } from "@/types/modules";
+import { defaultShareholderConfig, createLineItem, defaultRowConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { GridCell } from "@/components/GridCell";
 import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
 
@@ -40,6 +40,12 @@ export function normalizePrevConfig(module: CanvasModule | null | undefined): Mo
 
 export function normalizePricedConfig(module: CanvasModule): PricedRoundConfig {
   const c = (module.config ?? {}) as Partial<PricedRoundConfig>;
+  const rowConfigs: PricedRoundRowConfig[] = Array.isArray(c.rowConfigs)
+    ? c.rowConfigs.map((r) => ({ ...defaultRowConfig(r.id), ...r, lead: !!r.lead, proRata: !!r.proRata }))
+    : [];
+  // Legacy configs (before the pro-rata toggle existed): if any row used pro-rata, keep the
+  // original "on top" behaviour so existing rounds compute the same numbers.
+  const legacyProRata = c.proRataEnabled === undefined && rowConfigs.some((r) => r.proRata);
   return {
     shareholders: Array.isArray(c.shareholders) ? c.shareholders : [],
     esopPrograms: Array.isArray(c.esopPrograms) ? c.esopPrograms : [],
@@ -48,7 +54,10 @@ export function normalizePricedConfig(module: CanvasModule): PricedRoundConfig {
     targetDilution: c.targetDilution ?? 0.20,
     shareDecimals: c.shareDecimals ?? 2,
     proRataBase: c.proRataBase ?? "non-fully-diluted",
-    rowConfigs: Array.isArray(c.rowConfigs) ? c.rowConfigs : [],
+    proRataEnabled: legacyProRata ? true : (c.proRataEnabled ?? false),
+    proRataMode: legacyProRata ? "on-top" : (c.proRataMode ?? "target-size"),
+    targetRoundSize: c.targetRoundSize ?? 1_000_000,
+    rowConfigs,
     computedSharePrice: typeof c.computedSharePrice === "number" ? c.computedSharePrice : undefined,
   };
 }
@@ -59,7 +68,10 @@ export interface CalcRow {
   id: string;
   label: string;
   inputTotal: number;
+  /** Effective pro-rata flag (false when pro-rata is disabled). */
   proRata: boolean;
+  /** Effective lead flag (false unless pro-rata is enabled in target-size mode). */
+  lead: boolean;
   targetInvestment: number;
   newShares: number;
   actualInvestment: number;
@@ -81,7 +93,10 @@ export interface PricedRoundCalc {
   dilution: number;
   rows: CalcRow[];
   esopRows: CalcEsopRow[];
+  /** Blocking error: all investments are zeroed. */
   proRataError?: string;
+  /** Non-blocking warning: the round still computes. */
+  proRataWarning?: string;
 }
 
 function roundTo(value: number, decimals: number): number {
@@ -100,13 +115,29 @@ export function computePricedRound(
   const totalFd = totalNfd + prevEsops.reduce((s, i) => s + i.outputTotal, 0);
   const proRataBase = cfg.proRataBase === "fully-diluted" ? totalFd : totalNfd;
 
-  const zeroRows: CalcRow[] = prevShareholders.map((s) => ({
-    id: s.id, label: s.label, inputTotal: s.outputTotal,
-    proRata: false, targetInvestment: 0, newShares: 0, actualInvestment: 0, outputTotal: s.outputTotal,
+  const targetSizeMode = cfg.proRataEnabled && cfg.proRataMode === "target-size";
+
+  const resolvedRows = prevShareholders.map((sh) => {
+    const rc = cfg.rowConfigs.find((r) => r.id === sh.id) ?? defaultRowConfig(sh.id);
+    return {
+      sh,
+      rc,
+      proRata: cfg.proRataEnabled && rc.proRata,
+      lead: targetSizeMode && rc.lead,
+    };
+  });
+
+  const zeroRows: CalcRow[] = resolvedRows.map(({ sh, proRata, lead }) => ({
+    id: sh.id, label: sh.label, inputTotal: sh.outputTotal,
+    proRata, lead, targetInvestment: 0, newShares: 0, actualInvestment: 0, outputTotal: sh.outputTotal,
   }));
   const zeroEsops: CalcEsopRow[] = prevEsops.map((e) => ({
     id: e.id, label: e.label, inputTotal: e.outputTotal, outputTotal: e.outputTotal,
   }));
+  const errorResult = (proRataError: string): PricedRoundCalc => ({
+    sharePrice: 0, preMoneyActual: 0, totalInvested: 0, postMoney: 0, dilution: 0,
+    rows: zeroRows, esopRows: zeroEsops, proRataError,
+  });
 
   if (proRataBase === 0 && totalFd === 0) {
     return {
@@ -115,38 +146,65 @@ export function computePricedRound(
     };
   }
 
-  const resolvedRows = prevShareholders.map((sh) => {
-    const rc = cfg.rowConfigs.find((r) => r.id === sh.id) ?? { id: sh.id, proRata: false, targetInvestment: 0 };
-    return { sh, rc };
-  });
+  const fractionOf = (sh: LineItem) => (proRataBase > 0 ? sh.outputTotal / proRataBase : 0);
 
-  const fixedTotal = resolvedRows.reduce((s, { rc }) => s + (rc.proRata ? 0 : rc.targetInvestment), 0);
+  // Resolved target investment per row, and the total target round size used for dilution-derived valuation.
+  const targets = resolvedRows.map(() => 0);
+  let totalTarget: number;
+  let proRataWarning: string | undefined;
 
-  const proRataFractionSum = resolvedRows.reduce(
-    (s, { sh, rc }) => s + (rc.proRata && proRataBase > 0 ? sh.outputTotal / proRataBase : 0),
-    0
-  );
+  if (targetSizeMode) {
+    const conflict = resolvedRows.find((r) => r.proRata && r.lead);
+    if (conflict) {
+      return errorResult(`${conflict.sh.label || "A shareholder"} is marked as both Lead and Pro-rata — only one is allowed.`);
+    }
 
-  if (proRataFractionSum >= 1) {
-    const errorMsg = resolvedRows.some(({ sh, rc }) => rc.proRata && proRataBase > 0 && sh.outputTotal >= proRataBase)
-      ? "Pro-rata cannot be enabled for a 100% shareholder — it would require infinite capital."
-      : "At least one shareholder with shares must not take pro-rata.";
-    return {
-      sharePrice: 0, preMoneyActual: 0, totalInvested: 0, postMoney: 0, dilution: 0,
-      rows: zeroRows, esopRows: zeroEsops, proRataError: errorMsg,
-    };
-  }
-
-  // Pro-rata convergence
-  const proRataTargets = resolvedRows.map(() => 0);
-  let totalInvestedIter = fixedTotal;
-  for (let iter = 0; iter < 1000; iter++) {
-    resolvedRows.forEach(({ sh, rc }, i) => {
-      if (rc.proRata && proRataBase > 0) proRataTargets[i] = totalInvestedIter * (sh.outputTotal / proRataBase);
+    const roundSize = Math.max(0, cfg.targetRoundSize);
+    let nonLeadTotal = 0;
+    resolvedRows.forEach((r, i) => {
+      if (r.lead) return;
+      targets[i] = r.proRata ? roundSize * fractionOf(r.sh) : r.rc.targetInvestment;
+      nonLeadTotal += targets[i];
     });
-    const nextTotal = fixedTotal + resolvedRows.reduce((s, { rc }, i) => s + (rc.proRata ? proRataTargets[i] : 0), 0);
-    if (Math.abs(nextTotal - totalInvestedIter) < 1e-6) { totalInvestedIter = nextTotal; break; }
-    totalInvestedIter = nextTotal;
+
+    const leadCount = resolvedRows.filter((r) => r.lead).length;
+    const remainder = roundSize - nonLeadTotal;
+    if (leadCount === 0) {
+      proRataWarning = "Mark a Lead investor to fill the round to its target size.";
+    } else {
+      if (remainder < 0) {
+        proRataWarning = `Non-lead investments exceed target round size by ${fmtMoney(-remainder, 0)} — lead allocation is negative.`;
+      }
+      const perLead = Math.max(0, remainder) / leadCount;
+      resolvedRows.forEach((r, i) => { if (r.lead) targets[i] = perLead; });
+    }
+    totalTarget = roundSize;
+  } else {
+    const fixedTotal = resolvedRows.reduce((s, r) => s + (r.proRata ? 0 : r.rc.targetInvestment), 0);
+    const proRataFractionSum = resolvedRows.reduce((s, r) => s + (r.proRata ? fractionOf(r.sh) : 0), 0);
+
+    if (proRataFractionSum >= 1) {
+      return errorResult(
+        resolvedRows.some((r) => r.proRata && proRataBase > 0 && r.sh.outputTotal >= proRataBase)
+          ? "Pro-rata cannot be enabled for a 100% shareholder — it would require infinite capital."
+          : "At least one shareholder with shares must not take pro-rata."
+      );
+    }
+
+    // On-top pro-rata convergence: pro-rata = total invested × ownership, which feeds back into total invested.
+    let totalInvestedIter = fixedTotal;
+    for (let iter = 0; iter < 1000; iter++) {
+      resolvedRows.forEach((r, i) => {
+        targets[i] = r.proRata ? totalInvestedIter * fractionOf(r.sh) : r.rc.targetInvestment;
+      });
+      const nextTotal = targets.reduce((s, t) => s + t, 0);
+      if (Math.abs(nextTotal - totalInvestedIter) < 1e-6) { totalInvestedIter = nextTotal; break; }
+      totalInvestedIter = nextTotal;
+    }
+    resolvedRows.forEach((r, i) => {
+      targets[i] = r.proRata ? totalInvestedIter * fractionOf(r.sh) : r.rc.targetInvestment;
+    });
+    totalTarget = totalInvestedIter;
   }
 
   // Share price — always derived from totalFd (fully-diluted pre-money cap).
@@ -156,18 +214,18 @@ export function computePricedRound(
     sharePrice = totalFd > 0 ? roundTo(cfg.targetPreMoney / totalFd, cfg.shareDecimals) : 0;
   } else {
     const dilutionFrac = Math.max(0.001, cfg.targetDilution);
-    const targetPre = totalInvestedIter / dilutionFrac - totalInvestedIter;
+    const targetPre = totalTarget / dilutionFrac - totalTarget;
     sharePrice = totalFd > 0 ? roundTo(targetPre / totalFd, cfg.shareDecimals) : 0;
   }
 
   // Per-row values
-  const rows: CalcRow[] = resolvedRows.map(({ sh, rc }, i) => {
-    const resolved = rc.proRata ? proRataTargets[i] : rc.targetInvestment;
+  const rows: CalcRow[] = resolvedRows.map(({ sh, proRata, lead }, i) => {
+    const resolved = targets[i];
     const newShares = sharePrice > 0 ? Math.floor(resolved / sharePrice) : 0;
     const actualInvestment = newShares * sharePrice;
     return {
       id: sh.id, label: sh.label, inputTotal: sh.outputTotal,
-      proRata: rc.proRata, targetInvestment: resolved, newShares, actualInvestment,
+      proRata, lead, targetInvestment: resolved, newShares, actualInvestment,
       outputTotal: sh.outputTotal + newShares,
     };
   });
@@ -181,7 +239,7 @@ export function computePricedRound(
   const postMoney = totalFd * sharePrice + totalInvested;
   const dilution = postMoney > 0 ? totalInvested / postMoney : 0;
 
-  return { sharePrice, preMoneyActual, totalInvested, postMoney, dilution, rows, esopRows };
+  return { sharePrice, preMoneyActual, totalInvested, postMoney, dilution, rows, esopRows, proRataWarning };
 }
 
 // ── Formatting ────────────────────────────────────────────────────────────────
@@ -260,7 +318,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
 
   const updateRowConfig = useCallback(
     (id: string, patch: Partial<PricedRoundRowConfig>) => {
-      const existing = cfg.rowConfigs.find((r) => r.id === id) ?? { id, proRata: false, targetInvestment: 0 };
+      const existing = cfg.rowConfigs.find((r) => r.id === id) ?? defaultRowConfig(id);
       const updated = { ...existing, ...patch };
       const next = cfg.rowConfigs.some((r) => r.id === id)
         ? cfg.rowConfigs.map((r) => (r.id === id ? updated : r))
@@ -287,9 +345,11 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
       const rowIdx = row + i;
       const v = Math.max(0, parseNumberInput(line));
       if (rowIdx < calc.rows.length) {
-        const rowId = calc.rows[rowIdx].id;
+        const calcRow = calc.rows[rowIdx];
+        if (calcRow.proRata || calcRow.lead) return; // computed, not editable
+        const rowId = calcRow.id;
         const rcIdx = newRowConfigs.findIndex((r) => r.id === rowId);
-        const rc = rcIdx >= 0 ? newRowConfigs[rcIdx] : { id: rowId, proRata: false, targetInvestment: 0 };
+        const rc = rcIdx >= 0 ? newRowConfigs[rcIdx] : defaultRowConfig(rowId);
         const updated = { ...rc, targetInvestment: v };
         if (rcIdx >= 0) newRowConfigs[rcIdx] = updated;
         else newRowConfigs.push(updated);
@@ -298,7 +358,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
         let n = 1; while (used.has(`Shareholder ${n}`)) n++;
         const newSh = createLineItem("shares", `Shareholder ${n}`, 0, 0);
         baseShareholders.push(newSh);
-        newRowConfigs.push({ id: newSh.id, proRata: false, targetInvestment: v });
+        newRowConfigs.push({ ...defaultRowConfig(newSh.id), targetInvestment: v });
         addedToBase = true;
       }
     });
@@ -317,7 +377,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
     for (const { col, row } of cells) {
       if (col !== columnOffset) continue;
       const r = calc.rows[row];
-      if (r) clearIds.add(r.id);
+      if (r && !r.proRata && !r.lead) clearIds.add(r.id);
     }
     if (clearIds.size === 0) return;
     const next = cfg.rowConfigs.map((rc) => (clearIds.has(rc.id) ? { ...rc, targetInvestment: 0 } : rc));
@@ -330,18 +390,29 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
   const inputCellClass =
     "input-cell w-28 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200";
 
+  const showProRataCol = cfg.proRataEnabled;
+  const showLeadCol = cfg.proRataEnabled && cfg.proRataMode === "target-size";
+  const checkboxCols = (showProRataCol ? 1 : 0) + (showLeadCol ? 1 : 0);
+  const banner = calc.proRataError ?? calc.proRataWarning;
+  const checkboxClass = "w-3.5 h-3.5 rounded border-zinc-500 bg-zinc-800 accent-zinc-400 cursor-pointer";
+
   return (
     <div className="relative rounded-xl border-0 bg-transparent p-0 min-w-[380px]">
-      {calc.proRataError && (
+      {banner && (
         <div className="absolute bottom-[calc(100%+1rem)] left-0 right-0 z-20 pointer-events-none flex items-center h-10 px-3 rounded-t-xl bg-amber-900 border border-amber-700 text-amber-400 text-xs">
-          {calc.proRataError}
+          {banner}
         </div>
       )}
       <div className="overflow-x-auto">
         <table className="w-full text-sm border-collapse">
           <thead>
             <tr className="h-9 border-b border-zinc-600 text-zinc-400 text-right">
-              <th className="h-9 py-0 pl-4 pr-2 align-middle font-medium text-sm text-center w-16">Pro-rata</th>
+              {showProRataCol && (
+                <th className="h-9 py-0 pl-4 pr-2 align-middle font-medium text-sm text-center w-16">Pro-rata</th>
+              )}
+              {showLeadCol && (
+                <th className="h-9 py-0 px-2 align-middle font-medium text-sm text-center w-12">Lead</th>
+              )}
               <th className="h-9 py-0 pr-4 align-middle font-medium text-sm w-32">Target investment</th>
               <th className="h-9 py-0 pr-4 align-middle font-medium text-sm w-24">New shares</th>
               <th className="h-9 py-0 pr-4 align-middle font-medium text-sm w-32">Actual investment</th>
@@ -349,21 +420,35 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
           </thead>
           <tbody className="text-zinc-400">
             {calc.rows.map((row, i) => {
-              const rc = cfg.rowConfigs.find((r) => r.id === row.id) ?? { id: row.id, proRata: false, targetInvestment: 0 };
+              const rc = cfg.rowConfigs.find((r) => r.id === row.id) ?? defaultRowConfig(row.id);
               return (
                 <tr key={row.id} className="h-8 border-b border-zinc-600">
-                  <td className="h-8 py-0 pl-4 pr-2 align-middle text-center">
-                    <input
-                      type="checkbox"
-                      checked={rc.proRata}
-                      onChange={(e) => updateRowConfig(row.id, { proRata: e.target.checked })}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      className="w-3.5 h-3.5 rounded border-zinc-500 bg-zinc-800 accent-zinc-400 cursor-pointer"
-                      aria-label={`Pro-rata for ${row.label}`}
-                    />
-                  </td>
+                  {showProRataCol && (
+                    <td className="h-8 py-0 pl-4 pr-2 align-middle text-center">
+                      <input
+                        type="checkbox"
+                        checked={rc.proRata}
+                        onChange={(e) => updateRowConfig(row.id, { proRata: e.target.checked })}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className={checkboxClass}
+                        aria-label={`Pro-rata for ${row.label}`}
+                      />
+                    </td>
+                  )}
+                  {showLeadCol && (
+                    <td className="h-8 py-0 px-2 align-middle text-center">
+                      <input
+                        type="checkbox"
+                        checked={rc.lead}
+                        onChange={(e) => updateRowConfig(row.id, { lead: e.target.checked })}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className={checkboxClass}
+                        aria-label={`Lead for ${row.label}`}
+                      />
+                    </td>
+                  )}
                   <td className="h-8 py-0 pr-4 align-middle text-right">
-                    {row.proRata ? (
+                    {row.proRata || row.lead ? (
                       <span className="tabular-nums text-zinc-500 text-sm">
                         {row.targetInvestment > 0 ? fmtMoney(row.targetInvestment, d) : "—"}
                       </span>
@@ -391,7 +476,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
 
             {/* NFD subtotal */}
             <tr className="h-9 border-b border-zinc-600 bg-zinc-700/30 font-medium">
-              <td />
+              {checkboxCols > 0 && <td colSpan={checkboxCols} />}
               <td />
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                 {totalNewSharesNfd > 0 ? totalNewSharesNfd.toLocaleString("en-US") : "—"}
@@ -404,7 +489,12 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
             {/* ESOP rows (pass-through) */}
             {calc.esopRows.map((row) => (
               <tr key={row.id} className="h-8 border-b border-zinc-600">
-                <td className="h-8 py-0 pl-4 pr-2 align-middle text-center text-zinc-600 text-sm">—</td>
+                {showProRataCol && (
+                  <td className="h-8 py-0 pl-4 pr-2 align-middle text-center text-zinc-600 text-sm">—</td>
+                )}
+                {showLeadCol && (
+                  <td className="h-8 py-0 px-2 align-middle text-center text-zinc-600 text-sm">—</td>
+                )}
                 <td className="h-8 py-0 pr-4 align-middle text-right text-zinc-600 text-sm">—</td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-600 text-sm">—</td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-600 text-sm">—</td>
@@ -413,7 +503,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
 
             {/* FD total */}
             <tr className="h-9 bg-zinc-700/40 font-medium">
-              <td />
+              {checkboxCols > 0 && <td colSpan={checkboxCols} />}
               <td />
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
                 {totalNewSharesNfd > 0 ? totalNewSharesNfd.toLocaleString("en-US") : "—"}
