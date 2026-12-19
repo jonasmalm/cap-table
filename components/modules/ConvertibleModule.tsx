@@ -204,7 +204,7 @@ export function ConvertibleModule({
   }, [registerClearHandler]);
 
   const inputCellClass =
-    "input-cell w-28 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200";
+    "input-cell w-28 h-7 text-sm text-right tabular-nums text-ink-text bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text";
 
   const totalInvestment = cfg.investorConfigs.reduce((s, ic) => s + ic.investment, 0);
   const totalInterest = calcResults?.investors.reduce((s, r) => s + r.interest, 0) ?? 0;
@@ -224,21 +224,21 @@ export function ConvertibleModule({
     : null;
 
   return (
-    <div className="relative rounded-xl border-0 bg-transparent p-0" style={{ minWidth }}>
+    <div className="border-0 bg-transparent p-0" style={{ minWidth }}>
       {overlayError && (
-        <div className="absolute bottom-[calc(100%+1rem)] left-0 right-0 z-20 pointer-events-none flex items-center h-10 px-3 rounded-t-xl bg-red-900 border border-red-700 text-red-400 text-xs">
+        <div className="absolute top-0 left-0 right-0 z-20 pointer-events-none flex items-end h-[78px] px-3 pb-2.5 bg-mod-error text-ink-bg text-[11px] font-bold leading-snug">
           {overlayError}
         </div>
       )}
       {!overlayError && overlayPending && (
-        <div className="absolute bottom-[calc(100%+1rem)] left-0 right-0 z-20 pointer-events-none flex items-center h-10 px-3 rounded-t-xl bg-amber-900 border border-amber-700 text-amber-400 text-xs">
+        <div className="absolute top-0 left-0 right-0 z-20 pointer-events-none flex items-end h-[78px] px-3 pb-2.5 bg-[#d19a66] text-ink-bg text-[11px] font-bold leading-snug">
           {overlayPending}
         </div>
       )}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm border-collapse">
+        <table className="sheet-table w-full text-sm border-collapse">
           <thead>
-            <tr className="h-9 border-b border-zinc-600 text-zinc-400 text-right">
+            <tr className="t-head h-9 border-b border-ink-hair text-ink-soft text-right">
               <th className="h-9 py-0 pl-4 pr-4 align-middle font-medium text-sm w-32">Investment</th>
               {showInterest && (
                 <>
@@ -249,12 +249,12 @@ export function ConvertibleModule({
               <th className="h-9 py-0 pr-4 align-middle font-medium text-sm w-24">New shares</th>
             </tr>
           </thead>
-          <tbody className="text-zinc-400">
+          <tbody className="text-ink-soft">
             {prevConfig.shareholders.map((sh, i) => {
               const investment = getInvestment(sh.id);
               const invResult = calcResults?.investors.find((r) => r.id === sh.id);
               return (
-                <tr key={sh.id} className="h-8 border-b border-zinc-600">
+                <tr key={sh.id} className="h-8 border-b border-ink-hair">
                   <td className="h-8 py-0 pl-4 pr-4 align-middle text-right">
                     <GridCell col={columnOffset + 0} row={i} isEmpty={investment === 0}>
                       <CurrencyInput
@@ -267,15 +267,15 @@ export function ConvertibleModule({
                   </td>
                   {showInterest && (
                     <>
-                      <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-500 text-sm">
+                      <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-ink-muted text-sm">
                         {invResult ? fmtMoney(invResult.interest, 0) : "—"}
                       </td>
-                      <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+                      <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                         {invResult ? fmtMoney(invResult.totalConversionAmount, 0) : "—"}
                       </td>
                     </>
                   )}
-                  <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+                  <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                     {invResult?.newShares != null && invResult.newShares > 0
                       ? invResult.newShares.toLocaleString("en-US")
                       : "—"}
@@ -285,55 +285,55 @@ export function ConvertibleModule({
             })}
 
             {/* NFD subtotal */}
-            <tr className="h-9 border-b border-zinc-600 bg-zinc-700/30 font-medium">
-              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+            <tr className="h-9 border-b border-ink-hair t-sub font-medium">
+              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                 {totalInvestment > 0 ? fmtMoney(totalInvestment, 0) : "—"}
               </td>
               {showInterest && (
                 <>
-                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                     {totalInterest > 0 ? fmtMoney(totalInterest, 0) : "—"}
                   </td>
-                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                     {totalConvAmount > 0 ? fmtMoney(totalConvAmount, 0) : "—"}
                   </td>
                 </>
               )}
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                 {totalNewShares > 0 ? totalNewShares.toLocaleString("en-US") : "—"}
               </td>
             </tr>
 
             {/* ESOP rows (pass-through — no convertible participation) */}
             {prevConfig.esopPrograms.map((ep) => (
-              <tr key={ep.id} className="h-8 border-b border-zinc-600">
-                <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-600 text-sm">—</td>
+              <tr key={ep.id} className="h-8 border-b border-ink-hair">
+                <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-ink-dim text-sm">—</td>
                 {showInterest && (
                   <>
-                    <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-600 text-sm">—</td>
-                    <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-600 text-sm">—</td>
+                    <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-ink-dim text-sm">—</td>
+                    <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-ink-dim text-sm">—</td>
                   </>
                 )}
-                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-600 text-sm">—</td>
+                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-ink-dim text-sm">—</td>
               </tr>
             ))}
 
             {/* FD total */}
-            <tr className="h-9 bg-zinc-700/40 font-medium">
-              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+            <tr className="h-9 t-total font-medium">
+              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                 {totalInvestment > 0 ? fmtMoney(totalInvestment, 0) : "—"}
               </td>
               {showInterest && (
                 <>
-                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                     {totalInterest > 0 ? fmtMoney(totalInterest, 0) : "—"}
                   </td>
-                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+                  <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                     {totalConvAmount > 0 ? fmtMoney(totalConvAmount, 0) : "—"}
                   </td>
                 </>
               )}
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                 {totalNewShares > 0 ? totalNewShares.toLocaleString("en-US") : "—"}
               </td>
             </tr>

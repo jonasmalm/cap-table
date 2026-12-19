@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { useEditKeys } from "@/components/useEditKeys";
 import type { UpdateModuleOptions, CanvasModule, ModuleConfig, PricedRoundConfig, ValuationMode, ProRataBase, ProRataMode } from "@/types/modules";
 import { NumberStepper } from "@/components/NumberStepper";
 import { normalizePrevConfig, normalizePricedConfig, computePricedRound, fmtMoney } from "./PricedRoundModule";
@@ -26,6 +27,7 @@ function CurrencyInput({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const { onKeyDown, consumeCancel } = useEditKeys();
 
   const formatted =
     value === 0
@@ -43,11 +45,16 @@ function CurrencyInput({
       value={editing ? draft : formatted}
       onFocus={() => { setDraft(String(value)); setEditing(true); }}
       onBlur={() => {
+        if (consumeCancel()) {
+          setEditing(false);
+          return;
+        }
         const parsed = parseFloat(draft.replace(/[^0-9.]/g, "")) || 0;
         onChange(Math.max(0, parsed));
         setEditing(false);
       }}
       onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={onKeyDown}
       onPointerDown={(e) => e.stopPropagation()}
       className={className}
       aria-label={ariaLabel}
@@ -66,6 +73,7 @@ function PercentInput({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const { onKeyDown, consumeCancel } = useEditKeys();
 
   const formatted = (value * 100).toFixed(2) + "%";
   // When editing, show the percentage number (e.g. "20" for 0.20)
@@ -77,11 +85,16 @@ function PercentInput({
       value={editing ? draft : formatted}
       onFocus={() => { setDraft(editValue); setEditing(true); }}
       onBlur={() => {
+        if (consumeCancel()) {
+          setEditing(false);
+          return;
+        }
         const pct = parseFloat(draft.replace(/[^0-9.]/g, "")) || 0;
         onChange(Math.min(99.9, Math.max(0.1, pct)) / 100);
         setEditing(false);
       }}
       onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={onKeyDown}
       onPointerDown={(e) => e.stopPropagation()}
       className={className}
       aria-label="Target dilution"
@@ -110,27 +123,24 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
   );
 
   const inputCellClass =
-    "input-cell w-32 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border border-zinc-600 rounded px-2 py-0 focus:outline-none focus:ring-1 focus:ring-zinc-500 focus:text-zinc-200";
+    "input-cell field w-32 text-right";
 
   const selectClass =
-    "bg-zinc-900/80 border border-zinc-600 rounded text-zinc-300 text-xs px-2 py-1.5 h-7 focus:outline-none focus:ring-1 focus:ring-zinc-500 cursor-pointer";
+    "field";
 
   return (
-    <div className="rounded-xl border border-indigo-500/30 bg-zinc-800/80 shadow-lg flex-shrink-0 mb-2 cap-table-interactive">
-      {/* Header bar matching module card style */}
-      <div className="flex items-center border-b border-indigo-500/30 bg-indigo-500/10 px-4 py-2 h-10 min-h-10 box-border">
-        <span className="text-indigo-400 text-xs font-medium uppercase tracking-wider">Round settings</span>
-      </div>
+    <div className="flex flex-col gap-4">
+      <span className="sheet-label text-ink-text">Round settings</span>
 
-      <div className="px-4 pt-3 pb-4">
-        <div className="flex gap-8">
+      <div>
+        <div className="flex flex-col gap-4">
           {/* Inputs */}
-          <div className="flex flex-col gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Inputs</span>
+          <div className="flex flex-col">
+            <span className="sheet-label">Inputs</span>
 
             {/* Valuation method */}
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-xs text-zinc-400 whitespace-nowrap">Valuation method</span>
+            <div className="sheet-row">
+              <span className="sheet-row-label">Valuation method</span>
               <div className="flex items-center gap-2">
                 <select
                   value={cfg.valuationMode}
@@ -159,8 +169,8 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
             </div>
 
             {/* Share price decimals */}
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-xs text-zinc-400 whitespace-nowrap">Share price decimals</span>
+            <div className="sheet-row">
+              <span className="sheet-row-label">Share price decimals</span>
               <NumberStepper
                 value={cfg.shareDecimals}
                 onChange={(v) => updateConfig({ shareDecimals: v })}
@@ -171,8 +181,8 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
             </div>
 
             {/* Pro-rata toggle */}
-            <div className="flex items-center justify-between gap-4">
-              <label htmlFor={`${module.id}-pro-rata`} className="text-xs text-zinc-400 whitespace-nowrap cursor-pointer">
+            <div className="sheet-row">
+              <label htmlFor={`${module.id}-pro-rata`} className="sheet-row-label cursor-pointer">
                 Pro-rata
               </label>
               <input
@@ -181,15 +191,15 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
                 checked={cfg.proRataEnabled}
                 onChange={(e) => updateConfig({ proRataEnabled: e.target.checked })}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="w-3.5 h-3.5 rounded border-zinc-500 bg-zinc-800 accent-zinc-400 cursor-pointer"
+                className="check"
               />
             </div>
 
             {cfg.proRataEnabled && (
               <>
                 {/* Pro-rata mode */}
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-xs text-zinc-400 whitespace-nowrap">Pro-rata mode</span>
+                <div className="sheet-row">
+                  <span className="sheet-row-label">Pro-rata mode</span>
                   <select
                     value={cfg.proRataMode}
                     onChange={(e) => updateConfig({ proRataMode: e.target.value as ProRataMode })}
@@ -203,8 +213,8 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
                 </div>
 
                 {/* Pro-rata base */}
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-xs text-zinc-400 whitespace-nowrap">Pro-rata based on</span>
+                <div className="sheet-row">
+                  <span className="sheet-row-label">Pro-rata based on</span>
                   <select
                     value={cfg.proRataBase}
                     onChange={(e) => updateConfig({ proRataBase: e.target.value as ProRataBase })}
@@ -219,8 +229,8 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
 
                 {/* Target round size */}
                 {cfg.proRataMode === "target-size" && (
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-xs text-zinc-400 whitespace-nowrap">Target round size</span>
+                  <div className="sheet-row">
+                    <span className="sheet-row-label">Target round size</span>
                     <CurrencyInput
                       value={cfg.targetRoundSize}
                       onChange={(v) => updateConfig({ targetRoundSize: v })}
@@ -234,19 +244,19 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
           </div>
 
           {/* Outputs */}
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Outputs</span>
-            <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs tabular-nums">
-              <span className="text-zinc-500">Share price</span>
-              <span className="text-right text-zinc-200">{fmtMoney(calc.sharePrice, cfg.shareDecimals)}</span>
-              <span className="text-zinc-500">Pre-money</span>
-              <span className="text-right text-zinc-200">{fmtMoney(calc.preMoneyActual, cfg.shareDecimals)}</span>
-              <span className="text-zinc-500">Total invested</span>
-              <span className="text-right text-zinc-200">{fmtMoney(calc.totalInvested, cfg.shareDecimals)}</span>
-              <span className="text-zinc-500">Post-money</span>
-              <span className="text-right text-zinc-200">{fmtMoney(calc.postMoney, cfg.shareDecimals)}</span>
-              <span className="text-zinc-500">Dilution</span>
-              <span className="text-right text-zinc-200">{calc.dilution > 0 ? fmtPct(calc.dilution) : "—"}</span>
+          <div className="flex flex-col">
+            <span className="sheet-label">Outputs</span>
+            <div className="sheet-out">
+              <span>Share price</span>
+              <span>{fmtMoney(calc.sharePrice, cfg.shareDecimals)}</span>
+              <span>Pre-money</span>
+              <span>{fmtMoney(calc.preMoneyActual, cfg.shareDecimals)}</span>
+              <span>Total invested</span>
+              <span>{fmtMoney(calc.totalInvested, cfg.shareDecimals)}</span>
+              <span>Post-money</span>
+              <span>{fmtMoney(calc.postMoney, cfg.shareDecimals)}</span>
+              <span>Dilution</span>
+              <span>{calc.dilution > 0 ? fmtPct(calc.dilution) : "—"}</span>
             </div>
           </div>
         </div>

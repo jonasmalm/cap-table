@@ -9,6 +9,8 @@ import type { ConnectingState } from "./modules";
 import { DropSlot } from "./DropSlot";
 import { useGridNavigation } from "@/contexts/GridNavigationContext";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
+import React from "react";
+import { MODULE_THEME, accentOf, ERROR_ACCENT } from "./moduleTheme";
 
 export const DELETE_ZONE_ID = "delete-zone";
 
@@ -39,37 +41,27 @@ function DeleteDropZone() {
   return (
     <div
       ref={setNodeRef}
-      className={`flex items-center justify-center rounded-lg border-2 border-dashed
+      className={`flex items-center justify-center border border-dashed
         min-h-12 w-full transition-colors ${isOver && isDraggingModule
-          ? "border-red-500 bg-red-500/20"
-          : "border-red-900/60 bg-red-950/40"}`}
+          ? "border-mod-error bg-[#2a1416]"
+          : "border-mod-error/40 bg-ink-bg"}`}
     >
-      <span className={`text-sm font-medium whitespace-nowrap ${isOver && isDraggingModule ? "text-red-400" : "text-red-600/80"}`}>
+      <span className={`display-700 text-[11px] whitespace-nowrap ${isOver && isDraggingModule ? "text-mod-error" : "text-mod-error/70"}`}>
         Drop here to remove module
       </span>
     </div>
   );
 }
 
-/** Header title per module type. Shareholder uses FixedModuleCard ("Base"); others use this in DraggableModuleCard. */
+/** Band title per module type. Shareholder uses BaseColumn; others use this in ModuleColumn. */
 const MODULE_HEADER_LABELS: Record<ModuleTypeId, string> = {
-  shareholder: "Base",
+  shareholder: "Shareholders",
   "priced-round": "Priced round",
-  "options-pool": "New ESOP",
+  "options-pool": "New Options",
   "stock-split": "Stock split",
   convertible: "Convertible",
   conversion: "Conversion",
   totals: "Totals",
-};
-
-const MODULE_HEADER_COLORS: Record<ModuleTypeId, { text: string; bg: string; border: string }> = {
-  shareholder:    { text: "text-slate-400",   bg: "bg-slate-500/10",   border: "border-slate-500/30" },
-  "priced-round": { text: "text-indigo-400",  bg: "bg-indigo-500/10",  border: "border-indigo-500/30" },
-  "options-pool": { text: "text-emerald-400", bg: "bg-emerald-500/10", border: "border-emerald-500/30" },
-  "stock-split":  { text: "text-cyan-400",    bg: "bg-cyan-500/10",    border: "border-cyan-500/30" },
-  convertible:    { text: "text-orange-400",  bg: "bg-orange-500/10",  border: "border-orange-500/30" },
-  conversion:     { text: "text-amber-400",   bg: "bg-amber-500/10",   border: "border-amber-500/30" },
-  totals:         { text: "text-zinc-500",     bg: "",                  border: "border-zinc-700" },
 };
 
 interface CanvasProps {
@@ -79,69 +71,67 @@ interface CanvasProps {
   viewResetToken?: number;
 }
 
-function DraggableModuleCard({
-  module,
-  children,
-  connectingHighlight,
-  onConnectClick,
-}: {
+interface ModuleColumnProps {
   module: CanvasModule;
-  children: React.ReactNode;
+  settings: React.ReactNode;
+  table: React.ReactNode;
   connectingHighlight?: boolean;
   onConnectClick?: () => void;
-}) {
+  className?: string;
+  columnRef?: (el: HTMLDivElement | null) => void;
+}
+
+/**
+ * One draggable module column: solid accent band (drag handle) on top, settings sheet in the
+ * middle (flex-1, so every column's sheet stretches to the tallest and tables line up), table
+ * at the bottom. The wrapper is `relative` so module overlays (error/pending banners rendered
+ * inside the table component) can anchor to the top of the column and cover the band.
+ */
+function ModuleColumn({ module, settings, table, connectingHighlight, onConnectClick, className = "", columnRef }: ModuleColumnProps) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: module.id,
     data: { type: "module" as const, id: module.id },
   });
 
-  const headerTitle = MODULE_HEADER_LABELS[module.type];
-  const colors = MODULE_HEADER_COLORS[module.type];
-  // Content stays flush (pl-0 pr-0) so it's exactly as wide as the header bar above it —
-  // floating overlays (pending/error banners) size themselves off this content box and
-  // must match the header's width exactly. End-of-row breathing room for the last module
-  // is added on the outer column wrapper (see rest.map in Canvas), not here — margin on the
-  // card itself would shrink only the card (not the settings panel above it, a stretched
-  // sibling in the same column), throwing the two out of alignment.
-  const contentPaddingClass = "pl-0 pr-0 pt-4 pb-4";
+  const accent = MODULE_THEME[module.type].accent;
+  const connectClick = connectingHighlight ? onConnectClick : undefined;
 
   return (
     <div
-      ref={setNodeRef}
-      data-module-card-id={module.id}
-      className={`flex flex-col rounded-xl border bg-zinc-800/80 shadow-lg flex-shrink-0 transition-colors ${
-        isDragging ? "opacity-60" : ""
-      } ${connectingHighlight
-          ? "border-zinc-400 ring-2 ring-zinc-400/50 cursor-pointer"
-          : colors.border
-      }`}
-      onClick={connectingHighlight ? onConnectClick : undefined}
+      ref={(el) => {
+        setNodeRef(el);
+        columnRef?.(el);
+      }}
+      onClick={connectClick}
+      className={`relative flex flex-col flex-shrink-0 transition-opacity ${isDragging ? "opacity-60" : ""} ${
+        connectingHighlight ? "outline outline-2 -outline-offset-2 outline-ink-text cursor-pointer z-10" : ""
+      } ${className}`}
     >
       <div
         {...(connectingHighlight ? {} : listeners)}
         {...(connectingHighlight ? {} : attributes)}
-        className={`${moduleHeaderBarClass} ${colors.bg} ${colors.border} justify-between ${connectingHighlight ? "cursor-pointer" : "touch-none cursor-grab active:cursor-grabbing"} cap-table-interactive`}
+        className={`band ${accent ? "" : "band-outline"} ${connectingHighlight ? "cursor-pointer" : "touch-none cursor-grab active:cursor-grabbing"} cap-table-interactive`}
+        style={accent ? { background: accent } : undefined}
         aria-label={connectingHighlight ? "Click to connect" : "Drag to reorder"}
       >
-        <span className={`${colors.text} text-xs font-medium uppercase tracking-wider`}>
-          {headerTitle}
-        </span>
-        {!connectingHighlight && <span className={`${colors.text} text-xs opacity-60`}>⋮⋮</span>}
+        <span>{MODULE_HEADER_LABELS[module.type]}</span>
         {connectingHighlight && (
-          <span className="text-zinc-400 text-xs font-medium">connect →</span>
+          <span className="font-mono text-[11px] font-semibold normal-case tracking-normal">connect →</span>
         )}
       </div>
-      <div className={`${contentPaddingClass} cap-table-interactive`}>{children}</div>
+      <div className="sheet cap-table-interactive">{settings}</div>
+      <div
+        data-module-card-id={module.id}
+        className="table-block cap-table-interactive"
+      >
+        {table}
+      </div>
     </div>
   );
 }
 
-const moduleHeaderBarClass =
-  "flex items-center border-b px-4 py-2 h-10 min-h-10 box-border";
-
-import React from "react";
-
-const FixedModuleCard = React.forwardRef<
+/** The fixed Base column: same anatomy as ModuleColumn, but not draggable and with an empty sheet. */
+const BaseColumn = React.forwardRef<
   HTMLDivElement,
   {
     children: React.ReactNode;
@@ -150,39 +140,42 @@ const FixedModuleCard = React.forwardRef<
     connectingHighlight?: boolean;
     onConnectClick?: () => void;
     hasDuplicateNames?: boolean;
+    columnRef?: (el: HTMLDivElement | null) => void;
   }
->(function FixedModuleCard({ children, isOnlyModule, moduleId, connectingHighlight, onConnectClick, hasDuplicateNames }, ref) {
-  const colors = MODULE_HEADER_COLORS.shareholder;
-  const contentPaddingClass = isOnlyModule ? "pl-4 pr-4 pt-4 pb-4" : "pl-4 pr-0 pt-4 pb-4";
+>(function BaseColumn({ children, isOnlyModule, moduleId, connectingHighlight, onConnectClick, hasDuplicateNames, columnRef }, ref) {
+  const connectClick = connectingHighlight ? onConnectClick : undefined;
 
   return (
     <div
-      ref={ref}
-      data-module-card-id={moduleId}
-      className={`flex flex-col rounded-xl border bg-zinc-800/80 shadow-lg flex-shrink-0 transition-colors ${
-        connectingHighlight
-          ? "border-zinc-400 ring-2 ring-zinc-400/50 cursor-pointer"
-          : hasDuplicateNames
-          ? "border-red-700"
-          : colors.border
+      ref={columnRef}
+      className={`relative flex flex-col flex-shrink-0 ${
+        connectingHighlight ? "outline outline-2 -outline-offset-2 outline-ink-text cursor-pointer z-10" : ""
       }`}
-      onClick={connectingHighlight ? onConnectClick : undefined}
     >
       {hasDuplicateNames && !connectingHighlight ? (
-        <div className={`${moduleHeaderBarClass} bg-red-900 border-b border-red-700 cap-table-interactive`}>
-          <span className="text-red-400 text-xs font-medium">Duplicate names — all names must be unique</span>
+        <div className="band cap-table-interactive" style={{ background: ERROR_ACCENT }}>
+          <span className="font-mono text-[11px] font-bold normal-case tracking-normal">Duplicate names — all names must be unique</span>
         </div>
       ) : (
-        <div className={`${moduleHeaderBarClass} ${colors.bg} ${colors.border} cap-table-interactive ${connectingHighlight ? "cursor-pointer" : ""}`}>
-          <span className={`${colors.text} text-xs font-medium uppercase tracking-wider`}>
-            {MODULE_HEADER_LABELS.shareholder}
-          </span>
+        <div
+          onClick={connectClick}
+          className={`band band-outline cap-table-interactive ${connectingHighlight ? "cursor-pointer" : ""}`}
+        >
+          <span>{MODULE_HEADER_LABELS.shareholder}</span>
           {connectingHighlight && (
-            <span className="text-zinc-400 text-xs font-medium">connect →</span>
+            <span className="font-mono text-[11px] font-semibold normal-case tracking-normal">connect →</span>
           )}
         </div>
       )}
-      <div className={`${contentPaddingClass} cap-table-interactive`}>{children}</div>
+      <div className="sheet cap-table-interactive" />
+      <div
+        ref={ref}
+        data-module-card-id={moduleId}
+        className={`table-block pl-4 ${isOnlyModule ? "pr-4" : "pr-0"} cap-table-interactive`}
+        onClick={connectClick}
+      >
+        {children}
+      </div>
     </div>
   );
 });
@@ -549,8 +542,8 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
       {/* Connecting mode backdrop hint */}
       {isConnecting && (
         <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
-          <div className="bg-zinc-800 border border-zinc-600 rounded-lg px-4 py-2 text-xs text-zinc-300 shadow-lg">
-            Click a module to connect · <span className="text-zinc-500">Esc to cancel</span>
+          <div className="bg-ink-bg border border-ink-text px-4 py-2 text-[11px] text-ink-text">
+            Click a module to connect · <span className="text-ink-muted">Esc to cancel</span>
           </div>
         </div>
       )}
@@ -577,7 +570,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
           wrapperClass="!w-full !h-full"
           contentClass="!w-full !h-full flex flex-col items-center pt-12 pb-24"
         >
-          <div ref={modulesRowRef} className="relative flex flex-row items-stretch gap-0 min-w-max px-4">
+          <div ref={modulesRowRef} className="relative flex flex-row items-stretch gap-1 min-w-max px-4">
             {/* SVG connection lines — |_| U-shape from ESOP module down to connected module */}
             {svgLines.length > 0 && (
               <svg
@@ -596,34 +589,33 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
                     key={i}
                     d={`M ${line.x1} ${line.cardBottom} L ${line.x1} ${line.dropY} L ${line.x2} ${line.dropY} L ${line.x2} ${line.cardBottom}`}
                     fill="none"
-                    stroke={line.sourceType === "options-pool" ? "rgb(52,211,153)" : "rgb(251,191,36)"}
-                    strokeDasharray="6 4"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+                    stroke={accentOf(line.sourceType)}
+                    strokeWidth="1"
+                    strokeLinecap="square"
+                    strokeLinejoin="miter"
+                    shapeRendering="crispEdges"
                   />
                 ))}
               </svg>
             )}
 
             {shareholder && (
-              <div ref={colRef(shareholder.id)} className="flex flex-col justify-end">
-                <FixedModuleCard
-                  ref={moduleCardRef}
-                  moduleId={shareholder.id}
-                  isOnlyModule={rest.length === 0}
-                  connectingHighlight={false}
-                  onConnectClick={() => handleModuleConnectClick(shareholder.id)}
-                  hasDuplicateNames={hasDuplicateNames}
-                >
-                  <ModuleRenderer
-                    module={shareholder}
-                    onUpdate={onUpdateModule}
-                    allModules={modules}
-                    columnOffset={columnOffsets.get(shareholder.id) ?? 0}
-                  />
-                </FixedModuleCard>
-              </div>
+              <BaseColumn
+                ref={moduleCardRef}
+                columnRef={colRef(shareholder.id)}
+                moduleId={shareholder.id}
+                isOnlyModule={rest.length === 0}
+                connectingHighlight={false}
+                onConnectClick={() => handleModuleConnectClick(shareholder.id)}
+                hasDuplicateNames={hasDuplicateNames}
+              >
+                <ModuleRenderer
+                  module={shareholder}
+                  onUpdate={onUpdateModule}
+                  allModules={modules}
+                  columnOffset={columnOffsets.get(shareholder.id) ?? 0}
+                />
+              </BaseColumn>
             )}
             <DropSlot index={1} />
             {rest.map((mod, i) => {
@@ -643,23 +635,23 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
               const isLastModule = i === rest.length - 1;
               return (
                 <Fragment key={mod.id}>
-                  <div
-                    ref={colRef(mod.id)}
-                    className={`flex flex-col justify-end ${isLastModule ? "mr-4" : ""}`}
-                  >
-                    <ModuleSettingsRenderer
-                      module={mod}
-                      onUpdate={onUpdateModule}
-                      previousModule={previousModule}
-                      allModules={modules}
-                      onStartConnecting={handleStartConnecting}
-                      connectingState={connectingState}
-                    />
-                    <DraggableModuleCard
-                      module={mod}
-                      connectingHighlight={isConnectable}
-                      onConnectClick={() => handleModuleConnectClick(mod.id)}
-                    >
+                  <ModuleColumn
+                    module={mod}
+                    columnRef={colRef(mod.id)}
+                    className={isLastModule ? "mr-4" : ""}
+                    connectingHighlight={isConnectable}
+                    onConnectClick={() => handleModuleConnectClick(mod.id)}
+                    settings={
+                      <ModuleSettingsRenderer
+                        module={mod}
+                        onUpdate={onUpdateModule}
+                        previousModule={previousModule}
+                        allModules={modules}
+                        onStartConnecting={handleStartConnecting}
+                        connectingState={connectingState}
+                      />
+                    }
+                    table={
                       <ModuleRenderer
                         module={mod}
                         onUpdate={onUpdateModule}
@@ -668,8 +660,8 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0 }: CanvasPr
                         allModules={modules}
                         columnOffset={columnOffsets.get(mod.id) ?? 0}
                       />
-                    </DraggableModuleCard>
-                  </div>
+                    }
+                  />
                   <DropSlot index={i + 2} />
                 </Fragment>
               );
@@ -702,46 +694,43 @@ const FrozenNameColumn = React.forwardRef<
   return (
     <div
       ref={ref}
-      className="absolute left-0 z-50 flex-col rounded-l-xl border border-zinc-700 bg-zinc-800 pointer-events-none shadow-[4px_0_20px_rgba(0,0,0,0.6)]"
+      className="absolute left-0 z-50 flex-col bg-ink-bg pointer-events-none shadow-[4px_0_20px_rgba(0,0,0,0.6)]"
       style={{ display: "none", top: 0, transformOrigin: "top left" }}
     >
-      <div className={`${moduleHeaderBarClass}`}>
-        <span className="text-zinc-500 text-xs font-medium uppercase tracking-wider">Base</span>
-      </div>
-      <div className="pl-4 pt-4 pb-4">
-        <table className="text-sm border-collapse">
+      <div className="table-block pl-4">
+        <table className="sheet-table text-sm border-collapse">
           <thead>
-            <tr className="h-9 border-b border-zinc-600 text-left text-zinc-400">
+            <tr className="t-head h-9 border-b text-left">
               <th className="h-9 py-0 pr-6 align-middle font-medium text-sm whitespace-nowrap">Shareholder</th>
             </tr>
           </thead>
           <tbody>
             {shareholders.map((row) => (
-              <tr key={row.id} className="h-8 border-b border-zinc-600">
+              <tr key={row.id} className="h-8 border-b">
                 <td className="h-8 py-0 pr-6 align-middle">
                   {/* Mirrors the real row: names render via .input-cell (white), not the dimmer zinc classes. */}
-                  <span className={`block h-7 text-sm leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-red-400" : "text-white"}`}>
+                  <span className={`block h-7 text-[11.5px] font-semibold leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-mod-error" : "text-white"}`}>
                     {row.label}
                   </span>
                 </td>
               </tr>
             ))}
-            <tr className="h-9 border-b border-zinc-600 bg-zinc-700/40 font-medium">
-              <td className="h-9 py-0 pr-6 align-middle text-zinc-400 text-sm whitespace-nowrap">
+            <tr className="t-sub h-9 border-b font-medium">
+              <td className="h-9 py-0 pr-6 align-middle text-ink-soft whitespace-nowrap">
                 Total non-fully diluted
               </td>
             </tr>
             {esopPrograms.map((row) => (
-              <tr key={row.id} className="h-8 border-b border-zinc-600">
+              <tr key={row.id} className="h-8 border-b">
                 <td className="h-8 py-0 pr-6 align-middle">
-                  <span className={`block h-7 text-sm leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-red-400" : "text-white"}`}>
+                  <span className={`block h-7 text-[11.5px] font-semibold leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-mod-error" : "text-white"}`}>
                     {row.label}
                   </span>
                 </td>
               </tr>
             ))}
-            <tr className="h-9 bg-zinc-700/60 font-medium">
-              <td className="h-9 py-0 pr-6 align-middle text-zinc-400 text-sm whitespace-nowrap">
+            <tr className="t-total h-9 font-medium">
+              <td className="h-9 py-0 pr-6 align-middle whitespace-nowrap">
                 Total fully diluted
               </td>
             </tr>

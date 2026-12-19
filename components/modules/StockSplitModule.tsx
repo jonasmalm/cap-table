@@ -63,23 +63,23 @@ export function StockSplitModule({ module, onUpdate, previousModule }: StockSpli
   }, [previousModule?.config, module.config, module.id, onUpdate]);
 
   return (
-    <div className="rounded-xl border-0 bg-transparent p-0 min-w-[320px]">
+    <div className="border-0 bg-transparent p-0 min-w-[320px]">
       <div className="overflow-x-auto">
-        <table className="w-full text-sm border-collapse">
+        <table className="sheet-table w-full text-sm border-collapse">
           <thead>
-            <tr className="h-9 border-b border-zinc-600 text-right text-zinc-400">
+            <tr className="t-head h-9 border-b border-ink-hair text-right text-ink-soft">
               <th className="h-9 py-0 pl-4 pr-4 align-middle font-medium w-24 text-right text-sm">Before</th>
               <th className="h-9 py-0 pr-4 align-middle font-medium w-20 text-right text-sm">+</th>
               <th className="h-9 py-0 pr-4 align-middle font-medium w-24 text-right text-sm">After</th>
             </tr>
           </thead>
-          <tbody className="text-zinc-400">
+          <tbody className="text-ink-soft">
             {shareholders.map((row) => (
-              <tr key={row.id} className="h-8 border-b border-zinc-600">
-                <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-sm text-zinc-400">
+              <tr key={row.id} className="h-8 border-b border-ink-hair">
+                <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-sm text-ink-soft">
                   {row.inputTotal.toLocaleString("en-US")}
                 </td>
-                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-500">
+                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm text-ink-muted">
                   {row.change > 0 ? `+${row.change.toLocaleString("en-US")}` : row.change.toLocaleString("en-US")}
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm">
@@ -87,11 +87,11 @@ export function StockSplitModule({ module, onUpdate, previousModule }: StockSpli
                 </td>
               </tr>
             ))}
-            <tr className="h-9 border-b border-zinc-600 bg-zinc-700/30 font-medium">
-              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-sm text-zinc-400">
+            <tr className="h-9 border-b border-ink-hair t-sub font-medium">
+              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-sm text-ink-soft">
                 {totalBefore.toLocaleString("en-US")}
               </td>
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-500">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-sm text-ink-muted">
                 {totalChange > 0 ? `+${totalChange.toLocaleString("en-US")}` : totalChange.toLocaleString("en-US")}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-sm">
@@ -99,26 +99,26 @@ export function StockSplitModule({ module, onUpdate, previousModule }: StockSpli
               </td>
             </tr>
             {esopPrograms.map((row) => (
-              <tr key={row.id} className="h-8 border-b border-zinc-600">
-                <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-sm text-zinc-400">
+              <tr key={row.id} className="h-8 border-b border-ink-hair">
+                <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-sm text-ink-soft">
                   {row.inputTotal.toLocaleString("en-US")}
                 </td>
-                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-500">
+                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm text-ink-muted">
                   {row.change > 0 ? `+${row.change.toLocaleString("en-US")}` : row.change.toLocaleString("en-US")}
                 </td>
-                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-400">
+                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-sm text-ink-soft">
                   {row.outputTotal.toLocaleString("en-US")}
                 </td>
               </tr>
             ))}
-            <tr className="h-9 bg-zinc-700/40 font-medium">
-              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-sm text-zinc-400">
+            <tr className="h-9 t-total font-medium">
+              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-sm text-ink-soft">
                 {(totalBefore + esopBefore).toLocaleString("en-US")}
               </td>
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-500">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-sm text-ink-muted">
                 {(() => { const c = totalChange + esopChange; return c > 0 ? `+${c.toLocaleString("en-US")}` : c.toLocaleString("en-US"); })()}
               </td>
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-sm text-zinc-400">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-sm text-ink-soft">
                 {(totalAfter + esopAfter).toLocaleString("en-US")}
               </td>
             </tr>

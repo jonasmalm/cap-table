@@ -3,13 +3,14 @@
 @tailwind utilities;
 
 :root {
-  --background: #0f0f12;
-  --foreground: #e4e4e7;
-  --card: #18181b;
-  --card-border: #27272a;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --muted: #71717a;
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --ink-raise: #121212;
+  --ink-line: #2c2c2c;
+  --ink-hair: #1e1e1e;
+  --ink-soft: #bdbdbd;
+  --muted: #8f8f8f;
+  --ink-dim: #3a3a3a;
 }
 
 body {
@@ -28,7 +29,189 @@ body {
   height: 100% !important;
 }
 
-/* White font on editable table cells */
+/* Editable table cells: investor-entered values read as bold white. */
 .input-cell {
-  color: white;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+@layer components {
+  /* ── Type ──────────────────────────────────────────────────────────────── */
+  .display-900 {
+    font-family: var(--font-archivo), system-ui, sans-serif;
+    font-weight: 900;
+    font-stretch: 125%;
+    font-variation-settings: "wdth" 125;
+    text-transform: uppercase;
+  }
+  .display-700 {
+    font-family: var(--font-archivo), system-ui, sans-serif;
+    font-weight: 700;
+    font-stretch: 112%;
+    font-variation-settings: "wdth" 112;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  /* ── Module column ─────────────────────────────────────────────────────── */
+  .band {
+    @apply display-900 flex h-[78px] min-h-[78px] items-end justify-between gap-3 px-3 pb-2.5 text-[17px] leading-none;
+    color: #0a0a0a;
+  }
+  .band-outline {
+    background: transparent;
+    color: var(--foreground);
+    box-shadow: inset 0 0 0 1px var(--ink-dim);
+  }
+  .sheet {
+    @apply flex-1 flex flex-col gap-3 px-3 pt-3 pb-4;
+    border: 1px solid var(--ink-line);
+    border-top: 0;
+  }
+  .sheet-label {
+    @apply display-700 text-[10px] leading-none;
+    color: var(--muted);
+  }
+  .sheet-row {
+    @apply flex min-h-[23px] items-center justify-between gap-4 text-[11px];
+    border-bottom: 1px solid var(--ink-hair);
+  }
+  .sheet-row-label {
+    @apply whitespace-nowrap text-[11px];
+    color: var(--muted);
+  }
+  .sheet-out {
+    @apply grid grid-cols-[auto_1fr] text-[11px] tabular-nums;
+  }
+  .sheet-out > * {
+    @apply flex min-h-[23px] items-center;
+    border-bottom: 1px solid var(--ink-hair);
+  }
+  .sheet-out > :nth-child(odd) {
+    @apply pr-6;
+    color: var(--muted);
+  }
+  .sheet-out > :nth-child(even) {
+    @apply justify-end;
+    color: var(--foreground);
+  }
+
+  /* Box-less inputs and selects; a solid underline appears only while focused. */
+  .field {
+    @apply h-[16px] rounded-none bg-transparent px-0 py-0 text-[11px] leading-[16px] tabular-nums outline-none;
+    color: var(--foreground);
+    border: 0;
+    border-bottom: 1px solid transparent;
+  }
+  .field:focus {
+    border-bottom-color: var(--foreground);
+    box-shadow: none;
+  }
+  select.field {
+    @apply cursor-pointer pr-4;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+      linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 7px) 50%, calc(100% - 3px) 50%;
+    background-size: 4px 4px;
+    background-repeat: no-repeat;
+  }
+  select.field option {
+    background: #121212;
+    color: var(--foreground);
+  }
+
+  /* Square checkbox with an accent fill and a cross when checked. */
+  .check {
+    @apply h-3.5 w-3.5 cursor-pointer rounded-none align-middle;
+    -webkit-appearance: none;
+    appearance: none;
+    border: 1px solid var(--muted);
+    background: transparent;
+  }
+  .check:checked {
+    border-color: var(--foreground);
+    background-color: var(--foreground);
+    background-image: linear-gradient(45deg, transparent 43%, #0a0a0a 43%, #0a0a0a 57%, transparent 57%),
+      linear-gradient(-45deg, transparent 43%, #0a0a0a 43%, #0a0a0a 57%, transparent 57%);
+  }
+  .check:focus-visible {
+    outline: 1px solid var(--foreground);
+    outline-offset: 1px;
+  }
+
+  /* Small square chip used for "connect" buttons. */
+  .chip {
+    @apply flex h-[18px] w-[18px] flex-shrink-0 items-center justify-center rounded-none text-[10px] leading-none transition-colors;
+    border: 1px solid currentColor;
+  }
+
+  .chip-dot {
+    @apply block h-[6px] w-[6px] rounded-full;
+    border: 1px solid currentColor;
+  }
+  .chip-dot-on {
+    background: currentColor;
+  }
+
+  /* ── Tables ────────────────────────────────────────────────────────────── */
+  .table-block {
+    @apply pt-3 pb-3;
+    border: 1px solid var(--ink-line);
+    border-top: 0;
+  }
+  .sheet-table {
+    border-top: 2px solid var(--foreground);
+  }
+  .sheet-table td,
+  .sheet-table td input,
+  .sheet-table td .text-sm {
+    font-size: 11.5px;
+  }
+  .sheet-table tr {
+    border-color: var(--ink-hair);
+  }
+  .sheet-table .t-head th {
+    @apply display-700 whitespace-nowrap text-[10px];
+    color: var(--muted);
+  }
+  .sheet-table .t-head {
+    border-color: var(--ink-line);
+  }
+  .sheet-table .t-sub {
+    background: var(--ink-raise);
+    border-top: 1px solid var(--ink-dim);
+    border-bottom: 1px solid var(--ink-dim);
+  }
+  .sheet-table .t-total {
+    background: var(--foreground);
+    font-weight: 700;
+  }
+  .sheet-table .t-total,
+  .sheet-table .t-total * {
+    color: #0a0a0a !important;
+  }
+
+  /* ── Buttons ───────────────────────────────────────────────────────────── */
+  .btn {
+    @apply display-700 inline-flex h-9 items-center gap-2 rounded-none px-3 text-[11px] transition-colors;
+    color: var(--foreground);
+    border: 1px solid var(--ink-dim);
+    background: transparent;
+  }
+  .btn:hover:not(:disabled) {
+    border-color: var(--foreground);
+  }
+  .btn:disabled {
+    @apply cursor-not-allowed opacity-40;
+  }
+  .btn-inv {
+    color: #0a0a0a;
+    background: var(--foreground);
+    border-color: var(--foreground);
+  }
+  .btn-inv:hover:not(:disabled) {
+    background: #ffffff;
+  }
 }

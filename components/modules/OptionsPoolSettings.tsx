@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { useEditKeys } from "@/components/useEditKeys";
 import type { UpdateModuleOptions,
   CanvasModule,
   ModuleConfig,
@@ -39,6 +40,7 @@ function PercentInput({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const { onKeyDown, consumeCancel } = useEditKeys();
 
   const formatted = (value * 100).toFixed(2) + "%";
   const editValue = String(Math.round(value * 10000) / 100);
@@ -52,11 +54,16 @@ function PercentInput({
         setEditing(true);
       }}
       onBlur={() => {
+        if (consumeCancel()) {
+          setEditing(false);
+          return;
+        }
         const pct = parseFloat(draft.replace(/[^0-9.]/g, "")) || 0;
         onChange(Math.min(99.9, Math.max(0.01, pct)) / 100);
         setEditing(false);
       }}
       onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={onKeyDown}
       onPointerDown={(e) => e.stopPropagation()}
       className={className}
       aria-label="Target % fully diluted"
@@ -117,23 +124,19 @@ export function OptionsPoolSettings({
   }
 
   const selectClass =
-    "bg-zinc-900/80 border border-zinc-600 rounded text-zinc-300 text-xs px-2 py-1.5 h-7 focus:outline-none focus:ring-1 focus:ring-zinc-500 cursor-pointer";
+    "field";
 
   const inputCellClass =
-    "input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border border-zinc-600 rounded px-2 py-0 focus:outline-none focus:ring-1 focus:ring-zinc-500 focus:text-zinc-200";
+    "input-cell field w-20 text-right";
 
   return (
-    <div className="rounded-xl border border-emerald-500/30 bg-zinc-800/80 shadow-lg flex-shrink-0 mb-2 cap-table-interactive">
-      <div className="flex items-center border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 h-10 min-h-10 box-border">
-        <span className="text-emerald-400 text-xs font-medium uppercase tracking-wider">
-          ESOP settings
-        </span>
-      </div>
+    <div className="flex flex-col gap-4">
+      <span className="sheet-label text-ink-text">ESOP settings</span>
 
-      <div className="px-4 pt-3 pb-4 flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
         {/* Mode row */}
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-zinc-400 whitespace-nowrap">Mode</span>
+        <div className="sheet-row">
+          <span className="sheet-row-label">Mode</span>
           <select
             value={mode}
             onChange={(e) => setMode(e.target.value as OptionsPoolMode)}
@@ -147,7 +150,7 @@ export function OptionsPoolSettings({
 
         {/* Automatic targets */}
         {mode === "automatic" && (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col">
             {autoTargets.map((target, i) => {
               const connectedModule = target.connectedModuleId
                 ? allModules.find((m) => m.id === target.connectedModuleId)
@@ -161,7 +164,7 @@ export function OptionsPoolSettings({
               );
 
               return (
-                <div key={i} className="flex items-center gap-2">
+                <div key={i} className="sheet-row justify-start gap-2">
                   {/* ESOP program dropdown */}
                   <select
                     value={target.esopProgramId}
@@ -201,18 +204,16 @@ export function OptionsPoolSettings({
                       e.stopPropagation();
                       onStartConnecting(module.id, i);
                     }}
-                    className={`w-6 h-6 flex items-center justify-center rounded-full border transition-colors flex-shrink-0
-                      ${isThisConnecting
-                        ? "border-zinc-400 bg-zinc-400/20 animate-pulse text-zinc-300"
-                        : connectedModule
-                        ? "border-emerald-500 bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30"
-                        : "border-zinc-600 bg-transparent text-zinc-500 hover:border-zinc-400 hover:text-zinc-300"
-                      }`}
+                    className={`chip
+                ${isThisConnecting
+                  ? "text-mod-pool bg-mod-pool/20 animate-pulse"
+                  : connectedModule
+                  ? "text-mod-pool bg-mod-pool/15 hover:bg-mod-pool/30"
+                  : "text-ink-muted hover:text-ink-text"
+                }`}
                     aria-label="Connection status"
                   >
-                    <span className="text-[10px] leading-none">
-                      {isThisConnecting ? "…" : connectedModule ? "●" : "○"}
-                    </span>
+                    <span aria-hidden className={`chip-dot ${isThisConnecting || connectedModule ? "chip-dot-on" : ""}`} />
                   </button>
 
                   {/* Remove */}
@@ -221,7 +222,7 @@ export function OptionsPoolSettings({
                       e.stopPropagation();
                       removeTarget(i);
                     }}
-                    className="w-5 h-5 flex items-center justify-center text-zinc-600 hover:text-zinc-300 transition-colors flex-shrink-0"
+                    className="w-5 h-5 flex items-center justify-center text-ink-dim hover:text-ink-text transition-colors flex-shrink-0"
                     aria-label="Remove target"
                   >
                     <span className="text-xs leading-none">×</span>
@@ -237,14 +238,14 @@ export function OptionsPoolSettings({
                   e.stopPropagation();
                   addTarget();
                 }}
-                className="self-start text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+                className="self-start mt-2 text-[11px] text-ink-muted hover:text-ink-text transition-colors"
               >
                 + Add automatic ESOP
               </button>
             )}
 
             {esopPrograms.length === 0 && (
-              <span className="text-xs text-zinc-600 italic">
+              <span className="text-[11px] text-ink-dim italic">
                 No ESOP programs in previous module
               </span>
             )}
