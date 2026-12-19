@@ -11,7 +11,7 @@ import { DropSlot } from "./DropSlot";
 import { useGridNavigation } from "@/contexts/GridNavigationContext";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import React from "react";
-import { MODULE_THEME, MODULE_HEADER_LABELS, accentOf, ERROR_ACCENT } from "./moduleTheme";
+import { MODULE_THEME, MODULE_HEADER_LABELS, NEUTRAL_ACCENT, accentOf, bandStyle, ERROR_ACCENT, ERROR_ON } from "./moduleTheme";
 import { useDragFeel } from "@/contexts/DragFeelContext";
 import { animate, prefersReducedMotion, springs } from "@/lib/motion";
 import type { SpringPreset } from "@/lib/motion";
@@ -152,7 +152,7 @@ function ModuleColumn({
         {...(connectingHighlight ? {} : attributes)}
         data-drag-kind="module"
         className={`band ${accent ? "" : "band-outline"} ${connectingHighlight ? "cursor-pointer" : "band-handle touch-none cursor-grab active:cursor-grabbing"} no-pan`}
-        style={accent ? { background: accent } : undefined}
+        style={bandStyle(module.type)}
         aria-label={connectingHighlight ? "Click to connect" : "Drag to reorder"}
       >
         <span>{MODULE_HEADER_LABELS[module.type]}</span>
@@ -202,7 +202,7 @@ const BaseColumn = React.forwardRef<
       }`}
     >
       {hasDuplicateNames && !connectingHighlight ? (
-        <div className="band no-pan" style={{ background: ERROR_ACCENT }}>
+        <div className="band no-pan" style={{ background: ERROR_ACCENT, color: ERROR_ON }}>
           <span className="font-mono text-[11px] font-bold normal-case tracking-normal">Duplicate names — all names must be unique</span>
         </div>
       ) : (
@@ -297,7 +297,14 @@ interface Landing {
   click?: boolean;
 }
 
-const LIFT_SHADOW = "0 28px 56px -12px rgba(0,0,0,0.75), 0 10px 20px -8px rgba(0,0,0,0.6)";
+/**
+ * The lifted card's shadow, resolved to plain rgba so Web Animations can interpolate it. Its
+ * strength follows the theme's `--shadow-k` token (softer in light mode).
+ */
+function liftShadow(): string {
+  const k = Number(getComputedStyle(document.documentElement).getPropertyValue("--shadow-k")) || 1;
+  return `0 28px 56px -12px rgba(0,0,0,${0.75 * k}), 0 10px 20px -8px rgba(0,0,0,${0.6 * k})`;
+}
 const NO_SHADOW = "0 0 0 0 rgba(0,0,0,0), 0 0 0 0 rgba(0,0,0,0)";
 
 /**
@@ -322,7 +329,7 @@ function landColumn(
   const sc = el.offsetWidth > 0 ? landing.rect.width / (el.offsetWidth * scale) : 1;
   const contact = preset.contact || preset.duration * 0.4;
   const type = el.dataset.moduleType as ModuleTypeId | undefined;
-  const accent = type ? accentOf(type) : "#ededed";
+  const accent = type ? accentOf(type) : NEUTRAL_ACCENT;
 
   el.style.zIndex = "30";
   const fly = animate(
@@ -334,7 +341,7 @@ function landColumn(
     preset
   );
   push(fly);
-  push(animate(el, [{ boxShadow: LIFT_SHADOW }, { boxShadow: NO_SHADOW }], { duration: contact + 60, easing: "ease-in" }));
+  push(animate(el, [{ boxShadow: liftShadow() }, { boxShadow: NO_SHADOW }], { duration: contact + 60, easing: "ease-in" }));
   const clearZ = () => {
     el.style.zIndex = "";
   };
@@ -848,7 +855,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
   // Dropping a module into the gap on either side of itself leaves it where it is.
   const isNoopSlot = (slot: number) => sourceIndex >= 1 && (slot === sourceIndex || slot === sourceIndex + 1);
   const openSlot = carried && overSlotIndex !== null && !isNoopSlot(overSlotIndex) ? overSlotIndex : null;
-  const carriedAccent = carried ? accentOf(carried.moduleType) : "#ededed";
+  const carriedAccent = carried ? accentOf(carried.moduleType) : NEUTRAL_ACCENT;
   const slotProps = (index: number) => ({
     index,
     openWidth: openSlot === index && carried ? carried.width : 0,
@@ -944,7 +951,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
                     key={i}
                     d={`M ${line.x1} ${line.cardBottom} L ${line.x1} ${line.dropY} L ${line.x2} ${line.dropY} L ${line.x2} ${line.cardBottom}`}
                     fill="none"
-                    stroke={accentOf(line.sourceType)}
+                    style={{ stroke: accentOf(line.sourceType) }}
                     strokeWidth="1"
                     strokeLinecap="square"
                     strokeLinejoin="miter"
@@ -1053,7 +1060,7 @@ const FrozenNameColumn = React.forwardRef<
   return (
     <div
       ref={ref}
-      className="absolute left-0 z-50 flex-col bg-ink-bg pointer-events-none shadow-[4px_0_20px_rgba(0,0,0,0.6)]"
+      className="absolute left-0 z-50 flex-col bg-ink-bg pointer-events-none shadow-[4px_0_20px_rgb(var(--shadow-rgb)/calc(0.6*var(--shadow-k)))]"
       style={{ display: "none", top: 0, transformOrigin: "top left" }}
     >
       <div className="table-block pl-4">
@@ -1068,7 +1075,7 @@ const FrozenNameColumn = React.forwardRef<
               <tr key={row.id} className="h-8 border-b">
                 <td className="h-8 py-0 pr-6 align-middle">
                   {/* Mirrors the real row: names render via .input-cell (white), not the dimmer zinc classes. */}
-                  <span className={`block h-7 text-[11.5px] font-semibold leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-mod-error" : "text-white"}`}>
+                  <span className={`block h-7 text-[11.5px] font-semibold leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-mod-error-text" : "text-ink-input"}`}>
                     {row.label}
                   </span>
                 </td>
@@ -1082,7 +1089,7 @@ const FrozenNameColumn = React.forwardRef<
             {esopPrograms.map((row) => (
               <tr key={row.id} className="h-8 border-b">
                 <td className="h-8 py-0 pr-6 align-middle">
-                  <span className={`block h-7 text-[11.5px] font-semibold leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-mod-error" : "text-white"}`}>
+                  <span className={`block h-7 text-[11.5px] font-semibold leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-mod-error-text" : "text-ink-input"}`}>
                     {row.label}
                   </span>
                 </td>

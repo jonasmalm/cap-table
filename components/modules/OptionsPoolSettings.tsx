@@ -206,9 +206,9 @@ export function OptionsPoolSettings({
                     }}
                     className={`chip
                 ${isThisConnecting
-                  ? "text-mod-pool bg-mod-pool/20 animate-pulse"
+                  ? "text-mod-pool-text bg-mod-pool/20 animate-pulse"
                   : connectedModule
-                  ? "text-mod-pool bg-mod-pool/15 hover:bg-mod-pool/30"
+                  ? "text-mod-pool-text bg-mod-pool/15 hover:bg-mod-pool/30"
                   : "text-ink-muted hover:text-ink-text"
                 }`}
                     aria-label="Connection status"

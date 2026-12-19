@@ -393,13 +393,15 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
   const showProRataCol = cfg.proRataEnabled;
   const showLeadCol = cfg.proRataEnabled && cfg.proRataMode === "target-size";
   const checkboxCols = (showProRataCol ? 1 : 0) + (showLeadCol ? 1 : 0);
+  // With no checkbox columns, Target investment is the first column and needs the left inset.
+  const firstColPad = checkboxCols === 0 ? "pl-4" : "";
   const banner = calc.proRataError ?? calc.proRataWarning;
   const checkboxClass = "check";
 
   return (
     <div className="border-0 bg-transparent p-0 min-w-[380px]">
       {banner && (
-        <div className="absolute top-0 left-0 right-0 z-20 pointer-events-none flex items-end h-[78px] px-3 pb-2.5 bg-[#d19a66] text-ink-bg text-[11px] font-bold leading-snug">
+        <div className="absolute top-0 left-0 right-0 z-20 pointer-events-none flex items-end h-[78px] px-3 pb-2.5 bg-mod-error text-mod-error-on text-[11px] font-bold leading-snug">
           {banner}
         </div>
       )}
@@ -413,7 +415,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
               {showLeadCol && (
                 <th className="h-9 py-0 px-2 align-middle font-medium text-sm text-center w-12">Lead</th>
               )}
-              <th className="h-9 py-0 pr-4 align-middle font-medium text-sm w-32">Target investment</th>
+              <th className={`h-9 py-0 pr-4 ${firstColPad} align-middle font-medium text-sm w-32`}>Target investment</th>
               <th className="h-9 py-0 pr-4 align-middle font-medium text-sm w-24">New shares</th>
               <th className="h-9 py-0 pr-4 align-middle font-medium text-sm w-32">Actual investment</th>
             </tr>
@@ -447,7 +449,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
                       />
                     </td>
                   )}
-                  <td className="h-8 py-0 pr-4 align-middle text-right">
+                  <td className={`h-8 py-0 pr-4 ${firstColPad} align-middle text-right`}>
                     {row.proRata || row.lead ? (
                       <span className="tabular-nums text-ink-muted text-sm">
                         {row.targetInvestment > 0 ? fmtMoney(row.targetInvestment, d) : "—"}
@@ -495,7 +497,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
                 {showLeadCol && (
                   <td className="h-8 py-0 px-2 align-middle text-center text-ink-dim text-sm">—</td>
                 )}
-                <td className="h-8 py-0 pr-4 align-middle text-right text-ink-dim text-sm">—</td>
+                <td className={`h-8 py-0 pr-4 ${firstColPad} align-middle text-right text-ink-dim text-sm`}>—</td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-ink-dim text-sm">—</td>
                 <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-ink-dim text-sm">—</td>
               </tr>

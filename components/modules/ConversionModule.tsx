@@ -460,7 +460,7 @@ export function ConversionModule({
   return (
     <div className="border-0 bg-transparent p-0 min-w-[320px]">
       {errors.length > 0 && (
-        <div className="absolute top-0 left-0 right-0 z-20 pointer-events-none flex items-end h-[78px] px-3 pb-2.5 bg-mod-error text-ink-bg text-[11px] font-bold leading-snug">
+        <div className="absolute top-0 left-0 right-0 z-20 pointer-events-none flex items-end h-[78px] px-3 pb-2.5 bg-mod-error text-mod-error-on text-[11px] font-bold leading-snug">
           {errors[0]}
         </div>
       )}

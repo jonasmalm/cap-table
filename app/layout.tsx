@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Archivo, Azeret_Mono } from "next/font/google";
 import "./globals.css";
+import { THEME_INIT_SCRIPT } from "@/components/ThemeToggle";
 
 const archivo = Archivo({
   subsets: ["latin"],
@@ -24,7 +25,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    // data-theme may be changed by the init script before hydration, hence suppressHydrationWarning.
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className={`${archivo.variable} ${azeretMono.variable} font-mono antialiased min-h-screen overflow-hidden`}>
         {children}
       </body>

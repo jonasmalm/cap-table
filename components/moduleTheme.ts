@@ -1,25 +1,37 @@
+import type React from "react";
 import type { ModuleTypeId } from "@/types/modules";
 
 /**
- * Visual identity per module type. `accent` is the solid band colour (black text on top);
- * null means an outlined band with light text (Base and Totals).
+ * Visual identity per module type, as CSS variables defined in app/globals.css (so the values
+ * follow the active theme). `accent` is the solid band colour and `on` the text colour on top of
+ * it; a null accent means an outlined band with regular text (Base and Totals).
  */
-export const MODULE_THEME: Record<ModuleTypeId, { accent: string | null }> = {
-  shareholder: { accent: null },
-  "priced-round": { accent: "#61afef" },
-  convertible: { accent: "#e5c07b" },
-  "options-pool": { accent: "#98c379" },
-  conversion: { accent: "#c678dd" },
-  "stock-split": { accent: "#56b6c2" },
-  totals: { accent: null },
+export const MODULE_THEME: Record<ModuleTypeId, { accent: string | null; on: string | null }> = {
+  shareholder: { accent: null, on: null },
+  "priced-round": { accent: "var(--mod-priced)", on: "var(--mod-priced-on)" },
+  convertible: { accent: "var(--mod-convertible)", on: "var(--mod-convertible-on)" },
+  "options-pool": { accent: "var(--mod-pool)", on: "var(--mod-pool-on)" },
+  conversion: { accent: "var(--mod-conversion)", on: "var(--mod-conversion-on)" },
+  "stock-split": { accent: "var(--mod-split)", on: "var(--mod-split-on)" },
+  totals: { accent: null, on: null },
 };
 
-/** Accent for a module type, falling back to the light text colour for neutral modules. */
+/** Text colour, used as the accent of neutral modules. */
+export const NEUTRAL_ACCENT = "var(--ink-text)";
+
+/** Accent for a module type, falling back to the text colour for neutral modules. */
 export function accentOf(type: ModuleTypeId): string {
-  return MODULE_THEME[type].accent ?? "#ededed";
+  return MODULE_THEME[type].accent ?? NEUTRAL_ACCENT;
 }
 
-export const ERROR_ACCENT = "#e06c75";
+/** Inline style for a module's band: solid accent with readable text, or nothing (outlined). */
+export function bandStyle(type: ModuleTypeId): React.CSSProperties | undefined {
+  const { accent, on } = MODULE_THEME[type];
+  return accent ? { background: accent, color: on ?? undefined } : undefined;
+}
+
+export const ERROR_ACCENT = "var(--mod-error)";
+export const ERROR_ON = "var(--mod-error-on)";
 
 /** Band title per module type. */
 export const MODULE_HEADER_LABELS: Record<ModuleTypeId, string> = {
