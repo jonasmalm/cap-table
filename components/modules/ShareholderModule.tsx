@@ -385,7 +385,7 @@ function InsertZone({
           onInsert();
         }
       }}
-      className="absolute left-0 right-0 h-[6px] z-20 bottom-0 translate-y-1/2 opacity-0 group-hover:opacity-100 cursor-pointer flex items-center justify-center"
+      className="no-pan absolute left-0 right-0 h-[6px] z-20 bottom-0 translate-y-1/2 opacity-0 group-hover:opacity-100 cursor-pointer flex items-center justify-center"
       aria-label={label}
     >
       <span className="relative z-10 text-ink-muted text-[10px] leading-none bg-ink-bg px-0.5 select-none">
