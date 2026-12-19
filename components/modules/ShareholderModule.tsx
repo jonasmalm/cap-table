@@ -205,11 +205,11 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
   }, [registerClearHandler]);
 
   return (
-    <div className="rounded-xl border-0 bg-transparent p-0 min-w-[320px]">
+    <div className="border-0 bg-transparent p-0 min-w-[320px]">
       <div className="overflow-x-auto">
-        <table className="w-full text-sm border-collapse">
+        <table className="sheet-table w-full text-sm border-collapse">
           <thead>
-            <tr className="h-9 border-b border-zinc-600 text-left text-zinc-400 group relative">
+            <tr className="t-head h-9 border-b border-ink-hair text-left text-ink-soft group relative">
               <th className="w-8 h-9 py-0 align-middle" aria-hidden>
                 <InsertZone onInsert={() => insertShareholderAt(0)} label="Add shareholder" />
               </th>
@@ -217,9 +217,9 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
               <th className="h-9 py-0 pr-4 align-middle font-medium w-28 text-right text-sm">Shares</th>
             </tr>
           </thead>
-          <tbody className="text-zinc-400 overflow-visible">
+          <tbody className="text-ink-soft overflow-visible">
             {shareholders.map((row, i) => (
-              <tr key={row.id} className="h-8 border-b border-zinc-600 group relative">
+              <tr key={row.id} className="h-8 border-b border-ink-hair group relative">
                 <td className="w-8 h-8 py-0 pl-1 pr-0 align-middle">
                   <InsertZone
                     onInsert={() => insertShareholderAt(i + 1)}
@@ -229,7 +229,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                     type="button"
                     onClick={() => removeShareholder(i)}
                     disabled={shareholders.length <= 1}
-                    className="rounded p-0.5 text-zinc-400 hover:bg-zinc-600 hover:text-zinc-200 disabled:opacity-30 disabled:pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="p-0.5 text-ink-soft hover:bg-ink-line hover:text-ink-text disabled:opacity-30 disabled:pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"
                     aria-label={`Remove ${row.label}`}
                   >
                     ×
@@ -244,7 +244,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                         updateShareholder(i, { label: e.target.value })
                       }
                       onPointerDown={(e) => e.stopPropagation()}
-                      className={`input-cell w-full min-w-[80px] h-7 text-sm text-left bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200 ${duplicateLabels.has(row.label) ? "text-red-400" : "text-zinc-400"}`}
+                      className={`input-cell w-full min-w-[80px] h-7 text-sm text-left bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text ${duplicateLabels.has(row.label) ? "text-mod-error" : "text-ink-soft"}`}
                       tabIndex={0}
                     />
                   </GridCell>
@@ -254,14 +254,14 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                     <FormattedShareInput
                       value={row.inputTotal + row.change}
                       onChange={(v) => updateShareholder(i, { change: Math.max(0, v - row.inputTotal) })}
-                      className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200"
+                      className="input-cell w-20 h-7 text-sm text-right tabular-nums text-ink-soft bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text"
                       ariaLabel={`Shares for ${row.label}`}
                     />
                   </GridCell>
                 </td>
               </tr>
             ))}
-            <tr className="h-9 border-b border-zinc-600 bg-zinc-700/30 font-medium group relative">
+            <tr className="h-9 border-b border-ink-hair t-sub font-medium group relative">
               <td className="w-8 h-9 py-0">
                 <InsertZone
                   onInsert={() => insertEsopAt(0)}
@@ -269,13 +269,13 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
 
                 />
               </td>
-              <td className="h-9 py-0 pr-4 align-middle text-zinc-400 text-sm">Total non-fully diluted</td>
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-ink-soft text-sm">Total non-fully diluted</td>
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                 {totalNfd.toLocaleString("en-US")}
               </td>
             </tr>
             {esopPrograms.map((row, i) => (
-              <tr key={row.id} className="h-8 border-b border-zinc-600 group relative">
+              <tr key={row.id} className="h-8 border-b border-ink-hair group relative">
                 <td className="w-8 h-8 py-0 pl-1 pr-0 align-middle">
                   <InsertZone
                     onInsert={() => insertEsopAt(i + 1)}
@@ -285,7 +285,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                   <button
                     type="button"
                     onClick={() => removeEsop(i)}
-                    className="rounded p-0.5 text-zinc-400 hover:bg-zinc-600 hover:text-zinc-200 opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="p-0.5 text-ink-soft hover:bg-ink-line hover:text-ink-text opacity-0 group-hover:opacity-100 transition-opacity"
                     aria-label={`Remove ${row.label}`}
                   >
                     ×
@@ -300,7 +300,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                         updateEsop(i, { label: e.target.value })
                       }
                       onPointerDown={(e) => e.stopPropagation()}
-                      className={`input-cell w-full min-w-[80px] h-7 text-sm text-left bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-300 ${duplicateLabels.has(row.label) ? "text-red-400" : "text-zinc-500"}`}
+                      className={`input-cell w-full min-w-[80px] h-7 text-sm text-left bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text ${duplicateLabels.has(row.label) ? "text-mod-error" : "text-ink-muted"}`}
                       tabIndex={0}
                       aria-label="ESOP program name"
                     />
@@ -311,17 +311,17 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                     <FormattedShareInput
                       value={row.inputTotal + row.change}
                       onChange={(v) => updateEsop(i, { change: Math.max(0, v - row.inputTotal) })}
-                      className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-500 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-300"
+                      className="input-cell w-20 h-7 text-sm text-right tabular-nums text-ink-muted bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text"
                       ariaLabel={`Options for ${row.label}`}
                     />
                   </GridCell>
                 </td>
               </tr>
             ))}
-            <tr className="h-9 bg-zinc-700/40 font-medium">
+            <tr className="h-9 t-total font-medium">
               <td className="w-8 h-9 py-0" />
-              <td className="h-9 py-0 pr-4 align-middle text-zinc-400 text-sm">Total fully diluted</td>
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-ink-soft text-sm">Total fully diluted</td>
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                 {totalFd.toLocaleString("en-US")}
               </td>
             </tr>
@@ -388,7 +388,7 @@ function InsertZone({
       className="absolute left-0 right-0 h-[6px] z-20 bottom-0 translate-y-1/2 opacity-0 group-hover:opacity-100 cursor-pointer flex items-center justify-center"
       aria-label={label}
     >
-      <span className="relative z-10 text-zinc-500 text-[10px] leading-none bg-zinc-900 px-0.5 rounded-sm select-none">
+      <span className="relative z-10 text-ink-muted text-[10px] leading-none bg-ink-bg px-0.5 select-none">
         +
       </span>
     </div>

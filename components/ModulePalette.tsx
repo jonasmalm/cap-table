@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import type { ModuleTypeId } from "@/types/modules";
 import { MODULE_LABELS } from "@/types/modules";
+import { accentOf } from "./moduleTheme";
 
 /** Shareholder is fixed at index 0 and not in the menu. */
 const MODULE_TYPES: ModuleTypeId[] = [
@@ -41,20 +42,15 @@ function PaletteItem({ type }: PaletteItemProps) {
       {...listeners}
       {...attributes}
       type="button"
-      className={`
-        rounded-lg border border-zinc-600 bg-zinc-800/90 px-4 py-2.5 text-sm font-medium
-        text-zinc-200 shadow-sm transition hover:border-zinc-500 hover:bg-zinc-700/90
-        active:scale-[0.98]
-        ${isDragging ? "opacity-50 cursor-grabbing" : "cursor-grab"}
-      `}
+      className={`btn ${isDragging ? "opacity-50 cursor-grabbing" : "cursor-grab"}`}
     >
+      <span aria-hidden className="h-2.5 w-2.5 flex-shrink-0" style={{ background: accentOf(type) }} />
       {MODULE_LABELS[type]}
     </button>
   );
 }
 
-const headerButtonClass =
-  "rounded-lg border border-zinc-600 bg-zinc-800/90 px-4 py-2.5 text-sm font-medium text-zinc-200 shadow-sm transition hover:border-zinc-500 hover:bg-zinc-700/90 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed";
+const headerButtonClass = "btn w-9 justify-center px-0 font-mono text-[14px]";
 
 export function ModulePalette({
   onSave,
@@ -68,15 +64,17 @@ export function ModulePalette({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <header className="flex items-center gap-2 border-b border-zinc-800 bg-zinc-900/95 px-4 py-3 shadow-sm">
-      <span className="mr-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
-        Add module
-      </span>
-      {MODULE_TYPES.map((type) => (
-        <PaletteItem key={type} type={type} />
-      ))}
+    <header className="flex h-16 min-h-16 items-stretch border-b border-ink-line bg-ink-bg">
+      <div className="flex items-center gap-2 px-4">
+        <span className="display-700 mr-2 text-[10px] text-ink-muted">
+          Add module
+        </span>
+        {MODULE_TYPES.map((type) => (
+          <PaletteItem key={type} type={type} />
+        ))}
+      </div>
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-2 border-l border-ink-line px-4">
         <button
           type="button"
           onClick={onUndo}
@@ -97,19 +95,20 @@ export function ModulePalette({
         >
           ↷
         </button>
-        <div className="h-5 w-px bg-zinc-700" />
+      </div>
+      <div className="flex items-center gap-2 border-l border-ink-line px-4">
         <button
           type="button"
           onClick={onSave}
           disabled={saveDisabled}
-          className="rounded-lg border border-zinc-600 bg-zinc-800/90 px-4 py-2.5 text-sm font-medium text-zinc-200 shadow-sm transition hover:border-zinc-500 hover:bg-zinc-700/90 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
+          className="btn btn-inv"
         >
           Save
         </button>
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="rounded-lg border border-zinc-600 bg-zinc-800/90 px-4 py-2.5 text-sm font-medium text-zinc-200 shadow-sm transition hover:border-zinc-500 hover:bg-zinc-700/90 active:scale-[0.98]"
+          className="btn"
         >
           Load
         </button>

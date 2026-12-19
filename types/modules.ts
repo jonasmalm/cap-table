@@ -185,7 +185,7 @@ export interface CanvasModule {
 export const MODULE_LABELS: Record<ModuleTypeId, string> = {
   shareholder: "Shareholder",
   "priced-round": "Priced round",
-  "options-pool": "New ESOP",
+  "options-pool": "New Options",
   "stock-split": "Stock split",
   convertible: "Convertible",
   conversion: "Conversion",

@@ -73,11 +73,11 @@ export function GridCell({ col, row, isEmpty = false, children }: GridCellProps)
       onMouseDown={handleMouseDown}
       onFocusCapture={handleFocusCapture}
       data-empty={isEmpty ? "true" : undefined}
-      className={`relative ${inRange ? "bg-blue-500/15 " : ""}${
+      className={`relative ${inRange ? "bg-ink-text/10 " : ""}${
         isEdit
-          ? "ring-2 ring-inset ring-blue-400/80 rounded-sm"
+          ? "ring-1 ring-inset ring-ink-text"
           : isNavigate
-          ? "ring-2 ring-inset ring-blue-500/60 rounded-sm"
+          ? "ring-1 ring-inset ring-ink-text/60"
           : ""
       }`}
     >

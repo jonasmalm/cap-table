@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useEditKeys } from "@/components/useEditKeys";
 import type { UpdateModuleOptions,
   CanvasModule,
   ModuleConfig,
@@ -29,6 +30,7 @@ function CurrencyInput({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const { onKeyDown, consumeCancel } = useEditKeys();
 
   const formatted =
     value === 0
@@ -41,11 +43,16 @@ function CurrencyInput({
       value={editing ? draft : formatted}
       onFocus={() => { setDraft(String(value)); setEditing(true); }}
       onBlur={() => {
+        if (consumeCancel()) {
+          setEditing(false);
+          return;
+        }
         const parsed = parseFloat(draft.replace(/[^0-9.]/g, "")) || 0;
         onChange(Math.max(0, parsed));
         setEditing(false);
       }}
       onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={onKeyDown}
       onPointerDown={(e) => e.stopPropagation()}
       className={className}
     />
@@ -88,21 +95,19 @@ export function ConversionSettings({
   }
 
   const inputClass =
-    "input-cell w-36 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border border-zinc-600 rounded px-2 py-0 focus:outline-none focus:ring-1 focus:ring-zinc-500 focus:text-zinc-200";
+    "input-cell field w-36 text-right";
   const selectClass =
-    "bg-zinc-900/80 border border-zinc-600 rounded text-zinc-300 text-xs px-2 py-1.5 h-7 focus:outline-none focus:ring-1 focus:ring-zinc-500 cursor-pointer";
-  const labelClass = "text-xs text-zinc-400 whitespace-nowrap";
-  const rowClass = "flex items-center justify-between gap-4";
+    "field";
+  const labelClass = "sheet-row-label";
+  const rowClass = "sheet-row";
 
   return (
-    <div className="rounded-xl border border-amber-500/30 bg-zinc-800/80 shadow-lg flex-shrink-0 mb-2 cap-table-interactive">
-      <div className="flex items-center border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 h-10 min-h-10 box-border">
-        <span className="text-amber-400 text-xs font-medium uppercase tracking-wider">Conversion settings</span>
-      </div>
+    <div className="flex flex-col gap-4">
+      <span className="sheet-label text-ink-text">Conversion settings</span>
 
-      <div className="px-4 pt-3 pb-4">
-        <div className="flex flex-col gap-2 min-w-[280px]">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Inputs</span>
+      <div>
+        <div className="flex flex-col min-w-[280px]">
+          <span className="sheet-label">Inputs</span>
 
           {/* Source selector */}
           <div className={rowClass}>
@@ -138,11 +143,11 @@ export function ConversionSettings({
                   value={cfg.manualPreMoney}
                   onChange={(e) => patch({ manualPreMoney: Number(e.target.value) })}
                   onPointerDown={(e) => e.stopPropagation()}
-                  className="w-full h-1 accent-zinc-400 cursor-pointer"
+                  className="w-full h-1 accent-mod-conversion cursor-pointer"
                 />
                 <div className={rowClass}>
                   <span className={labelClass}>Share price</span>
-                  <span className="text-xs tabular-nums text-zinc-300">
+                  <span className="text-[11px] tabular-nums text-ink-text">
                     {preConvCap > 0
                       ? `$${(cfg.manualPreMoney / preConvCap).toFixed(2)}`
                       : "—"}
@@ -168,18 +173,16 @@ export function ConversionSettings({
                   e.stopPropagation();
                   onStartConnecting(module.id, 0, "conversion");
                 }}
-                className={`w-6 h-6 flex items-center justify-center rounded-full border transition-colors flex-shrink-0
-                  ${isThisConnecting
-                    ? "border-amber-400 bg-amber-400/20 animate-pulse text-amber-300"
-                    : connectedRound
-                    ? "border-amber-500 bg-amber-500/20 text-amber-400 hover:bg-amber-500/30"
-                    : "border-zinc-600 bg-transparent text-zinc-500 hover:border-zinc-400 hover:text-zinc-300"
-                  }`}
+                className={`chip
+                ${isThisConnecting
+                  ? "text-mod-conversion bg-mod-conversion/20 animate-pulse"
+                  : connectedRound
+                  ? "text-mod-conversion bg-mod-conversion/15 hover:bg-mod-conversion/30"
+                  : "text-ink-muted hover:text-ink-text"
+                }`}
                 aria-label="Connect to priced round"
               >
-                <span className="text-[10px] leading-none">
-                  {isThisConnecting ? "…" : connectedRound ? "●" : "○"}
-                </span>
+                <span aria-hidden className={`chip-dot ${isThisConnecting || connectedRound ? "chip-dot-on" : ""}`} />
               </button>
             </div>
           )}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useEditKeys } from "@/components/useEditKeys";
 import type { UpdateModuleOptions,
   CanvasModule,
   ModuleConfig,
@@ -32,6 +33,7 @@ function CurrencyInput({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const { onKeyDown, consumeCancel } = useEditKeys();
 
   const formatted =
     value === 0
@@ -44,11 +46,16 @@ function CurrencyInput({
       value={editing ? draft : formatted}
       onFocus={() => { setDraft(String(value)); setEditing(true); }}
       onBlur={() => {
+        if (consumeCancel()) {
+          setEditing(false);
+          return;
+        }
         const parsed = parseFloat(draft.replace(/[^0-9.]/g, "")) || 0;
         onChange(Math.max(0, parsed));
         setEditing(false);
       }}
       onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={onKeyDown}
       onPointerDown={(e) => e.stopPropagation()}
       className={className}
     />
@@ -70,6 +77,7 @@ function PercentInput({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const { onKeyDown, consumeCancel } = useEditKeys();
 
   const formatted = (value * 100).toFixed(2) + "%";
   const editValue = String(Math.round(value * 10000) / 100);
@@ -80,11 +88,16 @@ function PercentInput({
       value={editing ? draft : formatted}
       onFocus={() => { setDraft(editValue); setEditing(true); }}
       onBlur={() => {
+        if (consumeCancel()) {
+          setEditing(false);
+          return;
+        }
         const pct = parseFloat(draft.replace(/[^0-9.]/g, "")) || 0;
         onChange(Math.min(max, Math.max(min, pct)) / 100);
         setEditing(false);
       }}
       onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={onKeyDown}
       onPointerDown={(e) => e.stopPropagation()}
       className={className}
     />
@@ -130,23 +143,27 @@ export function ConvertibleSettings({
     onUpdate(module.id, { ...cfg, ...p });
   }
 
+  // Days to conversion writes on every keystroke, so Esc restores the value it had on focus.
+  const daysOnFocusRef = useRef(cfg.daysToConversion);
+  const daysKeys = useEditKeys(() => {
+    if (cfg.daysToConversion !== daysOnFocusRef.current) patch({ daysToConversion: daysOnFocusRef.current });
+  });
+
   const inputClass =
-    "input-cell w-32 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border border-zinc-600 rounded px-2 py-0 focus:outline-none focus:ring-1 focus:ring-zinc-500 focus:text-zinc-200";
+    "input-cell field w-32 text-right";
   const selectClass =
-    "bg-zinc-900/80 border border-zinc-600 rounded text-zinc-300 text-xs px-2 py-1.5 h-7 focus:outline-none focus:ring-1 focus:ring-zinc-500 cursor-pointer";
-  const labelClass = "text-xs text-zinc-400 whitespace-nowrap";
-  const rowClass = "flex items-center justify-between gap-4";
+    "field";
+  const labelClass = "sheet-row-label";
+  const rowClass = "sheet-row";
 
   return (
-    <div className="rounded-xl border border-orange-500/30 bg-zinc-800/80 shadow-lg flex-shrink-0 mb-2 cap-table-interactive">
-      <div className="flex items-center border-b border-orange-500/30 bg-orange-500/10 px-4 py-2 h-10 min-h-10 box-border">
-        <span className="text-orange-400 text-xs font-medium uppercase tracking-wider">Convertible settings</span>
-      </div>
+    <div className="flex flex-col gap-4">
+      <span className="sheet-label text-ink-text">Convertible settings</span>
 
-      <div className="px-4 pt-3 pb-4 flex gap-8 items-start">
+      <div className="flex flex-col gap-4">
         {/* ── Inputs ── */}
-        <div className="flex flex-col gap-2">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Inputs</span>
+        <div className="flex flex-col">
+          <span className="sheet-label">Inputs</span>
 
           {/* Cap type */}
           <div className={rowClass}>
@@ -188,21 +205,21 @@ export function ConvertibleSettings({
           </div>
 
           {/* Interest */}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-col">
+            <div className="sheet-row justify-start gap-2">
               <input
                 type="checkbox"
                 id={`interest-${module.id}`}
                 checked={cfg.hasInterest}
                 onChange={(e) => patch({ hasInterest: e.target.checked })}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="w-3.5 h-3.5 rounded border-zinc-500 bg-zinc-800 accent-zinc-400 cursor-pointer"
+                className="check"
               />
               <label htmlFor={`interest-${module.id}`} className={labelClass + " cursor-pointer"}>
                 Interest
               </label>
             </div>
-            {cfg.hasInterest && <div className="flex flex-col gap-1.5 pl-5">
+            {cfg.hasInterest && <div className="flex flex-col pl-5">
               <div className={rowClass}>
                 <span className={labelClass}>Interest rate</span>
                 <PercentInput
@@ -221,8 +238,10 @@ export function ConvertibleSettings({
                   step={1}
                   value={cfg.daysToConversion}
                   onChange={(e) => patch({ daysToConversion: Math.max(1, Math.floor(Number(e.target.value) || 1)) })}
+                  onFocus={() => { daysOnFocusRef.current = cfg.daysToConversion; }}
+                  onKeyDown={daysKeys.onKeyDown}
                   onPointerDown={(e) => e.stopPropagation()}
-                  className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border border-zinc-600 rounded px-2 py-0 focus:outline-none focus:ring-1 focus:ring-zinc-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  className="input-cell field w-20 text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   aria-label="Days to conversion"
                 />
               </div>
@@ -238,7 +257,7 @@ export function ConvertibleSettings({
                 checked={cfg.hasFloor}
                 onChange={(e) => patch({ hasFloor: e.target.checked })}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="w-3.5 h-3.5 rounded border-zinc-500 bg-zinc-800 accent-zinc-400 cursor-pointer"
+                className="check"
               />
               <label htmlFor={`floor-${module.id}`} className={labelClass + " cursor-pointer"}>
                 Floor
@@ -268,25 +287,23 @@ export function ConvertibleSettings({
                 e.stopPropagation();
                 onStartConnecting(module.id, 0, "convertible");
               }}
-              className={`w-6 h-6 flex items-center justify-center rounded-full border transition-colors flex-shrink-0
+              className={`chip
                 ${isThisConnecting
-                  ? "border-amber-400 bg-amber-400/20 animate-pulse text-amber-300"
+                  ? "text-mod-convertible bg-mod-convertible/20 animate-pulse"
                   : connectedConversion
-                  ? "border-amber-500 bg-amber-500/20 text-amber-400 hover:bg-amber-500/30"
-                  : "border-zinc-600 bg-transparent text-zinc-500 hover:border-zinc-400 hover:text-zinc-300"
+                  ? "text-mod-convertible bg-mod-convertible/15 hover:bg-mod-convertible/30"
+                  : "text-ink-muted hover:text-ink-text"
                 }`}
               aria-label="Connect to Conversion module"
             >
-              <span className="text-[10px] leading-none">
-                {isThisConnecting ? "…" : connectedConversion ? "●" : "○"}
-              </span>
+              <span aria-hidden className={`chip-dot ${isThisConnecting || connectedConversion ? "chip-dot-on" : ""}`} />
             </button>
           </div>
         </div>
 
         {/* ── Outputs ── */}
-        <div className="flex flex-col gap-2 pl-8">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Output</span>
+        <div className="flex flex-col">
+          <span className="sheet-label">Output</span>
 
           {(["Conversion type", "Conv. price", "Pre-money", "Total converted", "Dilution"] as const).map((label, i) => {
             let value = "—";
@@ -310,9 +327,9 @@ export function ConvertibleSettings({
               }
             }
             return (
-              <div key={label} className="flex items-center justify-between gap-6">
-                <span className="text-xs text-zinc-400 whitespace-nowrap">{label}</span>
-                <span className="text-xs text-zinc-300 tabular-nums">{value}</span>
+              <div key={label} className="sheet-row">
+                <span className="sheet-row-label">{label}</span>
+                <span className="text-ink-text tabular-nums">{value}</span>
               </div>
             );
           })}

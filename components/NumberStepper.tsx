@@ -31,7 +31,7 @@ export function NumberStepper({
 
   return (
     <div
-      className={`inline-flex items-center rounded border border-zinc-600 bg-zinc-900/80 ${className}`}
+      className={`inline-flex h-[21px] items-center border border-ink-dim bg-transparent ${className}`}
       role="group"
       aria-label={ariaLabel}
     >
@@ -39,19 +39,19 @@ export function NumberStepper({
         type="button"
         onClick={handleDown}
         disabled={value <= min}
-        className="flex h-7 w-7 items-center justify-center rounded-l border-r border-zinc-600 text-xs text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-zinc-400"
+        className="flex h-full w-[21px] items-center justify-center text-[11px] text-ink-muted hover:bg-ink-line hover:text-ink-text disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-muted border-r border-ink-dim"
         aria-label="Decrease"
       >
         −
       </button>
-      <span className="min-w-[2rem] px-2 py-1 text-right text-sm tabular-nums text-zinc-200">
+      <span className="min-w-[2rem] px-2 text-right text-[11px] tabular-nums text-ink-text">
         {value}
       </span>
       <button
         type="button"
         onClick={handleUp}
         disabled={max !== undefined && value >= max}
-        className="flex h-7 w-7 items-center justify-center rounded-r text-xs text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-zinc-400"
+        className="flex h-full w-[21px] items-center justify-center text-[11px] text-ink-muted hover:bg-ink-line hover:text-ink-text disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-muted border-l border-ink-dim"
         aria-label="Increase"
       >
         +

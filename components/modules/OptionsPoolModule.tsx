@@ -313,26 +313,26 @@ export function OptionsPoolModule({
   }, [registerClearHandler]);
 
   return (
-    <div className="rounded-xl border-0 bg-transparent p-0 min-w-[120px]">
+    <div className="border-0 bg-transparent p-0 min-w-[120px]">
       <div className="overflow-x-auto">
-        <table className="w-full text-sm border-collapse">
+        <table className="sheet-table w-full text-sm border-collapse">
           <thead>
-            <tr className="h-9 border-b border-zinc-600 text-right text-zinc-400">
+            <tr className="t-head h-9 border-b border-ink-hair text-right text-ink-soft">
               <th className="h-9 py-0 pl-4 pr-4 align-middle font-medium text-sm w-24">
                 New Options
               </th>
             </tr>
           </thead>
-          <tbody className="text-zinc-400">
+          <tbody className="text-ink-soft">
             {shareholders.map((row) => (
-              <tr key={row.id} className="h-8 border-b border-zinc-600">
-                <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-500 text-sm">
+              <tr key={row.id} className="h-8 border-b border-ink-hair">
+                <td className="h-8 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-ink-muted text-sm">
                   {row.change === 0 ? "—" : row.change.toLocaleString("en-US")}
                 </td>
               </tr>
             ))}
-            <tr className="h-9 border-b border-zinc-600 bg-zinc-700/30 font-medium">
-              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right text-zinc-500 tabular-nums text-sm">
+            <tr className="h-9 border-b border-ink-hair t-sub font-medium">
+              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right text-ink-muted tabular-nums text-sm">
                 {sumChangeNfd === 0 ? "—" : sumChangeNfd.toLocaleString("en-US")}
               </td>
             </tr>
@@ -347,19 +347,19 @@ export function OptionsPoolModule({
               // Infeasible = connected but target %fd is already exceeded by existing shares
               const isInfeasible = rawChange !== null && rawChange < 0;
               return (
-                <tr key={row.id} className="h-8 border-b border-zinc-600 group relative">
+                <tr key={row.id} className="h-8 border-b border-ink-hair group relative">
                   <td className="h-8 py-0 pl-4 pr-4 align-middle text-right">
                     {isAutoRow ? (
                       <span className="flex items-center justify-end gap-1 w-full h-7">
                         {isInfeasible && (
                           <span
                             title="Target % fd is already exceeded — cannot reduce existing shares"
-                            className="text-red-400 text-xs leading-none cursor-default"
+                            className="text-mod-error text-xs leading-none cursor-default"
                           >
                             ⚠
                           </span>
                         )}
-                        <span className={`text-sm tabular-nums leading-7 ${isInfeasible ? "text-red-400" : "text-zinc-400"}`}>
+                        <span className={`text-sm tabular-nums leading-7 ${isInfeasible ? "text-mod-error" : "text-ink-soft"}`}>
                           {row.change === 0 ? "—" : row.change.toLocaleString("en-US")}
                         </span>
                       </span>
@@ -368,7 +368,7 @@ export function OptionsPoolModule({
                         <FormattedShareInput
                           value={row.change}
                           onChange={(v) => updateEsopChange(i, v)}
-                          className="input-cell w-20 h-7 text-sm text-right tabular-nums text-zinc-400 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200"
+                          className="input-cell w-20 h-7 text-sm text-right tabular-nums text-ink-soft bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text"
                           ariaLabel={`New options for ${row.label}`}
                         />
                       </GridCell>
@@ -377,8 +377,8 @@ export function OptionsPoolModule({
                 </tr>
               );
             })}
-            <tr className="h-9 bg-zinc-700/40 font-medium">
-              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+            <tr className="h-9 t-total font-medium">
+              <td className="h-9 py-0 pl-4 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                 {sumChangeFd === 0 ? "—" : sumChangeFd.toLocaleString("en-US")}
               </td>
             </tr>

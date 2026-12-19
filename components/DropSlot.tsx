@@ -34,7 +34,7 @@ export function DropSlot({ index, children }: DropSlotProps) {
       className={`
         flex-shrink-0 flex items-stretch transition-all duration-150
         ${showExpandedDropZone
-          ? "min-w-[80px] rounded-lg border-2 border-dashed border-blue-500 bg-blue-500/10 justify-center items-center"
+          ? "min-w-[80px] border border-dashed border-ink-text bg-ink-text/5 justify-center items-center"
           : "border-0 border-transparent"
         }
         ${!showExpandedDropZone && !showMinWidthForDrag ? "w-0 min-w-0 min-h-0" : ""}
@@ -42,7 +42,7 @@ export function DropSlot({ index, children }: DropSlotProps) {
       style={showMinWidthForDrag ? { minWidth: DROP_SLOT_MIN_WIDTH_DRAGGING } : undefined}
     >
       {isOverThisSlot && (
-        <span className="text-xs font-medium text-blue-400 whitespace-nowrap">Drop here</span>
+        <span className="display-700 text-[10px] text-ink-text whitespace-nowrap">Drop here</span>
       )}
     </div>
   );

@@ -388,25 +388,25 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
   }, [registerClearHandler]);
 
   const inputCellClass =
-    "input-cell w-28 h-7 text-sm text-right tabular-nums text-zinc-300 bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-zinc-800/40 focus:text-zinc-200";
+    "input-cell w-28 h-7 text-sm text-right tabular-nums text-ink-text bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text";
 
   const showProRataCol = cfg.proRataEnabled;
   const showLeadCol = cfg.proRataEnabled && cfg.proRataMode === "target-size";
   const checkboxCols = (showProRataCol ? 1 : 0) + (showLeadCol ? 1 : 0);
   const banner = calc.proRataError ?? calc.proRataWarning;
-  const checkboxClass = "w-3.5 h-3.5 rounded border-zinc-500 bg-zinc-800 accent-zinc-400 cursor-pointer";
+  const checkboxClass = "check";
 
   return (
-    <div className="relative rounded-xl border-0 bg-transparent p-0 min-w-[380px]">
+    <div className="border-0 bg-transparent p-0 min-w-[380px]">
       {banner && (
-        <div className="absolute bottom-[calc(100%+1rem)] left-0 right-0 z-20 pointer-events-none flex items-center h-10 px-3 rounded-t-xl bg-amber-900 border border-amber-700 text-amber-400 text-xs">
+        <div className="absolute top-0 left-0 right-0 z-20 pointer-events-none flex items-end h-[78px] px-3 pb-2.5 bg-[#d19a66] text-ink-bg text-[11px] font-bold leading-snug">
           {banner}
         </div>
       )}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm border-collapse">
+        <table className="sheet-table w-full text-sm border-collapse">
           <thead>
-            <tr className="h-9 border-b border-zinc-600 text-zinc-400 text-right">
+            <tr className="t-head h-9 border-b border-ink-hair text-ink-soft text-right">
               {showProRataCol && (
                 <th className="h-9 py-0 pl-4 pr-2 align-middle font-medium text-sm text-center w-16">Pro-rata</th>
               )}
@@ -418,11 +418,11 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
               <th className="h-9 py-0 pr-4 align-middle font-medium text-sm w-32">Actual investment</th>
             </tr>
           </thead>
-          <tbody className="text-zinc-400">
+          <tbody className="text-ink-soft">
             {calc.rows.map((row, i) => {
               const rc = cfg.rowConfigs.find((r) => r.id === row.id) ?? defaultRowConfig(row.id);
               return (
-                <tr key={row.id} className="h-8 border-b border-zinc-600">
+                <tr key={row.id} className="h-8 border-b border-ink-hair">
                   {showProRataCol && (
                     <td className="h-8 py-0 pl-4 pr-2 align-middle text-center">
                       <input
@@ -449,7 +449,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
                   )}
                   <td className="h-8 py-0 pr-4 align-middle text-right">
                     {row.proRata || row.lead ? (
-                      <span className="tabular-nums text-zinc-500 text-sm">
+                      <span className="tabular-nums text-ink-muted text-sm">
                         {row.targetInvestment > 0 ? fmtMoney(row.targetInvestment, d) : "—"}
                       </span>
                     ) : (
@@ -464,10 +464,10 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
                       </GridCell>
                     )}
                   </td>
-                  <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+                  <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                     {row.newShares > 0 ? row.newShares.toLocaleString("en-US") : "—"}
                   </td>
-                  <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+                  <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                     {fmtMoney(row.actualInvestment, d)}
                   </td>
                 </tr>
@@ -475,40 +475,40 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
             })}
 
             {/* NFD subtotal */}
-            <tr className="h-9 border-b border-zinc-600 bg-zinc-700/30 font-medium">
+            <tr className="h-9 border-b border-ink-hair t-sub font-medium">
               {checkboxCols > 0 && <td colSpan={checkboxCols} />}
               <td />
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                 {totalNewSharesNfd > 0 ? totalNewSharesNfd.toLocaleString("en-US") : "—"}
               </td>
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                 {fmtMoney(totalActualNfd, d)}
               </td>
             </tr>
 
             {/* ESOP rows (pass-through) */}
             {calc.esopRows.map((row) => (
-              <tr key={row.id} className="h-8 border-b border-zinc-600">
+              <tr key={row.id} className="h-8 border-b border-ink-hair">
                 {showProRataCol && (
-                  <td className="h-8 py-0 pl-4 pr-2 align-middle text-center text-zinc-600 text-sm">—</td>
+                  <td className="h-8 py-0 pl-4 pr-2 align-middle text-center text-ink-dim text-sm">—</td>
                 )}
                 {showLeadCol && (
-                  <td className="h-8 py-0 px-2 align-middle text-center text-zinc-600 text-sm">—</td>
+                  <td className="h-8 py-0 px-2 align-middle text-center text-ink-dim text-sm">—</td>
                 )}
-                <td className="h-8 py-0 pr-4 align-middle text-right text-zinc-600 text-sm">—</td>
-                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-600 text-sm">—</td>
-                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-zinc-600 text-sm">—</td>
+                <td className="h-8 py-0 pr-4 align-middle text-right text-ink-dim text-sm">—</td>
+                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-ink-dim text-sm">—</td>
+                <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-ink-dim text-sm">—</td>
               </tr>
             ))}
 
             {/* FD total */}
-            <tr className="h-9 bg-zinc-700/40 font-medium">
+            <tr className="h-9 t-total font-medium">
               {checkboxCols > 0 && <td colSpan={checkboxCols} />}
               <td />
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                 {totalNewSharesNfd > 0 ? totalNewSharesNfd.toLocaleString("en-US") : "—"}
               </td>
-              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-zinc-400 text-sm">
+              <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
                 {fmtMoney(calc.totalInvested, d)}
               </td>
             </tr>
