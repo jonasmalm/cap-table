@@ -151,7 +151,7 @@ function ModuleColumn({
         {...(connectingHighlight ? {} : listeners)}
         {...(connectingHighlight ? {} : attributes)}
         data-drag-kind="module"
-        className={`band ${accent ? "" : "band-outline"} ${connectingHighlight ? "cursor-pointer" : "band-handle touch-none cursor-grab active:cursor-grabbing"} cap-table-interactive`}
+        className={`band ${accent ? "" : "band-outline"} ${connectingHighlight ? "cursor-pointer" : "band-handle touch-none cursor-grab active:cursor-grabbing"} no-pan`}
         style={accent ? { background: accent } : undefined}
         aria-label={connectingHighlight ? "Click to connect" : "Drag to reorder"}
       >
@@ -160,10 +160,10 @@ function ModuleColumn({
           <span className="font-mono text-[11px] font-semibold normal-case tracking-normal">connect →</span>
         )}
       </div>
-      <div className="sheet cap-table-interactive">{settings}</div>
+      <div className="sheet">{settings}</div>
       <div
         data-module-card-id={module.id}
-        className="table-block cap-table-interactive"
+        className="table-block"
       >
         {table}
       </div>
@@ -202,13 +202,13 @@ const BaseColumn = React.forwardRef<
       }`}
     >
       {hasDuplicateNames && !connectingHighlight ? (
-        <div className="band cap-table-interactive" style={{ background: ERROR_ACCENT }}>
+        <div className="band no-pan" style={{ background: ERROR_ACCENT }}>
           <span className="font-mono text-[11px] font-bold normal-case tracking-normal">Duplicate names — all names must be unique</span>
         </div>
       ) : (
         <div
           onClick={connectClick}
-          className={`band band-outline cap-table-interactive ${connectingHighlight ? "cursor-pointer" : ""}`}
+          className={`band band-outline no-pan ${connectingHighlight ? "cursor-pointer" : ""}`}
         >
           <span>{MODULE_HEADER_LABELS.shareholder}</span>
           {connectingHighlight && (
@@ -216,11 +216,11 @@ const BaseColumn = React.forwardRef<
           )}
         </div>
       )}
-      <div className="sheet cap-table-interactive" />
+      <div className="sheet" />
       <div
         ref={ref}
         data-module-card-id={moduleId}
-        className={`table-block pl-4 ${isOnlyModule ? "pr-4" : "pr-0"} cap-table-interactive`}
+        className={`table-block pl-4 ${isOnlyModule ? "pr-4" : "pr-0"}`}
         onClick={connectClick}
       >
         {children}
@@ -885,7 +885,8 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
         limitToBounds={false}
         panning={{
           velocityDisabled: true,
-          excluded: ["cap-table-interactive"],
+          // Only headers, grid cells and form controls block panning; any other spot on a module pans.
+          excluded: ["no-pan", "input", "textarea", "select", "button", "label"],
         }}
         // Double-click "reset" restored the *initial* (pre-load) transform, throwing the
         // view into empty space after loading a file.
