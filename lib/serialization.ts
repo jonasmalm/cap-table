@@ -90,7 +90,7 @@ export function serializeModules(modules: CanvasModule[]): string {
     }
   }
 
-  const serializedModules = modules.map((mod, idx) => {
+  const serializedModules = modules.map((mod) => {
     const cfg = mod.config as Record<string, unknown> | undefined;
 
     switch (mod.type) {

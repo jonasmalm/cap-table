@@ -263,6 +263,7 @@ export default function Home() {
         popFrom: pending
           ? { x: pending.pull.x - pending.delta.x, y: pending.pull.y - pending.delta.y }
           : null,
+        scale: scaleRef.current,
       });
       setCarried({ kind: "module", moduleType: type, id, width: el.offsetWidth, height: el.offsetHeight });
       return;
@@ -276,6 +277,7 @@ export default function Home() {
         grab: chipRect ? { x: pointer.clientX - chipRect.left, y: pointer.clientY - chipRect.top } : { x: 0, y: 0 },
         clone: null,
         popFrom: null,
+        scale: scaleRef.current,
       });
       setCarried({
         kind: "palette",

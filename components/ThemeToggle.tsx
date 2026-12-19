@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 export type Theme = "dark" | "light";
 
@@ -29,14 +29,18 @@ function MoonIcon() {
   );
 }
 
+/** Re-render when `data-theme` on <html> changes (set by the init script or the toggle). */
+function subscribe(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+const getTheme = (): Theme => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
+const getServerTheme = (): Theme => "dark";
+
 /** Dark/light slider: the knob sits on the moon in dark mode and on the sun in light mode. */
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>("dark");
-
-  // The init script may already have applied a saved theme; pick it up after hydration.
-  useEffect(() => {
-    setTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
-  }, []);
+  const theme = useSyncExternalStore(subscribe, getTheme, getServerTheme);
 
   const toggle = () => {
     const next: Theme = theme === "dark" ? "light" : "dark";
@@ -46,7 +50,6 @@ export function ThemeToggle() {
     } catch {
       // Storage can be unavailable (private mode); the theme still applies for this visit.
     }
-    setTheme(next);
   };
 
   const isLight = theme === "light";

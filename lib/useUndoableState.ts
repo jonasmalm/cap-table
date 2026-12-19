@@ -21,8 +21,11 @@ export function useUndoableState<T>(initial: T, limit = 50) {
   const batchOpenRef = useRef(false);
   // The input that was focused when the last step was recorded (typing session)
   const lastRecordElRef = useRef<Element | null>(null);
-  const [, setHistoryVersion] = useState(0);
-  const bumpHistory = () => setHistoryVersion((v) => v + 1);
+  // Mirrors whether the stacks are non-empty, so render never has to read the refs
+  const [history, setHistory] = useState({ canUndo: false, canRedo: false });
+  const syncHistory = useCallback(() => {
+    setHistory({ canUndo: pastRef.current.length > 0, canRedo: futureRef.current.length > 0 });
+  }, []);
 
   // Leaving an input ends its typing session: editing it again later is a new undo step
   useEffect(() => {
@@ -31,10 +34,10 @@ export function useUndoableState<T>(initial: T, limit = 50) {
     return () => window.removeEventListener("focusout", onFocusOut);
   }, []);
 
-  const commit = (next: T) => {
+  const commit = useCallback((next: T) => {
     stateRef.current = next;
     setState(next);
-  };
+  }, []);
 
   const update = useCallback(
     (updater: (prev: T) => T, options?: { record?: boolean }) => {
@@ -61,11 +64,11 @@ export function useUndoableState<T>(initial: T, limit = 50) {
         pastRef.current.push(prev);
         if (pastRef.current.length > limit) pastRef.current.shift();
         futureRef.current = [];
-        bumpHistory();
+        syncHistory();
       }
       commit(next);
     },
-    [limit]
+    [limit, commit, syncHistory]
   );
 
   const undo = useCallback(() => {
@@ -74,8 +77,8 @@ export function useUndoableState<T>(initial: T, limit = 50) {
     futureRef.current.push(stateRef.current);
     lastRecordElRef.current = null;
     commit(prev);
-    bumpHistory();
-  }, []);
+    syncHistory();
+  }, [commit, syncHistory]);
 
   const redo = useCallback(() => {
     const next = futureRef.current.pop();
@@ -83,16 +86,16 @@ export function useUndoableState<T>(initial: T, limit = 50) {
     pastRef.current.push(stateRef.current);
     lastRecordElRef.current = null;
     commit(next);
-    bumpHistory();
-  }, []);
+    syncHistory();
+  }, [commit, syncHistory]);
 
   const reset = useCallback((next: T) => {
     pastRef.current = [];
     futureRef.current = [];
     lastRecordElRef.current = null;
     commit(next);
-    bumpHistory();
-  }, []);
+    syncHistory();
+  }, [commit, syncHistory]);
 
   return {
     state,
@@ -100,7 +103,7 @@ export function useUndoableState<T>(initial: T, limit = 50) {
     undo,
     redo,
     reset,
-    canUndo: pastRef.current.length > 0,
-    canRedo: futureRef.current.length > 0,
+    canUndo: history.canUndo,
+    canRedo: history.canRedo,
   };
 }

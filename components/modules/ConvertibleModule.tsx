@@ -211,7 +211,6 @@ export function ConvertibleModule({
   const totalConvAmount = calcResults?.investors.reduce((s, r) => s + r.totalConversionAmount, 0) ?? 0;
   const totalNewShares = calcResults?.investors.reduce((s, r) => s + r.newShares, 0) ?? 0;
 
-  const colCount = showInterest ? 4 : 2;
   const minWidth = showInterest ? 420 : 300;
 
   const overlayError = cfg.connectedConversionId && calcResults?.status === "error"

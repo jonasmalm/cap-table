@@ -13,7 +13,6 @@ import type { UpdateModuleOptions,
   CapType,
 } from "@/types/modules";
 import { defaultShareholderConfig } from "@/types/modules";
-import { fmtMoney } from "./PricedRoundModule";
 
 interface ConversionModuleProps {
   module: CanvasModule;

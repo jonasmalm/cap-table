@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { UpdateModuleOptions, CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig } from "@/types/modules";
 import { GridCell } from "@/components/GridCell";
 import {
@@ -36,7 +36,7 @@ function parseNumberInput(s: string): number {
 }
 
 export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: ShareholderModuleProps) {
-  const config = normalizeConfig(module);
+  const config = useMemo(() => normalizeConfig(module), [module]);
   const { shareholders, esopPrograms } = config;
   const { registerPasteHandler, registerClearHandler } = useGridNavigation();
 
@@ -126,8 +126,8 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
     [esopPrograms, updateEsopPrograms]
   );
 
-  const pasteHandlerFnRef = useRef<PasteHandler>(() => {});
-  pasteHandlerFnRef.current = (col, row, lines) => {
+  // Effect events always see the latest shareholders/config without re-registering the handler
+  const onPaste = useEffectEvent<PasteHandler>((col, row, lines) => {
     if (col < columnOffset || col > columnOffset + 1) return;
     const localCol = col - columnOffset;
 
@@ -177,14 +177,13 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
       });
       updateEsopPrograms(next);
     }
-  };
+  });
 
   useEffect(() => {
-    return registerPasteHandler((col, row, lines) => pasteHandlerFnRef.current(col, row, lines));
+    return registerPasteHandler((col, row, lines) => onPaste(col, row, lines));
   }, [registerPasteHandler]);
 
-  const clearHandlerFnRef = useRef<ClearHandler>(() => {});
-  clearHandlerFnRef.current = (cells) => {
+  const onClear = useEffectEvent<ClearHandler>((cells) => {
     const nextShareholders = [...shareholders];
     const nextEsops = [...esopPrograms];
     let changed = false;
@@ -198,10 +197,10 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
       changed = true;
     }
     if (changed) onUpdate(module.id, { ...config, shareholders: nextShareholders, esopPrograms: nextEsops });
-  };
+  });
 
   useEffect(() => {
-    return registerClearHandler((cells) => clearHandlerFnRef.current(cells));
+    return registerClearHandler((cells) => onClear(cells));
   }, [registerClearHandler]);
 
   return (

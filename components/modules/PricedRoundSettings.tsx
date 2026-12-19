@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useEditKeys } from "@/components/useEditKeys";
 import type { UpdateModuleOptions, CanvasModule, ModuleConfig, PricedRoundConfig, ValuationMode, ProRataBase, ProRataMode } from "@/types/modules";
 import { NumberStepper } from "@/components/NumberStepper";
@@ -112,7 +112,7 @@ function fmtPct(value: number): string {
 
 export function PricedRoundSettings({ module, onUpdate, previousModule }: PricedRoundSettingsProps) {
   const prevConfig = normalizePrevConfig(previousModule ?? null);
-  const cfg = normalizePricedConfig(module);
+  const cfg = useMemo(() => normalizePricedConfig(module), [module]);
   const calc = computePricedRound(prevConfig.shareholders, prevConfig.esopPrograms, cfg);
 
   const updateConfig = useCallback(

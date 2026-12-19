@@ -18,6 +18,12 @@ import type { SpringPreset } from "@/lib/motion";
 
 export const DELETE_ZONE_ID = "delete-zone";
 
+// Connection-line geometry (px)
+const DROP_DEPTH = 18;
+const LEVEL_SPACING = 10;
+const LEAVE_ENTER_OFFSET = 4; // leaving leg shifts right, entering leg shifts left
+const SIBLING_SPREAD = LEAVE_ENTER_OFFSET * 2; // between sibling legs — matches enter/leave gap
+
 function getEditableColumnCount(type: ModuleTypeId): number {
   switch (type) {
     case "shareholder":   return 2;
@@ -558,11 +564,6 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
     return () => window.removeEventListener("keydown", onKey);
   }, [connectingState]);
 
-  const DROP_DEPTH = 18;
-  const LEVEL_SPACING = 10;
-  const LEAVE_ENTER_OFFSET = 4; // px; leaving leg shifts right, entering leg shifts left
-  const SIBLING_SPREAD = LEAVE_ENTER_OFFSET * 2; // px between sibling legs — matches enter/leave gap
-
   // Recompute SVG lines imperatively. getBoundingClientRect() returns viewport-space coords;
   // dividing by scale converts them to local SVG coords (inside the TransformComponent).
   // Integer rounding prevents float noise from triggering re-renders.
@@ -665,7 +666,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
       }
       return next;
     });
-  }, [modules]);
+  }, [modules, scaleRef]);
 
   // Re-run whenever modules change (covers settings changes, new connections, added modules)
   useEffect(() => {
@@ -710,7 +711,9 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
     };
   }, [canvasApi, measureColumns]);
 
-  // Runs after every commit, but only does work when a snapshot or landing is pending.
+  // Runs after every commit, but only does work when a snapshot or landing is pending. The refs
+  // are cleared before any state update, so the re-render it causes returns early (no loop).
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally runs after every commit
   useLayoutEffect(() => {
     const snap = snapshotRef.current;
     const landing = landingRef.current;
