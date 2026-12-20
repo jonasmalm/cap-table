@@ -129,7 +129,8 @@ export function ModulePalette({
   );
 
   return (
-    <header className="flex h-16 min-h-16 items-stretch border-b border-ink-line bg-ink-bg">
+    <header className="relative z-[60] flex h-16 min-h-16 items-stretch border-b border-ink-line bg-ink-bg">
+      {/* relative + z-60: the menus below must sit above the canvas, incl. its frozen name column (z-50). */}
       {/* ── Wide screens: everything in one row ───────────────────────────────── */}
       <div className="hidden items-center gap-2 px-4 md:flex">
         <span className="display-700 mr-2 text-[10px] text-ink-muted">Add module</span>
