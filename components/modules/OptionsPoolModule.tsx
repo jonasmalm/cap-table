@@ -368,7 +368,7 @@ export function OptionsPoolModule({
                         <FormattedShareInput
                           value={row.change}
                           onChange={(v) => updateEsopChange(i, v)}
-                          className="input-cell w-20 h-7 text-sm text-right tabular-nums text-ink-soft bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text"
+                          className="input-cell w-20 h-7 text-sm text-right tabular-nums text-ink-soft cell-input px-0 py-0"
                           ariaLabel={`New options for ${row.label}`}
                         />
                       </GridCell>

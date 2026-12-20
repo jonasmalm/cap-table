@@ -188,6 +188,24 @@ body {
     color: var(--ink-text);
   }
 
+  /* Table cell inputs: box-less like .field. In edit mode an underline is drawn just under the
+     text (a 1px gradient, so the cell's size and the selection ring don't move). */
+  .cell-input {
+    @apply rounded-none outline-none;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  .cell-input:focus {
+    color: var(--ink-input);
+    outline: none;
+    box-shadow: none;
+    background-image: linear-gradient(var(--ink-text), var(--ink-text));
+    background-repeat: no-repeat;
+    background-size: 100% 1px;
+    background-position: 0 calc(50% + 9px);
+  }
+
   /* Square checkbox with an accent fill and a cross when checked. */
   .check {
     @apply h-3.5 w-3.5 cursor-pointer rounded-none align-middle;
@@ -211,6 +229,15 @@ body {
   .chip {
     @apply flex h-[18px] w-[18px] flex-shrink-0 items-center justify-center rounded-none text-[10px] leading-none transition-colors;
     border: 1px solid currentColor;
+  }
+
+  /* A required connection that is still missing: same red as the "Not connected" band. */
+  .chip-missing {
+    color: var(--mod-error-text);
+    background: color-mix(in srgb, var(--mod-error) 14%, transparent);
+  }
+  .chip-missing:hover {
+    background: color-mix(in srgb, var(--mod-error) 30%, transparent);
   }
 
   .chip-dot {
@@ -314,6 +341,11 @@ body {
 }
 .theme-toggle-knob.is-light {
   transform: translateX(22px);
+}
+
+/* Header menus on narrow screens (Add module, ⋯). */
+.header-popover {
+  box-shadow: var(--shadow-lift);
 }
 
 /* ── Drag & drop feel ──────────────────────────────────────────────────────

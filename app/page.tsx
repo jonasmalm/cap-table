@@ -22,7 +22,8 @@ import type {
 import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem, UpdateModuleOptions } from "@/types/modules";
 import { getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { serializeModules, deserializeModules } from "@/lib/serialization";
-import { ModulePalette } from "@/components/ModulePalette";
+import { ModulePalette, paletteKey } from "@/components/ModulePalette";
+import type { PaletteVariant } from "@/components/ModulePalette";
 import { Canvas, DELETE_ZONE_ID } from "@/components/Canvas";
 import { GridNavigationProvider } from "@/contexts/GridNavigationContext";
 import { useUndoableState } from "@/lib/useUndoableState";
@@ -271,7 +272,9 @@ export default function Home() {
 
     if (data?.type === "palette") {
       const moduleType = data.moduleType as ModuleTypeId;
-      const chip = document.querySelector<HTMLElement>(`[data-palette-type="${moduleType}"]`);
+      const chip = document.querySelector<HTMLElement>(
+        `[data-palette-key="${paletteKey(moduleType, data.variant as PaletteVariant)}"]`
+      );
       const chipRect = chip?.getBoundingClientRect();
       setPickup({
         grab: chipRect ? { x: pointer.clientX - chipRect.left, y: pointer.clientY - chipRect.top } : { x: 0, y: 0 },
@@ -322,8 +325,16 @@ export default function Home() {
       if (activeData?.type === "module" && from) {
         canvasApi.current?.land(activeData.id as string, from, { isNew: false, preset: springs().snappy, click: false });
       } else if (activeData?.type === "palette") {
-        const chip = document.querySelector<HTMLElement>(`[data-palette-type="${activeData.moduleType as string}"]`);
-        releaseGhost(chip?.getBoundingClientRect() ?? null, "home");
+        // A chip from the narrow-screen menu flies back to the "Add module" button, since the
+        // menu closes as the drag ends.
+        const variant = activeData.variant as PaletteVariant;
+        const home =
+          variant === "menu"
+            ? document.querySelector<HTMLElement>("[data-palette-home]")
+            : document.querySelector<HTMLElement>(
+                `[data-palette-key="${paletteKey(activeData.moduleType as ModuleTypeId, variant)}"]`
+              );
+        releaseGhost(home?.getBoundingClientRect() ?? null, "home");
       }
     },
     []

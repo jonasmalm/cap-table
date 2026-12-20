@@ -163,7 +163,7 @@ export function ConversionSettings({
           {/* Priced round connection button */}
           {cfg.conversionSource === "priced-round" && (
             <div className={rowClass}>
-              <span className={labelClass}>Priced round</span>
+              <span className={`${labelClass} ${connectedRound || isThisConnecting ? "" : "!text-mod-error-text"}`}>Priced round</span>
               <button
                 title={
                   isThisConnecting
@@ -181,7 +181,7 @@ export function ConversionSettings({
                   ? "text-mod-conversion-text bg-mod-conversion/20 animate-pulse"
                   : connectedRound
                   ? "text-mod-conversion-text bg-mod-conversion/15 hover:bg-mod-conversion/30"
-                  : "text-ink-muted hover:text-ink-text"
+                  : "chip-missing"
                 }`}
                 aria-label="Connect to priced round"
               >

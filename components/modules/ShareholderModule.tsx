@@ -243,7 +243,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                         updateShareholder(i, { label: e.target.value })
                       }
                       onPointerDown={(e) => e.stopPropagation()}
-                      className={`input-cell w-full min-w-[80px] h-7 text-sm text-left bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text ${duplicateLabels.has(row.label) ? "text-mod-error-text" : "text-ink-soft"}`}
+                      className={`input-cell w-full min-w-[80px] h-7 text-sm text-left cell-input px-0 py-0 ${duplicateLabels.has(row.label) ? "text-mod-error-text" : "text-ink-soft"}`}
                       tabIndex={0}
                     />
                   </GridCell>
@@ -253,7 +253,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                     <FormattedShareInput
                       value={row.inputTotal + row.change}
                       onChange={(v) => updateShareholder(i, { change: Math.max(0, v - row.inputTotal) })}
-                      className="input-cell w-20 h-7 text-sm text-right tabular-nums text-ink-soft bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text"
+                      className="input-cell w-20 h-7 text-sm text-right tabular-nums text-ink-soft cell-input px-0 py-0"
                       ariaLabel={`Shares for ${row.label}`}
                     />
                   </GridCell>
@@ -299,7 +299,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                         updateEsop(i, { label: e.target.value })
                       }
                       onPointerDown={(e) => e.stopPropagation()}
-                      className={`input-cell w-full min-w-[80px] h-7 text-sm text-left bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text ${duplicateLabels.has(row.label) ? "text-mod-error-text" : "text-ink-muted"}`}
+                      className={`input-cell w-full min-w-[80px] h-7 text-sm text-left cell-input px-0 py-0 ${duplicateLabels.has(row.label) ? "text-mod-error-text" : "text-ink-muted"}`}
                       tabIndex={0}
                       aria-label="ESOP program name"
                     />
@@ -310,7 +310,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                     <FormattedShareInput
                       value={row.inputTotal + row.change}
                       onChange={(v) => updateEsop(i, { change: Math.max(0, v - row.inputTotal) })}
-                      className="input-cell w-20 h-7 text-sm text-right tabular-nums text-ink-muted bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text"
+                      className="input-cell w-20 h-7 text-sm text-right tabular-nums text-ink-muted cell-input px-0 py-0"
                       ariaLabel={`Options for ${row.label}`}
                     />
                   </GridCell>
