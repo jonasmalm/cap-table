@@ -274,7 +274,7 @@ export function ConvertibleSettings({
 
           {/* Convert in (connection) */}
           <div className={rowClass}>
-            <span className={labelClass}>Converted in</span>
+            <span className={`${labelClass} ${connectedConversion || isThisConnecting ? "" : "!text-mod-error-text"}`}>Converted in</span>
             <button
               title={
                 isThisConnecting
@@ -292,7 +292,7 @@ export function ConvertibleSettings({
                   ? "text-mod-convertible-text bg-mod-convertible/20 animate-pulse"
                   : connectedConversion
                   ? "text-mod-convertible-text bg-mod-convertible/15 hover:bg-mod-convertible/30"
-                  : "text-ink-muted hover:text-ink-text"
+                  : "chip-missing"
                 }`}
               aria-label="Connect to Conversion module"
             >

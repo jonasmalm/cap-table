@@ -388,7 +388,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
   }, [registerClearHandler]);
 
   const inputCellClass =
-    "input-cell w-28 h-7 text-sm text-right tabular-nums text-ink-text bg-transparent border-0 rounded-none px-0 py-0 focus:outline-none focus:ring-0 focus:bg-ink-raise focus:text-ink-text";
+    "input-cell w-28 h-7 text-sm text-right tabular-nums text-ink-text cell-input px-0 py-0";
 
   const showProRataCol = cfg.proRataEnabled;
   const showLeadCol = cfg.proRataEnabled && cfg.proRataMode === "target-size";
