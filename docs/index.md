@@ -45,7 +45,12 @@ To link, click the round dot in the module, then click the module to link to. Yo
 
 **Pre-money** is what the company is worth before the new money. **Post-money** is pre-money plus the new money.
 
-> 2m invested at 8m pre-money gives 10m post-money. The investor gets 2m / 10m = 20%.
+```
+post-money = pre-money + invested amount
+  = 8m + 2m = 10m
+ownership = invested amount / post-money
+  = 2m / 10m = 20%
+```
 
 ## Save and share
 

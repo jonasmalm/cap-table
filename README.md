@@ -50,4 +50,5 @@ The docs explain the modules and the calculations. They are the markdown files i
 - **Edit or add a page** – edit or add a `.md` file in `docs/`. The first `#` heading is the title. The menu follows the order of the links in `docs/index.md`.
 - **Link to a page** – `[text](convertibles.md#examples)`.
 - **Link to an example** – save a table from the app into `docs/examples/` and link to it: `[Open in the app](examples/name.captable)`. The build turns it into a share link that opens the table.
+- **Write a calculation** – use a ``` block without a language. Each term gets its own colour, and so do the numbers on the lines below it, matched by position (`components/Formula.tsx`).
 - A link to a missing file fails the build.

@@ -17,22 +17,38 @@ Capitalization is all shares and options before the round, including converted c
 
 There are 1m shares and options before the round.
 
-- Share price = 5m / 1m shares = **5.00**
-- New shares = 1m / 5.00 = 200,000
-- Post-money = 5m + 1m = 6m
-- The investor gets 1m / 6m = **16.67%**
+```
+share price = pre-money / capitalization
+  = 5m / 1m = 5.00
+new shares = invested amount / share price
+  = 1m / 5.00 = 200,000
+post-money = pre-money + invested amount
+  = 5m + 1m = 6m
+ownership = invested amount / post-money
+  = 1m / 6m = 16.67%
+```
 
 [Open in the app](examples/round-1m-at-5m.captable)
 
 ### Example: 15% dilution
 
-| | 1m invested | 2m invested |
-|---|---|---|
-| Post-money = invested / 0.15 | 6.67m | 13.33m |
-| Pre-money = post-money − invested | 5.67m | 11.33m |
-| Share price = pre-money / 1m shares | 5.67 | 11.33 |
+There are 1m shares and options before the round, and 1m is invested.
 
-The dilution stays at 15%. More money means a higher valuation.
+```
+post-money = invested amount / dilution
+  = 1m / 15% = 6.67m
+pre-money = post-money − invested amount
+  = 6.67m − 1m = 5.67m
+share price = pre-money / capitalization
+  = 5.67m / 1m = 5.67
+```
+
+The dilution stays at 15% if more is invested, so more money means a higher valuation:
+
+| Invested | Post-money | Pre-money | Share price |
+|---|---|---|---|
+| 1m | 6.67m | 5.67m | 5.67 |
+| 2m | 13.33m | 11.33m | 11.33 |
 
 Open in the app: [1m](examples/dilution-15-1m.captable) or [2m](examples/dilution-15-2m.captable).
 
@@ -60,4 +76,4 @@ So the actual pre-money and investment end up slightly off target. In the 15% ex
 
 **Too many shares** make the price tiny, so rounding it changes the valuation a lot. Use more decimals.
 
-At least 100,000 shares is a good rule of thumb. If you have too few, add a Stock split before the round.
+If you have too few shares, consider adding a Stock split before the round.

@@ -57,6 +57,16 @@
   --mod-pool-text: var(--mod-pool);
   --mod-split-text: var(--mod-split);
   --mod-error-text: var(--mod-error);
+
+  /* Terms in the docs' calculations (components/Formula.tsx) */
+  --term-blue: #4fb3d9;
+  --term-lime: #d9ed92;
+  --term-amber: #f2b84b;
+  --term-teal: #52b69a;
+  --term-coral: #f08a80;
+  --term-violet: #b9a2f5;
+  --term-pink: #f09ac6;
+  --term-plain: var(--ink-input);
 }
 
 [data-theme="light"] {
@@ -78,6 +88,14 @@
   --ink-on-text: #ffffff;
 
   --shadow-k: 0.3;
+
+  --term-blue: #126f8b;
+  --term-lime: #5f6d14;
+  --term-amber: #965700;
+  --term-teal: #1f7560;
+  --term-coral: #b8433a;
+  --term-violet: #6a4bc4;
+  --term-pink: #a83a78;
 
   /* The light accents are darkened when used as text so they stay readable on white. */
   --mod-convertible-text: color-mix(in srgb, var(--mod-convertible) 50%, #000);
@@ -784,10 +802,45 @@ body {
   font-size: 0.86em;
 }
 .docs pre {
-  overflow-x: auto;
-  padding: 12px 14px;
+  padding: 14px 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   background: var(--ink-raise);
   border: 1px solid var(--ink-line);
+}
+/* Calculations (components/Formula.tsx). Wrapped lines are indented under the first. */
+.docs .formula {
+  margin-block: 20px;
+  border-left: 3px solid var(--mod-pool);
+  line-height: 1.9;
+}
+.formula-line {
+  display: block;
+  padding-left: 2em;
+  text-indent: -2em;
+}
+.formula-step {
+  padding-left: 4em;
+}
+/* A new calculation after a worked-out one. */
+.formula-step + .formula-line:not(.formula-step) {
+  margin-top: 10px;
+}
+.formula-name,
+.formula-num {
+  color: var(--ink-input);
+}
+.formula-result,
+.formula-fn {
+  font-weight: 700;
+  color: var(--ink-input);
+}
+.formula-op {
+  color: var(--ink-soft);
+}
+.formula-punct,
+.formula-comment {
+  color: var(--ink-muted);
 }
 .docs-table {
   overflow-x: auto;

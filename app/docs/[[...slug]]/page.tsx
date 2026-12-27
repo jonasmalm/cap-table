@@ -3,6 +3,7 @@ import Markdown from "react-markdown";
 import type { Components } from "react-markdown";
 import rehypeSlug from "rehype-slug";
 import remarkGfm from "remark-gfm";
+import { Formula } from "@/components/Formula";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { listDocs, loadDoc } from "@/lib/docs";
 import { HASH_PREFIX } from "@/lib/shareUrl";
@@ -36,6 +37,12 @@ const components: Components = {
         {newTab && <span aria-hidden> ↗</span>}
       </a>
     );
+  },
+  // A ``` block without a language is a calculation.
+  pre: ({ node, children }) => {
+    const code = node?.children[0];
+    const text = code?.type === "element" && !code.properties.className && code.children[0];
+    return text && text.type === "text" ? <Formula text={text.value} /> : <pre>{children}</pre>;
   },
   table: ({ children }) => (
     <div className="docs-table">

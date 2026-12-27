@@ -1,6 +1,6 @@
 # Options
 
-New Options adds options to an option program (ESOP).
+New Options adds options to an option program (an Employee Stock Option Pool, or ESOP for short).
 
 - **Manual:** you enter the number of new options.
 - **Automatic:** you enter a target, such as 10% fully diluted, and link to the module where it should hold. The app finds the number.
