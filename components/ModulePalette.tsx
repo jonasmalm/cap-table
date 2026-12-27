@@ -43,6 +43,8 @@ interface ModulePaletteProps {
   canAutosave: boolean;
   autosave: boolean;
   onAutosaveChange: (on: boolean) => void;
+  /** Save, Open, New and Share are off while the quickstart example is shown. */
+  fileActionsDisabled: boolean;
   notices: Notice[];
   onDismissNotice: (key: string) => void;
   onUndo: () => void;
@@ -145,6 +147,7 @@ export function ModulePalette({
   canAutosave,
   autosave,
   onAutosaveChange,
+  fileActionsDisabled,
   notices,
   onDismissNotice,
 }: ModulePaletteProps) {
@@ -215,17 +218,18 @@ export function ModulePalette({
 
       <div className="relative hidden flex-shrink-0 items-center gap-2 border-l border-ink-line px-4 md:flex">
         <SaveStatusLabel status={saveStatus} fileName={fileName} className="mr-1 w-[9ch] 2xl:w-[14.75ch]" />
-        <button type="button" onClick={onNew} title="Start over from the starting cap table" className="btn">
+        <button type="button" onClick={onNew} disabled={fileActionsDisabled} title="Start over from the starting cap table" className="btn">
           New
         </button>
         {/* Save, plus a menu with Copy sharable link and (where files can be written in place) Autosave. */}
         <div ref={saveMenuRef} className="relative flex">
-          <button type="button" onClick={onSave} title="Save (Ctrl+S)" className="btn btn-inv">
+          <button type="button" onClick={onSave} disabled={fileActionsDisabled} title="Save (Ctrl+S)" className="btn btn-inv">
             Save
           </button>
           <button
             type="button"
             onClick={() => setSaveMenuOpen((o) => !o)}
+            disabled={fileActionsDisabled}
             aria-expanded={saveMenuOpen}
             aria-haspopup="true"
             aria-label="Save options"
@@ -259,7 +263,7 @@ export function ModulePalette({
             </div>
           )}
         </div>
-        <button type="button" onClick={onLoad} title="Open (Ctrl+O)" className="btn">
+        <button type="button" onClick={onLoad} disabled={fileActionsDisabled} title="Open (Ctrl+O)" className="btn">
           Open
         </button>
         <NoticeList notices={notices} onDismiss={onDismissNotice} className="absolute right-4 top-full mt-2" />
@@ -267,7 +271,7 @@ export function ModulePalette({
 
       {/* ── Narrow screens: sharing a link is the way to pass a table on (phones don't do files) ── */}
       <div className="flex flex-shrink-0 items-center border-l border-ink-line px-2 min-[400px]:px-3 md:hidden">
-        <button type="button" onClick={onCopyLink} title="Copy sharable link" className="btn whitespace-nowrap">
+        <button type="button" onClick={onCopyLink} disabled={fileActionsDisabled} title="Copy sharable link" className="btn whitespace-nowrap">
           <span>
             Share<span className="max-[399px]:hidden"> link</span>
           </span>
@@ -316,6 +320,7 @@ export function ModulePalette({
                   onSave();
                   setMoreOpen(false);
                 }}
+                disabled={fileActionsDisabled}
                 className="btn btn-inv w-full justify-center"
               >
                 Save
@@ -326,11 +331,12 @@ export function ModulePalette({
                   onLoad();
                   setMoreOpen(false);
                 }}
+                disabled={fileActionsDisabled}
                 className="btn w-full justify-center"
               >
                 Open
               </button>
-              {canAutosave && <AutosaveSwitch on={autosave} onChange={onAutosaveChange} className="w-full justify-center" />}
+              {canAutosave && !fileActionsDisabled && <AutosaveSwitch on={autosave} onChange={onAutosaveChange} className="w-full justify-center" />}
             </div>
             <button
               type="button"
@@ -338,6 +344,7 @@ export function ModulePalette({
                 onNew();
                 setMoreOpen(false);
               }}
+              disabled={fileActionsDisabled}
               className="btn w-full justify-center"
             >
               New

@@ -27,6 +27,11 @@ export interface CanvasMotionApi {
     fromRect: DOMRect,
     options: { isNew: boolean; preset?: SpringPreset; /** Play the lock-in "click" on contact (drops, not returns). */ click?: boolean }
   ): void;
+  /**
+   * Zoom out (never in) and pan so every module is visible. If they still don't fit at a readable
+   * size, `align` picks which end of the table to show.
+   */
+  fit(align: "start" | "end"): void;
 }
 
 export interface DragFeel {

@@ -17,6 +17,13 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Drag a module from the top bar and drop it on the canvas (or between existing modules). Use mouse/trackpad to pan and zoom.
 
+## Quickstart guide
+
+The guide opens on the first visit and again after two weeks away (`cap-table-last-visit` in localStorage). It can always be reopened from the **?** button in the bottom right. It ends with an optional example that runs on its own table, so the user's table is not touched.
+
+- **Edit the text** in `content/guide.ts`. It holds every page, example step and button label.
+- The example's steps and numbers are in `lib/exampleTour.ts`.
+
 ## Files & sharing
 
 - **Save / Open** – cap tables are saved as `.captable` files (JSON inside; old `.json` saves still load).
