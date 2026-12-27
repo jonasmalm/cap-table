@@ -72,7 +72,7 @@ Pro-rata lets existing owners invest in the round to keep their share of the com
 - **Target size:** the round has a fixed size. Pro-rata investors get their share of it. Investors marked **Lead** split what is left.
 - **On top:** pro-rata investors invest on top of the other money. The round grows until they keep their ownership.
 
-**Pro-rata based on** decides how ownership is counted: with options (fully diluted) or without, or by the [YC SAFE side letter](#yc-safe-side-letter).
+**Pro-rata based on** decides how ownership is counted: with options (fully diluted) or without, or by the [YC SAFE side letter](#yc-safe-pro-rata-side-letter).
 
 ## Why target and actual differ
 
@@ -91,7 +91,7 @@ So the actual pre-money and investment end up slightly off target. In the 15% ex
 
 If you have too few shares, consider adding a Stock split before the round.
 
-## YC SAFE side letter
+## YC SAFE pro-rata side letter
 
 YC's post-money SAFE has no pro-rata right in itself. It comes from a separate agreement, the Pro Rata Side Letter, which counts ownership in its own way. To use it, set **Pro-rata based on** to **YC SAFE side letter**.
 
@@ -134,5 +134,5 @@ The investor owns 9.3% after the round and not 10%, as the new options still dil
 ### Good to know
 
 - **Place New Options after the Conversion** if the options are part of the round. Options before the Conversion count as existing. [See how to place them](options.md#where-to-place-it).
-- **Promised options** should be in the table from the start. Then the whole pool increase can be left out.
+- **Promised options** that the existing pool has no room for should be added before the Conversion, so that they count. [See promised options](options.md#promised-options-term-specific-to-yc-safes).
 - **Other pro-rata rights in the same round,** for example from an earlier priced round, are counted differently. Leave those investors unticked and enter their amounts by hand.

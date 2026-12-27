@@ -75,6 +75,26 @@ To check your agreement, find how the share price at the cap is calculated. It i
 
 - **Options added before the round,** and not as part of it, should be placed before the Conversion.
 - **The warning in New Options** shows when you add options between a convertible with a cap or floor and its Conversion. If your options should be there, you can ignore it.
-- **Special case for YC post-money SAFEs - Promised options:** if you have promised more options than the pool has room for, the part of the pool increase needed to cover them doesn't dilute a post-money SAFE converting at its cap. Any increase beyond that does.
+- **Promised options and YC post-money SAFEs:** see [below](#promised-options-term-specific-to-yc-safes).
 - **Both a YC post-money SAFE and an old YC pre-money SAFE:** black magic edge-case, no order is right for both. Place New Options after, but the old SAFE then gets too few shares.
 - **Floor:** if a convertible converts at the floor, the order matters in the same way as for a cap.
+
+## Promised options (term specific to YC SAFEs)
+
+Promised options are options you have promised to someone, for example in an offer letter, but not granted yet. YC's post-money SAFE counts them as if they already exist, so they don't dilute a SAFE that converts at its cap.
+
+- **The existing pool has room for them:** do nothing. They are already counted as part of the pool.
+- **The pool is too small:** add the missing options **before** the Conversion. Add the rest of the pool increase after it, as usual.
+
+Example: the pool has 100,000 unallocated options, but you have promised 150,000. The round also needs 200,000 new options.
+
+```
+missing options = promised options − unallocated options
+  = 150,000 − 100,000 = 50,000
+rest of the increase = new options − missing options
+  = 200,000 − 50,000 = 150,000
+```
+
+Add 50,000 before the Conversion and 150,000 after it.
+
+The easiest way is to add the missing options to the Shareholders module, or in a New Options before the Convertible. Between the Convertible and the Conversion gives the same result, but the app then shows a warning about the order. You can ignore it for these options.

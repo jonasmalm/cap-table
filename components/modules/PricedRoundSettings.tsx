@@ -11,7 +11,7 @@ import { NumberStepper } from "@/components/NumberStepper";
 import { normalizePrevConfig, normalizePricedConfig, computePricedRound, fmtMoney, MONEY_DECIMALS } from "./PricedRoundModule";
 
 const SIDE_LETTER_WARNING =
-  "The YC side letter only covers shares from SAFEs with a post-money cap that convert in this round. [More in docs](/docs/priced-rounds#yc-safe-side-letter)";
+  "The YC side letter only covers shares from SAFEs with a post-money cap that convert in this round. [More in docs](/docs/priced-rounds#yc-safe-pro-rata-side-letter)";
 
 interface PricedRoundSettingsProps {
   module: CanvasModule;
