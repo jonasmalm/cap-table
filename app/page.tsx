@@ -21,7 +21,13 @@ import type {
 } from "@dnd-kit/core";
 import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem, UpdateModuleOptions } from "@/types/modules";
 import { getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
-import { serializeModules, deserializeModules } from "@/lib/serialization";
+import { serializeModules } from "@/lib/serialization";
+import { FILE_ACCEPT, openWithPicker, readHandle, stripExtension, supportsFileSystemAccess } from "@/lib/fileAccess";
+import { decodeShareHash, encodeShareHash, MAX_SHARE_HASH_LENGTH } from "@/lib/shareUrl";
+import { useDocument } from "@/lib/useDocument";
+import { useNotices } from "@/lib/useNotices";
+import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
+import { FileDropOverlay } from "@/components/FileDropOverlay";
 import { ModulePalette, paletteKey } from "@/components/ModulePalette";
 import type { PaletteVariant } from "@/components/ModulePalette";
 import { Canvas, DELETE_ZONE_ID } from "@/components/Canvas";
@@ -182,10 +188,21 @@ const initialModules: CanvasModule[] = [
   },
 ];
 
+/** The empty starting table, minified: it gets no share hash, so the URL stays clean. */
+const INITIAL_SHARE_JSON = serializeModules(initialModules, { pretty: false });
+const SHARED_FILE_NAME = "shared cap table";
+
+/** Current page URL with `hash` (or no hash), keeping Next's router state intact. */
+function replaceHash(hash: string) {
+  const url = location.pathname + location.search + hash;
+  if (url !== location.pathname + location.search + location.hash) history.replaceState(history.state, "", url);
+}
+
 export default function Home() {
   // Undo/redo history is kept in memory only; it is never part of the JSON export.
   const {
     state: modules,
+    get: getModules,
     update: setModules,
     undo,
     redo,
@@ -431,17 +448,6 @@ export default function Home() {
     [setModules]
   );
 
-  const handleSave = useCallback(() => {
-    const json = serializeModules(modules);
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "cap-table.json";
-    a.click();
-    URL.revokeObjectURL(url);
-  }, [modules]);
-
   const shareholderMod = modules[0];
   const allShLabels = [
     ...((shareholderMod?.config?.shareholders as LineItem[] | undefined) ?? []),
@@ -449,25 +455,162 @@ export default function Home() {
   ].map((li) => li.label);
   const hasDuplicateNames = new Set(allShLabels).size < allShLabels.length;
 
-  const handleLoad = useCallback((file: File) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
+  // ── The open document: save / open / unsaved changes ──────────────────────────────────
+  const fitView = useCallback(() => setViewResetToken((t) => t + 1), []);
+  const { notices, notify, dismiss } = useNotices();
+  const doc = useDocument({
+    modules,
+    getModules,
+    resetModules,
+    hasHistory: canUndo || canRedo,
+    saveBlocked: hasDuplicateNames,
+    onOpened: fitView,
+    notify,
+    dismiss,
+  });
+
+  // The "can't save" notice goes away by itself once the names are unique again.
+  useEffect(() => {
+    if (!hasDuplicateNames) dismiss("save-blocked");
+  }, [hasDuplicateNames, dismiss]);
+
+  const openFailed = useCallback(
+    (err: unknown) => notify({ key: "open-failed", kind: "error", text: `Couldn't open the file: ${(err as Error).message}` }),
+    [notify]
+  );
+  const { save, open: openDocument, requestReplace } = doc;
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const openFile = useCallback(
+    async (file: File, handle: FileSystemFileHandle | null) => {
+      const text = await file.text();
+      requestReplace(() => openDocument(text, stripExtension(file.name), handle));
+    },
+    [requestReplace, openDocument]
+  );
+
+  /** Open button / Ctrl+O: pick first, then ask about unsaved changes (a cancelled pick asks nothing). */
+  const handleLoad = useCallback(async () => {
+    if (!supportsFileSystemAccess()) {
+      fileInputRef.current?.click();
+      return;
+    }
+    try {
+      const picked = await openWithPicker();
+      if (picked) requestReplace(() => openDocument(picked.text, picked.name, picked.handle));
+    } catch (err) {
+      openFailed(err);
+    }
+  }, [requestReplace, openDocument, openFailed]);
+
+  // Installed app: files opened from the OS (double-click a .captable) arrive here, with a
+  // writable handle so Save goes back to the same file. Each file opens in its own window.
+  useEffect(() => {
+    window.launchQueue?.setConsumer(async ({ files }) => {
+      const handle = files[0];
+      if (!handle) return;
       try {
-        const loaded = deserializeModules(e.target!.result as string);
-        resetModules(loaded);
-        setViewResetToken((t) => t + 1);
+        const f = await readHandle(handle);
+        requestReplace(() => openDocument(f.text, f.name, f.handle));
       } catch (err) {
-        alert("Failed to load file: " + (err as Error).message);
+        openFailed(err);
       }
+    });
+  }, [requestReplace, openDocument, openFailed]);
+
+  // ── Share link: the whole table lives in the URL hash ────────────────────────────────
+  // Until the hash from the address bar has been read, don't write one (it would erase it).
+  const [hashReady, setHashReady] = useState(false);
+  const lastHashRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function readHash(isStartup: boolean) {
+      const hash = location.hash;
+      if (hash === lastHashRef.current) return;
+      try {
+        const json = await decodeShareHash(hash);
+        if (cancelled || json === null) return;
+        lastHashRef.current = hash;
+        if (isStartup) openDocument(json, SHARED_FILE_NAME);
+        else requestReplace(() => openDocument(json, SHARED_FILE_NAME));
+      } catch {
+        if (!cancelled) {
+          notify({
+            key: "link-invalid",
+            kind: "error",
+            text: "Couldn't read the cap table in this link. It may have been cut off when it was copied.",
+          });
+        }
+      }
+    }
+    readHash(true).finally(() => {
+      if (!cancelled) setHashReady(true);
+    });
+    // A different link pasted into this tab's address bar.
+    const onHashChange = () => readHash(false);
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("hashchange", onHashChange);
     };
-    reader.readAsText(file);
-  }, [resetModules]);
+  }, [openDocument, requestReplace, notify]);
+
+  // Keep the address bar in sync (replaceState: edits never become Back-button entries).
+  // Past MAX_SHARE_HASH_LENGTH the hash is dropped rather than left stale, with a warning.
+  const linkTooLongRef = useRef(false);
+  useEffect(() => {
+    if (!hashReady) return;
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      const json = serializeModules(modules, { pretty: false });
+      const encoded = json === INITIAL_SHARE_JSON ? "" : await encodeShareHash(json);
+      if (cancelled) return;
+      const tooLong = encoded.length > MAX_SHARE_HASH_LENGTH;
+      const hash = tooLong ? "" : encoded;
+      lastHashRef.current = hash;
+      replaceHash(hash);
+      if (tooLong && !linkTooLongRef.current) {
+        notify({
+          key: "link-too-long",
+          kind: "warning",
+          text: `This cap table is too large for a link (${encoded.length.toLocaleString("en-US")} of max ${MAX_SHARE_HASH_LENGTH.toLocaleString("en-US")} characters). The address bar no longer holds it: save to a file to keep your work and to share it.`,
+        });
+      } else if (!tooLong && linkTooLongRef.current) {
+        dismiss("link-too-long");
+      }
+      linkTooLongRef.current = tooLong;
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [modules, hashReady, notify, dismiss]);
+
+  // Installed app: cache the app shell so it also starts offline.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }, []);
 
   // Ctrl/Cmd+Z undo, Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z redo. While a text field is focused
   // (a cell in edit mode, a settings input) the browser's own text undo applies instead.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      // File shortcuts work everywhere, also while typing, and replace the browser's own
+      // Save page / Open file.
+      if (key === "s") {
+        e.preventDefault();
+        if (!e.repeat) save();
+        return;
+      }
+      if (key === "o" && !e.shiftKey) {
+        e.preventDefault();
+        if (!e.repeat) handleLoad();
+        return;
+      }
       const active = document.activeElement;
       if (
         active instanceof HTMLTextAreaElement ||
@@ -476,7 +619,6 @@ export default function Home() {
       ) {
         return;
       }
-      const key = e.key.toLowerCase();
       if (key === "z" && !e.shiftKey) {
         e.preventDefault();
         animatedUndo();
@@ -487,7 +629,7 @@ export default function Home() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [animatedUndo, animatedRedo]);
+  }, [animatedUndo, animatedRedo, save, handleLoad]);
 
   const sensors = useSensors(
     useSensor(TearOffPointerSensor, {
@@ -499,6 +641,9 @@ export default function Home() {
     <div className="flex h-screen flex-col bg-[var(--background)]">
       <DragFeelContext.Provider value={feel}>
       <DndContext
+        // A fixed id keeps dnd-kit's aria-describedby ids identical on server and client.
+        // Its default is a module-level counter, which keeps counting across server renders.
+        id="cap-table-dnd"
         onDragPending={handleDragPending}
         onDragAbort={handleDragAbort}
         onDragStart={handleDragStart}
@@ -515,9 +660,15 @@ export default function Home() {
         }}
       >
         <ModulePalette
-          onSave={handleSave}
+          onSave={() => save()}
           onLoad={handleLoad}
-          saveDisabled={hasDuplicateNames}
+          fileName={doc.fileName}
+          saveStatus={doc.status}
+          canAutosave={doc.canSaveInPlace}
+          autosave={doc.autosave}
+          onAutosaveChange={doc.setAutosave}
+          notices={notices}
+          onDismissNotice={dismiss}
           onUndo={animatedUndo}
           onRedo={animatedRedo}
           canUndo={canUndo}
@@ -534,6 +685,19 @@ export default function Home() {
         <DragLayer modules={modules} pickup={pickup} />
       </DndContext>
       </DragFeelContext.Provider>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={FILE_ACCEPT}
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) openFile(file, null);
+          e.target.value = "";
+        }}
+      />
+      <FileDropOverlay onFile={openFile} />
+      <UnsavedChangesDialog {...doc.dialog} />
     </div>
   );
 }

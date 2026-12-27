@@ -45,6 +45,11 @@
   --mod-split-on: #ffffff;
   --mod-error-on: #0a0a0a;
 
+  /* Save status (header) and notices */
+  --status-ok: #99d98c;
+  --status-warn: #f2b84b;
+  --status-error: #e06c75;
+
   /* Module colour used as text on the page background */
   --mod-priced-text: var(--mod-priced);
   --mod-convertible-text: var(--mod-convertible);
@@ -55,6 +60,9 @@
 }
 
 [data-theme="light"] {
+  --status-ok: #2f8a3e;
+  --status-warn: #b86e00;
+  --status-error: #c4323f;
   color-scheme: light;
 
   --ink-bg: #fafafa;
@@ -583,4 +591,86 @@ body {
   .delete-zone.is-eating .bin-icon {
     animation: none;
   }
+}
+
+/* Unsaved-changes dialog (native <dialog>, see UnsavedChangesDialog.tsx). */
+.unsaved-dialog::backdrop {
+  background: rgb(var(--shadow-rgb) / calc(0.6 * var(--shadow-k) + 0.1));
+}
+
+/* ── Save status, autosave switch, notices (FileStatus.tsx) ────────────── */
+.save-status-new {
+  color: var(--ink-muted);
+}
+.save-status-saved {
+  color: var(--status-ok);
+}
+.save-status-unsaved {
+  color: var(--status-warn);
+}
+.save-status-failed {
+  color: var(--status-error);
+}
+.mini-switch {
+  position: relative;
+  display: inline-flex;
+  width: 24px;
+  height: 12px;
+  border: 1px solid var(--ink-dim);
+  transition: border-color 160ms;
+}
+.mini-switch-knob {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 8px;
+  height: 8px;
+  background: var(--ink-muted);
+  transition: transform var(--dur-snappy) var(--ease-snappy), background 160ms;
+}
+.mini-switch.is-on {
+  border-color: var(--status-ok);
+}
+.mini-switch.is-on .mini-switch-knob {
+  background: var(--status-ok);
+  transform: translateX(12px);
+}
+.notice {
+  box-shadow: var(--shadow-lift);
+  border-left-width: 3px;
+}
+.notice-error {
+  border-left-color: var(--status-error);
+}
+.notice-warning {
+  border-left-color: var(--status-warn);
+}
+/* Unsaved / failed marker on the narrow-screen ⋯ button. */
+.save-status-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.save-status-dot-unsaved {
+  background: var(--status-warn);
+}
+.save-status-dot-failed {
+  background: var(--status-error);
+}
+/* Save split button: a hairline between Save and its ▾, and a dot while autosave is on. */
+.save-menu-toggle {
+  border-left-color: var(--ink-bg);
+}
+.save-menu-auto-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--status-ok);
+  box-shadow: 0 0 0 1px var(--ink-text);
 }

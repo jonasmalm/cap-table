@@ -97,8 +97,12 @@ export function useUndoableState<T>(initial: T, limit = 50) {
     syncHistory();
   }, [commit, syncHistory]);
 
+  /** Latest state, including updates made earlier in the same event (before React re-renders). */
+  const get = useCallback(() => stateRef.current, []);
+
   return {
     state,
+    get,
     update,
     undo,
     redo,

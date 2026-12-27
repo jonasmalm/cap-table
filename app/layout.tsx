@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Archivo, Azeret_Mono } from "next/font/google";
 import "./globals.css";
 import { THEME_INIT_SCRIPT } from "@/components/ThemeToggle";
+import { APP_BG } from "@/lib/appIcon";
 
 const archivo = Archivo({
   subsets: ["latin"],
@@ -17,6 +18,12 @@ const azeretMono = Azeret_Mono({
 export const metadata: Metadata = {
   title: "Cap Table Simulator",
   description: "Simulate cap tables for startups with drag-and-drop modules",
+  applicationName: "Cap Table",
+  appleWebApp: { capable: true, title: "Cap Table" },
+};
+
+export const viewport: Viewport = {
+  themeColor: APP_BG,
 };
 
 export default function RootLayout({
