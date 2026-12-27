@@ -3,7 +3,7 @@
 import { Fragment, useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import type { ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
-import type { UpdateModuleOptions, CanvasModule, ModuleTypeId, ModuleConfig, LineItem, ModuleLineItemsConfig, OptionsPoolAutoTarget, ConvertibleConfig } from "@/types/modules";
+import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem, ModuleLineItemsConfig, OptionsPoolAutoTarget, ConvertibleConfig } from "@/types/modules";
 import { SHAREHOLDER_MODULE_ID, getDefaultConfig } from "@/types/modules";
 import { ModuleRenderer, ModuleSettingsRenderer } from "./modules";
 import type { ConnectingState } from "./modules";
@@ -81,7 +81,7 @@ function DeleteDropZone({ visible, eating }: { visible: boolean; eating: boolean
 
 interface CanvasProps {
   modules: CanvasModule[];
-  onUpdateModule?: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
+  onUpdateModule?: (moduleId: string, config: ModuleConfig) => void;
   /** Bumped by the parent to request a re-fit of the view (e.g. after loading a file). */
   viewResetToken?: number;
   /**
@@ -813,7 +813,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
   // ── Grow the row up front for a taller new module ───────────────────────────────────────
   // A new module's settings may be taller than every column's today; once dropped, all columns
   // stretch to it. Measure that height off-screen when the palette drag starts (settings only:
-  // presentational, no derived updates) so the row grows while carrying, not after the drop.
+  // presentational) so the row grows while carrying, not after the drop.
   const measureRef = useRef<HTMLDivElement>(null);
   const measuringType = carried?.kind === "palette" ? carried.moduleType : null;
   const measureModule = useMemo<CanvasModule | null>(

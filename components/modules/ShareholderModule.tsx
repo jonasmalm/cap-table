@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
-import type { UpdateModuleOptions, CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig } from "@/types/modules";
+import type { CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig } from "@/types/modules";
 import { GridCell } from "@/components/GridCell";
 import { InsertZone } from "@/components/InsertZone";
 import { defaultShareholderConfig } from "@/types/modules";
@@ -12,7 +12,7 @@ import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/conte
 
 interface ShareholderModuleProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig) => void;
   columnOffset?: number;
 }
 

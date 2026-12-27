@@ -1,6 +1,6 @@
 "use client";
 
-import type { UpdateModuleOptions, CanvasModule, ModuleConfig } from "@/types/modules";
+import type { CanvasModule, ModuleConfig } from "@/types/modules";
 import { ShareholderModule } from "./ShareholderModule";
 import { PricedRoundModule } from "./PricedRoundModule";
 import { PricedRoundSettings } from "./PricedRoundSettings";
@@ -24,7 +24,7 @@ export interface ConnectingState {
 
 interface ModuleRendererProps {
   module: CanvasModule;
-  onUpdate?: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
+  onUpdate?: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
   /** For Totals: the module whose output to display (skips back over other Totals). */
   displaySource?: CanvasModule | null;
@@ -34,7 +34,7 @@ interface ModuleRendererProps {
 
 interface ModuleSettingsRendererProps {
   module: CanvasModule;
-  onUpdate?: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
+  onUpdate?: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
   onStartConnecting?: (sourceModuleId: string, autoTargetIndex: number, sourceType?: "options-pool" | "convertible" | "conversion") => void;
@@ -146,7 +146,6 @@ export function ModuleRenderer({
       return (
         <StockSplitModule
           module={module}
-          onUpdate={onUpdate ?? (() => {})}
           previousModule={previousModule ?? null}
         />
       );
@@ -164,7 +163,6 @@ export function ModuleRenderer({
       return (
         <ConversionModule
           module={module}
-          onUpdate={onUpdate ?? (() => {})}
           previousModule={previousModule ?? null}
           allModules={allModules}
         />

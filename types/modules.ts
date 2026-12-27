@@ -15,15 +15,7 @@ export interface LineItem {
 /** Wide config type used in onUpdate callbacks — all modules share the base line items, extra fields are preserved. */
 export type ModuleConfig = Partial<ModuleLineItemsConfig> & Record<string, unknown>;
 
-export interface UpdateModuleOptions {
-  /**
-   * True for values the app computes itself (pass-through line items, share prices, conversion
-   * results, automatic option pool sizes). Derived updates are never recorded in undo/redo history.
-   */
-  derived?: boolean;
-}
-
-export type UpdateModuleFn = (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
+export type UpdateModuleFn = (moduleId: string, config: ModuleConfig) => void;
 
 /** Config shared by all modules: at least line items. Other modules add e.g. valuations, share price, discount. */
 export interface ModuleLineItemsConfig {
@@ -71,8 +63,10 @@ export interface PricedRoundConfig extends ModuleLineItemsConfig {
   targetRoundSize: number;
   /** Per-shareholder row settings (ESOP rows never have pro-rata or investment). */
   rowConfigs: PricedRoundRowConfig[];
-  /** Computed share price written by the module for reading by other modules (e.g. Conversion). */
+  /** Computed share price, for reading by other modules (e.g. Conversion). */
   computedSharePrice?: number;
+  /** Computed: no share price satisfies the round and what depends on it. */
+  unsolved?: boolean;
 }
 
 export type OptionsPoolMode = "manual" | "automatic";
@@ -168,7 +162,7 @@ export interface ConversionModuleConfig extends ModuleLineItemsConfig {
   roundConversionPrice: boolean;
   /** Decimal places for conversion prices (0–10). Used when roundConversionPrice is on. */
   conversionPriceDecimals: number;
-  /** Computed per-convertible results, keyed by convertible module id. Written by this module. */
+  /** Computed per-convertible results, keyed by convertible module id. */
   conversionResults?: Record<string, ConvertibleCalcResults>;
 }
 

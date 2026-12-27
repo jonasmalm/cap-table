@@ -4,13 +4,13 @@ import { useState, useCallback, useMemo } from "react";
 import { Select } from "@/components/Select";
 import { useEditKeys } from "@/components/useEditKeys";
 import { parseMoney, parsePercent } from "@/lib/parseNumber";
-import type { UpdateModuleOptions, CanvasModule, ModuleConfig, PricedRoundConfig, ValuationMode, ProRataBase, ProRataMode } from "@/types/modules";
+import type { CanvasModule, ModuleConfig, PricedRoundConfig, ValuationMode, ProRataBase, ProRataMode } from "@/types/modules";
 import { NumberStepper } from "@/components/NumberStepper";
 import { normalizePrevConfig, normalizePricedConfig, computePricedRound, fmtMoney, MONEY_DECIMALS } from "./PricedRoundModule";
 
 interface PricedRoundSettingsProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
 }
 

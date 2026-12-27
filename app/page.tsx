@@ -19,7 +19,7 @@ import type {
   PointerSensorProps,
   UniqueIdentifier,
 } from "@dnd-kit/core";
-import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem, UpdateModuleOptions } from "@/types/modules";
+import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem } from "@/types/modules";
 import { createInitialModules, getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { serializeModules } from "@/lib/serialization";
 import { FILE_ACCEPT, openWithPicker, readHandle, stripExtension, supportsFileSystemAccess } from "@/lib/fileAccess";
@@ -34,6 +34,7 @@ import { ModulePalette, paletteKey } from "@/components/ModulePalette";
 import type { PaletteVariant } from "@/components/ModulePalette";
 import { Canvas, DELETE_ZONE_ID } from "@/components/Canvas";
 import { GridNavigationProvider } from "@/contexts/GridNavigationContext";
+import { recalculate } from "@/lib/recalculate";
 import { useUndoableState } from "@/lib/useUndoableState";
 import { recordVisit, shouldShowGuide } from "@/lib/lastVisit";
 import { createExampleModules, fillTour, TOUR_STEPS } from "@/lib/exampleTour";
@@ -206,11 +207,11 @@ function stripHash() {
 
 export default function Home() {
   // Undo/redo history is kept in memory only; it is never part of the JSON export.
-  const main = useUndoableState<CanvasModule[]>(initialModules, 50);
+  const main = useUndoableState<CanvasModule[]>(initialModules, 50, recalculate);
   const { state: mainModules, get: getModules, reset: resetModules } = main;
   // The quickstart example has its own table, shown instead of the user's while it runs. Saving,
   // autosave and session storage only ever see `main`, so the user's work isn't touched.
-  const example = useUndoableState<CanvasModule[]>(initialModules, 50);
+  const example = useUndoableState<CanvasModule[]>(initialModules, 50, recalculate);
   const { get: getExample, update: updateExample, reset: resetExample } = example;
   /** Current step of the example, null when it isn't running. */
   const [tourStep, setTourStep] = useState<number | null>(null);
@@ -268,14 +269,14 @@ export default function Home() {
 
   /** Edits to the example. A change that completes the step also fills in the step's numbers. */
   const updateTour = useCallback<typeof updateExample>(
-    (updater, options) => {
+    (updater) => {
       const step = tourStepRef.current;
       let done = false;
       updateExample((prev) => {
         const next = updater(prev);
         done = step !== null && !!TOUR_STEPS[step].isDone?.(prev, next);
         return done ? fillTour(next, step!) : next;
-      }, options);
+      });
       if (done) goToStep(step! + 1);
     },
     [updateExample, goToStep]
@@ -495,16 +496,9 @@ export default function Home() {
   }, [redo]);
 
   const handleUpdateModule = useCallback(
-    (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => {
-      setModules(
-        (prev) =>
-          prev.map((m) =>
-            m.id === moduleId
-              ? { ...m, config: { ...m.config, ...config } }
-              : m
-          ),
-        // Recalculated values aren't human edits: keep them out of undo/redo
-        { record: !options?.derived }
+    (moduleId: string, config: ModuleConfig) => {
+      setModules((prev) =>
+        prev.map((m) => (m.id === moduleId ? { ...m, config: { ...m.config, ...config } } : m))
       );
     },
     [setModules]

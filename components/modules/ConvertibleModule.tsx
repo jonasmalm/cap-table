@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import type { UpdateModuleOptions,
+import { useState, useEffect, useEffectEvent } from "react";
+import type {
   CanvasModule,
   LineItem,
   ModuleLineItemsConfig,
@@ -19,7 +19,7 @@ import { parseMoney } from "@/lib/parseNumber";
 
 interface ConvertibleModuleProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
   columnOffset?: number;
@@ -112,23 +112,6 @@ export function ConvertibleModule({
     ? (connectedConversion.config.conversionResults as Record<string, ConvertibleCalcResults>)[module.id]
     : undefined;
 
-  // Pass through line items from previous module
-  const lastWrittenRef = useRef("");
-  useEffect(() => {
-    if (!previousModule) return;
-    const shareholders: LineItem[] = prevConfig.shareholders.map((item) => ({
-      ...item, inputTotal: item.outputTotal, change: 0, outputTotal: item.outputTotal,
-    }));
-    const esopPrograms: LineItem[] = prevConfig.esopPrograms.map((item) => ({
-      ...item, inputTotal: item.outputTotal, change: 0, outputTotal: item.outputTotal,
-    }));
-    const payload = JSON.stringify({ shareholders, esopPrograms });
-    if (payload === lastWrittenRef.current) return;
-    lastWrittenRef.current = payload;
-    onUpdate(module.id, { ...cfg, shareholders, esopPrograms }, { derived: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previousModule?.config, module.config, module.id, onUpdate]);
-
   function getInvestment(shareholderId: string): number {
     return cfg.investorConfigs.find((ic) => ic.id === shareholderId)?.investment ?? 0;
   }
@@ -145,8 +128,7 @@ export function ConvertibleModule({
   const showInterest = cfg.hasInterest;
 
   const { registerPasteHandler, registerClearHandler } = useGridNavigation();
-  const pasteHandlerFnRef = useRef<PasteHandler>(() => {});
-  pasteHandlerFnRef.current = (paste) => {
+  const onPaste = useEffectEvent<PasteHandler>((paste) => {
     const pastedCol = columnOffset - paste.col;
     const targets = pasteTargets(paste, prevConfig.shareholders.length).filter(
       (t) => t.kind === "shares" && t.line[pastedCol] !== undefined
@@ -169,15 +151,14 @@ export function ConvertibleModule({
     if (shareholderModule && baseShareholders.length > baseCount) {
       onUpdate(SHAREHOLDER_MODULE_ID, { ...shareholderModule.config, shareholders: baseShareholders });
     }
-    // Only the edited field: the line items may have a newer derived update waiting
+    // Only the edited field: adding base rows above has just recalculated the rest
     onUpdate(module.id, { investorConfigs: newInvestorConfigs });
-  };
+  });
   useEffect(() => {
-    return registerPasteHandler((paste) => pasteHandlerFnRef.current(paste));
+    return registerPasteHandler((paste) => onPaste(paste));
   }, [registerPasteHandler]);
 
-  const clearHandlerFnRef = useRef<ClearHandler>(() => {});
-  clearHandlerFnRef.current = (cells) => {
+  const onClear = useEffectEvent<ClearHandler>((cells) => {
     const clearIds = new Set<string>();
     for (const { col, row } of cells) {
       if (col !== columnOffset) continue;
@@ -187,9 +168,9 @@ export function ConvertibleModule({
     if (clearIds.size === 0) return;
     const next = cfg.investorConfigs.map((ic) => (clearIds.has(ic.id) ? { ...ic, investment: 0 } : ic));
     onUpdate(module.id, { ...cfg, investorConfigs: next });
-  };
+  });
   useEffect(() => {
-    return registerClearHandler((cells) => clearHandlerFnRef.current(cells));
+    return registerClearHandler((cells) => onClear(cells));
   }, [registerClearHandler]);
 
   const inputCellClass =
