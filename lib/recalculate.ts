@@ -8,22 +8,18 @@
  * zero, so the result only depends on what the user entered, not on earlier calculated values.
  */
 import type { CanvasModule, LineItem, ModuleLineItemsConfig, OptionsPoolAutoTarget } from "@/types/modules";
-import {
-  computeConversion,
-  getConnectedConvertibles,
-  getPriceDecimals,
-  normalizeConversionConfig,
-  solveManualSharePrice,
-} from "@/components/modules/ConversionModule";
+import { calculateConversion, normalizeConversionConfig } from "@/components/modules/ConversionModule";
 import { normalizeConvertibleConfig } from "@/components/modules/ConvertibleModule";
 import {
   computeRawAutoChange,
+  getActiveTargets,
   mergeEsopLineItems,
   passThroughLineItems,
   resolveDataSource,
 } from "@/components/modules/OptionsPoolModule";
 import { computePricedRound, normalizePrevConfig, normalizePricedConfig } from "@/components/modules/PricedRoundModule";
 import { applySplit, normalizeStockSplitConfig } from "@/components/modules/StockSplitModule";
+import { findImpossibleRounds, isTargetAtRound } from "@/lib/feasibility";
 
 const MAX_PASSES = 500;
 
@@ -31,6 +27,8 @@ const MAX_PASSES = 500;
 interface ActiveTarget {
   poolId: string;
   target: OptionsPoolAutoTarget;
+  /** The target is for a round that isn't calculated, so nothing is added. */
+  blocked: boolean;
 }
 
 /** What one pass hands to the next. */
@@ -52,7 +50,7 @@ const outputTotal = (items: LineItem[]) => sum(items.map((i) => i.outputTotal));
 function normalizeModule(module: CanvasModule): CanvasModule {
   switch (module.type) {
     case "priced-round":
-      return { ...module, config: { ...module.config, ...normalizePricedConfig(module), unsolved: undefined } };
+      return { ...module, config: { ...module.config, ...normalizePricedConfig(module), unsolved: undefined, impossible: undefined } };
     case "stock-split":
       return { ...module, config: { ...module.config, ...normalizeStockSplitConfig(module) } };
     case "convertible":
@@ -64,16 +62,14 @@ function normalizeModule(module: CanvasModule): CanvasModule {
   }
 }
 
-function findActiveTargets(modules: CanvasModule[]): ActiveTarget[] {
-  return modules.flatMap((m) => {
-    if (m.type !== "options-pool" || m.config?.mode !== "automatic") return [];
-    const targets = (Array.isArray(m.config.autoTargets) ? m.config.autoTargets : []) as OptionsPoolAutoTarget[];
-    return targets
-      .filter((t, i) => targets.findIndex((o) => o.esopProgramId === t.esopProgramId) === i)
-      // Whether there is a number at all only depends on the target and its link, not on the shares
-      .filter((t) => computeRawAutoChange(t, [], modules, m.id) !== null)
-      .map((target) => ({ poolId: m.id, target }));
-  });
+function findActiveTargets(modules: CanvasModule[], impossibleRoundIds: string[]): ActiveTarget[] {
+  return modules.flatMap((m) =>
+    getActiveTargets(m, modules).map((target) => ({
+      poolId: m.id,
+      target,
+      blocked: impossibleRoundIds.some((id) => isTargetAtRound(target, id, modules)),
+    }))
+  );
 }
 
 /** The module's config with its calculated fields filled in, given the line items to its left. */
@@ -116,14 +112,7 @@ function calculateModule(
     }
 
     case "conversion": {
-      const cfg = normalizeConversionConfig(module);
-      const convertibles = getConnectedConvertibles(module.id, modules);
-      const decimals = getPriceDecimals(cfg);
-      const sharePrice =
-        cfg.conversionSource === "manual"
-          ? solveManualSharePrice(prev.shareholders, prev.esopPrograms, cfg.manualPreMoney, convertibles, decimals)
-          : (used.prices[cfg.connectedRoundId ?? ""] ?? 0);
-      const calc = computeConversion(prev.shareholders, prev.esopPrograms, sharePrice, convertibles, decimals);
+      const calc = calculateConversion(module, prev, modules, (roundId) => used.prices[roundId] ?? 0);
       return fill({
         shareholders: passThroughLineItems(prev.shareholders).map((row) => {
           const change = calc.newSharesPerShareholder.get(row.id) ?? 0;
@@ -170,7 +159,8 @@ function readCarried(modules: CanvasModule[], targets: ActiveTarget[], linkedRou
     prices: Object.fromEntries(
       linkedRoundIds.map((id) => [id, (byId.get(id)?.config?.computedSharePrice as number | undefined) ?? 0])
     ),
-    additions: targets.map(({ poolId, target }) => {
+    additions: targets.map(({ poolId, target, blocked }) => {
+      if (blocked) return 0;
       const esopPrograms = byId.get(poolId)?.config?.esopPrograms ?? [];
       // Never below 0: options that already exist can't be removed
       return Math.max(0, computeRawAutoChange(target, esopPrograms, modules, poolId) ?? 0);
@@ -211,8 +201,12 @@ function markUnsolved(modules: CanvasModule[], roundIds: string[]): CanvasModule
 }
 
 export function recalculate(input: CanvasModule[]): CanvasModule[] {
-  const modules = input.map(normalizeModule);
-  const targets = findActiveTargets(modules);
+  const normalized = input.map(normalizeModule);
+  const impossible = findImpossibleRounds(normalized);
+  const modules = normalized.map((m) =>
+    impossible.has(m.id) ? { ...m, config: { ...m.config, impossible: impossible.get(m.id) } } : m
+  );
+  const targets = findActiveTargets(modules, [...impossible.keys()]);
   const linkedRoundIds = modules
     .filter((m) => m.type === "priced-round")
     .map((m) => m.id)
@@ -254,6 +248,6 @@ export function recalculate(input: CanvasModule[]): CanvasModule[] {
   // The price itself never settles: convertibles would convert at another price than the round's.
   return markUnsolved(
     last.modules,
-    unstable.length > 0 ? unstable : modules.filter((m) => m.type === "priced-round").map((m) => m.id)
+    unstable.length > 0 ? unstable : modules.filter((m) => m.type === "priced-round" && !impossible.has(m.id)).map((m) => m.id)
   );
 }

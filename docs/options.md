@@ -29,6 +29,8 @@ Example: 1m at 5m pre-money. Founders have 900,000 shares and there are 100,000 
 
 [Open in the app](examples/options-10.captable)
 
+If a later New Options adds to the same program by hand, those options count towards the target too.
+
 If the pool is already above the target, the app adds nothing and shows ⚠. It never removes options.
 
 ## Before or after a conversion

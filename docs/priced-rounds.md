@@ -52,6 +52,19 @@ The dilution stays at 15% if more is invested, so more money means a higher valu
 
 Open in the app: [1m](examples/dilution-15-1m.captable) or [2m](examples/dilution-15-2m.captable).
 
+## When a round is not possible
+
+Convertibles and automatic option pools take their part of the pre-money first. If they need all of it, nothing is left for the existing shares, and no share price works.
+
+Example: 1m at 1m pre-money, with an uncapped 1m convertible at 20% discount.
+
+```
+economic value = invested amount / (1 − discount)
+  = 1m / (1 − 20%) = 1.25m
+```
+
+That is more than the 1m pre-money. The app shows an error and doesn't calculate the round. Raise the pre-money, or use a smaller option pool.
+
 ## Pro-rata
 
 Pro-rata lets existing owners invest in the round to keep their share of the company. Turn it on in the round's settings and tick who takes part.
@@ -74,6 +87,6 @@ So the actual pre-money and investment end up slightly off target. In the 15% ex
 
 **Too few shares** make each one expensive. With 100 shares at 9m pre-money, a share costs 90,000. An investor with 500k can buy 5 shares, for 450k. [Open in the app](examples/too-few-shares.captable)
 
-**Too many shares** make the price tiny, so rounding it changes the valuation a lot. Use more decimals.
+**Too many shares** make the price tiny, so rounding it changes the valuation a lot. The app warns you if the pre-money moves by more than 5%. Use more decimals.
 
 If you have too few shares, consider adding a Stock split before the round.

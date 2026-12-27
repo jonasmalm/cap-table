@@ -47,6 +47,12 @@ export function defaultRowConfig(id: string): PricedRoundRowConfig {
   return { id, proRata: false, lead: false, targetInvestment: 0 };
 }
 
+/** The least that convertibles and option pools need, when that is all of the pre-money or more. */
+export interface ImpossibleValuation {
+  required: number;
+  preMoney: number;
+}
+
 export interface PricedRoundConfig extends ModuleLineItemsConfig {
   valuationMode: ValuationMode;
   /** Pre-money valuation in currency units. Used when valuationMode is "target-pre-money". */
@@ -67,6 +73,8 @@ export interface PricedRoundConfig extends ModuleLineItemsConfig {
   computedSharePrice?: number;
   /** Computed: no share price satisfies the round and what depends on it. */
   unsolved?: boolean;
+  /** Computed: set when convertibles and option pools need the whole pre-money. The round is then not calculated. */
+  impossible?: ImpossibleValuation;
 }
 
 export type OptionsPoolMode = "manual" | "automatic";

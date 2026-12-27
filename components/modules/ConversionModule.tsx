@@ -11,7 +11,9 @@ import type {
   CapType,
 } from "@/types/modules";
 import { defaultShareholderConfig } from "@/types/modules";
+import { fmtWholeDollars } from "@/lib/money";
 import { roundTo, wholeShares } from "@/lib/shares";
+import { splitProduct } from "@/lib/splits";
 
 interface ConversionModuleProps {
   module: CanvasModule;
@@ -85,6 +87,39 @@ export function getPriceDecimals(cfg: ConversionModuleConfig): number | null {
   return cfg.roundConversionPrice ? cfg.conversionPriceDecimals : null;
 }
 
+/** What an investment has grown to when it converts: principal plus interest. */
+function conversionAmount(conv: ConvCalcInput, investment: number): number {
+  return conv.hasInterest
+    ? investment * (1 + conv.interestRate * conv.daysToConversion / 365)
+    : investment;
+}
+
+/**
+ * The least the convertibles' new shares are worth at the share price they convert at, however low
+ * that price is. `postConversionValue` is what all shares and options are worth after converting.
+ */
+export function minConvertibleValue(
+  convertibles: ConvCalcInput[],
+  shareholderIds: Set<string>,
+  postConversionValue: number
+): number {
+  return convertibles.reduce((total, conv) => {
+    // With a floor, the value goes to 0 along with the share price
+    if (conv.hasFloor && conv.floorValue > 0) return total;
+    // Has its own error: there is no price to convert at
+    if (conv.discount >= 1) return total;
+    const amount = conv.investorConfigs
+      .filter((ic) => shareholderIds.has(ic.id))
+      .reduce((s, ic) => s + conversionAmount(conv, ic.investment), 0);
+    const atDiscount = amount / (1 - conv.discount);
+    // A post-money cap gives a fixed share of the company, whatever the share price
+    const atCap = conv.capType === "post-money" && conv.capValue > 0
+      ? (amount / conv.capValue) * postConversionValue
+      : 0;
+    return total + Math.max(atDiscount, atCap);
+  }, 0);
+}
+
 export interface ConversionCalcResult {
   conversionResults: Record<string, ConvertibleCalcResults>;
   /** Total new shares per shareholder id (across all connected convertibles). */
@@ -98,7 +133,8 @@ export function computeConversion(
   preConvEsops: LineItem[],
   sharePrice: number,
   allConvertibles: ConvCalcInput[],
-  priceDecimals: number | null
+  priceDecimals: number | null,
+  noPriceMessage = "No share price available"
 ): ConversionCalcResult {
   const roundPrice = (price: number) => (priceDecimals === null ? price : roundTo(price, priceDecimals));
 
@@ -124,7 +160,7 @@ export function computeConversion(
         roundSharePrice: sharePrice,
         actualDiscount: 0,
         status: sharePrice <= 0 ? "error" : "pending",
-        statusMessage: sharePrice <= 0 ? "No share price available" : undefined,
+        statusMessage: sharePrice <= 0 ? noPriceMessage : undefined,
         preMoneyActual,
         totalConverted: 0,
         dilution: 0,
@@ -137,11 +173,7 @@ export function computeConversion(
   // Precompute total conversion amounts (principal + interest) per investor per convertible
   const totalConvAmounts = new Map<string, number[]>();
   for (const conv of convertibles) {
-    totalConvAmounts.set(conv.moduleId, conv.investorConfigs.map((ic) =>
-      conv.hasInterest
-        ? ic.investment * (1 + conv.interestRate * conv.daysToConversion / 365)
-        : ic.investment
-    ));
+    totalConvAmounts.set(conv.moduleId, conv.investorConfigs.map((ic) => conversionAmount(conv, ic.investment)));
   }
 
   // Sum of total amounts per convertible (for post-money cap dilution calc)
@@ -420,6 +452,43 @@ export function solveManualSharePrice(
   return lo > 0 ? lo : hi;
 }
 
+function readComputedPrice(roundId: string, allModules: CanvasModule[]): number {
+  const round = allModules.find((m) => m.id === roundId && m.type === "priced-round");
+  return typeof round?.config?.computedSharePrice === "number" ? round.config.computedSharePrice : 0;
+}
+
+/**
+ * Converts the convertibles connected to a conversion module, given the line items to its left.
+ * `getRoundPrice` gives the share price of the linked round.
+ */
+export function calculateConversion(
+  module: CanvasModule,
+  prev: { shareholders: LineItem[]; esopPrograms: LineItem[] },
+  allModules: CanvasModule[],
+  getRoundPrice: (roundId: string) => number = (id) => readComputedPrice(id, allModules)
+): ConversionCalcResult {
+  const cfg = normalizeConversionConfig(module);
+  const convertibles = getConnectedConvertibles(module.id, allModules);
+  const decimals = getPriceDecimals(cfg);
+  const convert = (sharePrice: number, noPriceMessage?: string) =>
+    computeConversion(prev.shareholders, prev.esopPrograms, sharePrice, convertibles, decimals, noPriceMessage);
+
+  if (cfg.conversionSource === "priced-round") {
+    if (!cfg.connectedRoundId) return convert(0);
+    // The round's price is per share after any splits on the way there. Shares here are from before.
+    return convert(getRoundPrice(cfg.connectedRoundId) * splitProduct(module.id, cfg.connectedRoundId, allModules));
+  }
+
+  const required = minConvertibleValue(convertibles, new Set(prev.shareholders.map((s) => s.id)), cfg.manualPreMoney);
+  if (required > 0 && required >= cfg.manualPreMoney) {
+    return convert(
+      0,
+      `This conversion is not possible: convertibles need at least ${fmtWholeDollars(required)} of the ${fmtWholeDollars(cfg.manualPreMoney)} pre-money.`
+    );
+  }
+  return convert(solveManualSharePrice(prev.shareholders, prev.esopPrograms, cfg.manualPreMoney, convertibles, decimals));
+}
+
 // ── Display helpers ───────────────────────────────────────────────────────────
 
 function pct(value: number, total: number): string {
@@ -435,29 +504,8 @@ export function ConversionModule({
   allModules = [],
 }: ConversionModuleProps) {
   const prevConfig = normalizePrevConfig(previousModule ?? null);
-  const cfg = normalizeConversionConfig(module);
-
-  // Resolve share price
-  const connectedRound = cfg.connectedRoundId
-    ? allModules.find((m) => m.id === cfg.connectedRoundId && m.type === "priced-round")
-    : null;
-
-  const preConvCap = prevConfig.shareholders.reduce((s, i) => s + i.outputTotal, 0)
-    + prevConfig.esopPrograms.reduce((s, i) => s + i.outputTotal, 0);
-
   const connectedConvertibles = getConnectedConvertibles(module.id, allModules);
-  const priceDecimals = getPriceDecimals(cfg);
-
-  let sharePrice = 0;
-  if (cfg.conversionSource === "priced-round" && connectedRound) {
-    sharePrice = typeof connectedRound.config?.computedSharePrice === "number"
-      ? connectedRound.config.computedSharePrice
-      : 0;
-  } else if (cfg.conversionSource === "manual" && preConvCap > 0) {
-    sharePrice = solveManualSharePrice(prevConfig.shareholders, prevConfig.esopPrograms, cfg.manualPreMoney, connectedConvertibles, priceDecimals);
-  }
-
-  const calc = computeConversion(prevConfig.shareholders, prevConfig.esopPrograms, sharePrice, connectedConvertibles, priceDecimals);
+  const calc = calculateConversion(module, prevConfig, allModules);
 
   // Display totals including conversion
   const rows = prevConfig.shareholders.map((sh) => {
