@@ -399,6 +399,43 @@ describe("New Options", () => {
     expect(added(larger, "Unissued", "pool2")).toBeGreaterThan(0);
   });
 
+  it("gives the same result before and after a conversion without caps", () => {
+    const table = (order: CanvasModule[]) =>
+      solve([base(), convertible("A", 800_000, { capType: "uncapped", discount: 0.2 }), ...order, round(15_000_000, 5_000_000, 6)]);
+    const before = table([pool({ Unissued: 0.1 }), conversion()]);
+    const after = table([conversion(), pool({ Unissued: 0.1 })]);
+    for (const label of ["Founders", "A", "C", "Unissued"]) {
+      expect(fraction(before, "round", label)).toBeCloseTo(fraction(after, "round", label), 6);
+    }
+    for (const result of [before, after]) {
+      const [note] = Object.values(get(result, "conversion").config!.conversionResults as Record<string, ConvertibleCalcResults>);
+      expect(note.actualDiscount).toBeCloseTo(0.2, 6);
+    }
+  });
+
+  it("only dilutes a post-money cap when placed after the conversion, and only if the cap decides", () => {
+    const owned = (preMoney: number, order: CanvasModule[]) =>
+      fraction(
+        solve([
+          base(),
+          convertible("A", 1_000_000, { capType: "post-money", capValue: 10_000_000, discount: 0 }),
+          ...order,
+          round(preMoney, preMoney / 4, 6),
+        ]),
+        "round",
+        "A"
+      );
+    const before = [pool({ Unissued: 0.1 }), conversion()];
+    const after = [conversion(), pool({ Unissued: 0.1 })];
+    // Cap: 10%, diluted by the round's 20%
+    expect(owned(20_000_000, before)).toBeCloseTo(0.08, 4);
+    expect(owned(20_000_000, after)).toBeCloseTo(0.0706, 4);
+    // Round price: $1m of the $10m post-money, also without a pool
+    expect(owned(8_000_000, [conversion()])).toBeCloseTo(0.1, 4);
+    expect(owned(8_000_000, before)).toBeCloseTo(0.1, 4);
+    expect(owned(8_000_000, after)).toBeCloseTo(0.1, 4);
+  });
+
   it("does not remove options when the target is already exceeded", () => {
     const result = solve([base(), pool({ Unissued: 0.001 }), round(5_000_000, 1_000_000, 2)]);
     expect(added(result, "Unissued")).toBe(0);
