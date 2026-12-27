@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useCallback, useMemo } from "react";
+import { Select } from "@/components/Select";
 import { useEditKeys } from "@/components/useEditKeys";
+import { parseMoney, parsePercent } from "@/lib/parseNumber";
 import type { UpdateModuleOptions, CanvasModule, ModuleConfig, PricedRoundConfig, ValuationMode, ProRataBase, ProRataMode } from "@/types/modules";
 import { NumberStepper } from "@/components/NumberStepper";
 import { normalizePrevConfig, normalizePricedConfig, computePricedRound, fmtMoney } from "./PricedRoundModule";
@@ -49,8 +51,7 @@ function CurrencyInput({
           setEditing(false);
           return;
         }
-        const parsed = parseFloat(draft.replace(/[^0-9.]/g, "")) || 0;
-        onChange(Math.max(0, parsed));
+        onChange(parseMoney(draft));
         setEditing(false);
       }}
       onChange={(e) => setDraft(e.target.value)}
@@ -89,7 +90,7 @@ function PercentInput({
           setEditing(false);
           return;
         }
-        const pct = parseFloat(draft.replace(/[^0-9.]/g, "")) || 0;
+        const pct = parsePercent(draft);
         onChange(Math.min(99.9, Math.max(0.1, pct)) / 100);
         setEditing(false);
       }}
@@ -125,9 +126,6 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
   const inputCellClass =
     "input-cell field w-32 text-right";
 
-  const selectClass =
-    "field";
-
   return (
     <div className="flex flex-col gap-4">
       <span className="sheet-label text-ink-text">Round settings</span>
@@ -142,15 +140,15 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
             <div className="sheet-row">
               <span className="sheet-row-label">Valuation method</span>
               <div className="flex items-center gap-2">
-                <select
+                <Select<ValuationMode>
                   value={cfg.valuationMode}
-                  onChange={(e) => updateConfig({ valuationMode: e.target.value as ValuationMode })}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  className={selectClass}
-                >
-                  <option value="target-pre-money">Pre-money</option>
-                  <option value="target-dilution">Dilution</option>
-                </select>
+                  onChange={(v) => updateConfig({ valuationMode: v })}
+                  ariaLabel="Valuation method"
+                  options={[
+                    { value: "target-pre-money", label: "Pre-money" },
+                    { value: "target-dilution", label: "Dilution" },
+                  ]}
+                />
                 {cfg.valuationMode === "target-pre-money" ? (
                   <CurrencyInput
                     value={cfg.targetPreMoney}
@@ -200,31 +198,29 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
                 {/* Pro-rata mode */}
                 <div className="sheet-row">
                   <span className="sheet-row-label">Pro-rata mode</span>
-                  <select
+                  <Select<ProRataMode>
                     value={cfg.proRataMode}
-                    onChange={(e) => updateConfig({ proRataMode: e.target.value as ProRataMode })}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className={selectClass}
-                    aria-label="Pro-rata mode"
-                  >
-                    <option value="target-size">Target size</option>
-                    <option value="on-top">On top</option>
-                  </select>
+                    onChange={(v) => updateConfig({ proRataMode: v })}
+                    ariaLabel="Pro-rata mode"
+                    options={[
+                      { value: "target-size", label: "Target size" },
+                      { value: "on-top", label: "On top" },
+                    ]}
+                  />
                 </div>
 
                 {/* Pro-rata base */}
                 <div className="sheet-row">
                   <span className="sheet-row-label">Pro-rata based on</span>
-                  <select
+                  <Select<ProRataBase>
                     value={cfg.proRataBase}
-                    onChange={(e) => updateConfig({ proRataBase: e.target.value as ProRataBase })}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className={selectClass}
-                    aria-label="Pro-rata based on"
-                  >
-                    <option value="non-fully-diluted">Non-fully diluted</option>
-                    <option value="fully-diluted">Fully diluted</option>
-                  </select>
+                    onChange={(v) => updateConfig({ proRataBase: v })}
+                    ariaLabel="Pro-rata based on"
+                    options={[
+                      { value: "non-fully-diluted", label: "Non-fully diluted" },
+                      { value: "fully-diluted", label: "Fully diluted" },
+                    ]}
+                  />
                 </div>
 
                 {/* Target round size */}

@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { UpdateModuleOptions, CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig } from "@/types/modules";
 import { GridCell } from "@/components/GridCell";
-import {
-  createLineItem,
-  defaultShareholderConfig,
-} from "@/types/modules";
+import { InsertZone } from "@/components/InsertZone";
+import { defaultShareholderConfig } from "@/types/modules";
+import { pasteTargets } from "@/lib/gridPaste";
+import { parseShares } from "@/lib/parseNumber";
+import { addLineItem, insertRow, removeRow } from "@/lib/shareholderRows";
 import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
 
 interface ShareholderModuleProps {
@@ -25,14 +26,6 @@ function normalizeConfig(module: CanvasModule): ModuleLineItemsConfig {
 
 function updateLineItemOutput(item: LineItem): LineItem {
   return { ...item, outputTotal: item.inputTotal + item.change };
-}
-
-function parseNumberInput(s: string): number {
-  const isEuropeanDecimal = /,\d{1,2}$/.test(s.replace(/\s/g, ""));
-  const normalized = isEuropeanDecimal
-    ? s.replace(/[\s.]/g, "").replace(",", ".")
-    : s.replace(/[\s,]/g, "");
-  return parseFloat(normalized) || 0;
 }
 
 export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: ShareholderModuleProps) {
@@ -85,102 +78,39 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
     [esopPrograms, updateEsopPrograms]
   );
 
-  const insertShareholderAt = useCallback(
-    (index: number) => {
-      const existing = new Set([...shareholders, ...esopPrograms].map((li) => li.label));
-      let n = 1;
-      while (existing.has(`Shareholder ${n}`)) n++;
-      const next = [...shareholders];
-      next.splice(index, 0, createLineItem("shares", `Shareholder ${n}`, 0, 0));
-      updateShareholders(next);
-    },
-    [shareholders, esopPrograms, updateShareholders]
-  );
-
-  const insertEsopAt = useCallback(
-    (index: number) => {
-      const existing = new Set([...shareholders, ...esopPrograms].map((li) => li.label));
-      let n = 1;
-      while (existing.has(`ESOP ${n}`)) n++;
-      const next = [...esopPrograms];
-      next.splice(index, 0, createLineItem("esop", `ESOP ${n}`, 0, 0));
-      updateEsopPrograms(next);
-    },
-    [shareholders, esopPrograms, updateEsopPrograms]
-  );
-
-  const removeShareholder = useCallback(
-    (index: number) => {
-      if (shareholders.length <= 1) return;
-      const next = shareholders.filter((_, i) => i !== index);
-      updateShareholders(next);
-    },
-    [shareholders, updateShareholders]
-  );
-
-  const removeEsop = useCallback(
-    (index: number) => {
-      const next = esopPrograms.filter((_, i) => i !== index);
-      updateEsopPrograms(next);
-    },
-    [esopPrograms, updateEsopPrograms]
-  );
+  const insertShareholderAt = (index: number) => onUpdate(module.id, { ...insertRow(config, "shares", index) });
+  const insertEsopAt = (index: number) => onUpdate(module.id, { ...insertRow(config, "esop", index) });
+  const removeShareholder = (index: number) => onUpdate(module.id, { ...removeRow(config, "shares", index) });
+  const removeEsop = (index: number) => onUpdate(module.id, { ...removeRow(config, "esop", index) });
 
   // Effect events always see the latest shareholders/config without re-registering the handler
-  const onPaste = useEffectEvent<PasteHandler>((col, row, lines) => {
-    if (col < columnOffset || col > columnOffset + 1) return;
-    const localCol = col - columnOffset;
+  const onPaste = useEffectEvent<PasteHandler>((paste) => {
+    // Pasted column holding the names / the share counts (may be out of range)
+    const labelCol = columnOffset - paste.col;
+    const sharesCol = labelCol + 1;
+    if (sharesCol < 0 || paste.cells.every((line) => line[labelCol] === undefined && line[sharesCol] === undefined)) return;
 
-    if (row < shareholders.length) {
-      const next = [...shareholders];
-      lines.forEach((line, i) => {
-        const idx = row + i;
-        if (idx < next.length) {
-          next[idx] = updateLineItemOutput(
-            localCol === 0
-              ? { ...next[idx], label: line }
-              : { ...next[idx], change: Math.max(0, Math.floor(parseNumberInput(line)) - next[idx].inputTotal) }
-          );
-        } else {
-          if (localCol === 0) {
-            next.push(createLineItem("shares", line, 0, 0));
-          } else {
-            const v = Math.max(0, Math.floor(parseNumberInput(line)));
-            const used = new Set([...next, ...esopPrograms].map((li) => li.label));
-            let n = 1; while (used.has(`Shareholder ${n}`)) n++;
-            next.push(createLineItem("shares", `Shareholder ${n}`, 0, v));
-          }
-        }
-      });
-      updateShareholders(next);
-    } else if (row >= shareholders.length && row < shareholders.length + esopPrograms.length) {
-      const esopStart = row - shareholders.length;
-      const next = [...esopPrograms];
-      lines.forEach((line, i) => {
-        const idx = esopStart + i;
-        if (idx < next.length) {
-          next[idx] = updateLineItemOutput(
-            localCol === 0
-              ? { ...next[idx], label: line }
-              : { ...next[idx], change: Math.max(0, Math.floor(parseNumberInput(line)) - next[idx].inputTotal) }
-          );
-        } else {
-          if (localCol === 0) {
-            next.push(createLineItem("esop", line, 0, 0));
-          } else {
-            const v = Math.max(0, Math.floor(parseNumberInput(line)));
-            const used = new Set([...shareholders, ...next].map((li) => li.label));
-            let n = 1; while (used.has(`ESOP ${n}`)) n++;
-            next.push(createLineItem("esop", `ESOP ${n}`, 0, v));
-          }
-        }
-      });
-      updateEsopPrograms(next);
+    const lists = { shares: [...shareholders], esop: [...esopPrograms] };
+    for (const { kind, index, line, canAdd } of pasteTargets(paste, shareholders.length)) {
+      const label = line[labelCol];
+      const shares = line[sharesCol] === undefined ? undefined : parseShares(line[sharesCol]);
+      const list = lists[kind];
+      const item = list[index];
+      if (item) {
+        list[index] = updateLineItemOutput({
+          ...item,
+          label: label ?? item.label,
+          change: shares === undefined ? item.change : Math.max(0, shares - item.inputTotal),
+        });
+      } else if (canAdd) {
+        addLineItem(list, lists[kind === "shares" ? "esop" : "shares"], kind, label, shares);
+      }
     }
+    onUpdate(module.id, { ...config, shareholders: lists.shares, esopPrograms: lists.esop });
   });
 
   useEffect(() => {
-    return registerPasteHandler((col, row, lines) => onPaste(col, row, lines));
+    return registerPasteHandler((paste) => onPaste(paste));
   }, [registerPasteHandler]);
 
   const onClear = useEffectEvent<ClearHandler>((cells) => {
@@ -235,7 +165,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                   </button>
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle">
-                  <GridCell col={columnOffset + 0} row={i} isEmpty={row.label.trim() === ""}>
+                  <GridCell col={columnOffset + 0} row={i} copyValue={row.label} isEmpty={row.label.trim() === ""}>
                     <input
                       type="text"
                       value={row.label}
@@ -249,7 +179,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                   </GridCell>
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right">
-                  <GridCell col={columnOffset + 1} row={i} isEmpty={row.inputTotal + row.change === 0}>
+                  <GridCell col={columnOffset + 1} row={i} copyValue={String(row.inputTotal + row.change)} isEmpty={row.inputTotal + row.change === 0}>
                     <FormattedShareInput
                       value={row.inputTotal + row.change}
                       onChange={(v) => updateShareholder(i, { change: Math.max(0, v - row.inputTotal) })}
@@ -291,7 +221,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                   </button>
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle">
-                  <GridCell col={columnOffset + 0} row={shareholders.length + i} isEmpty={row.label.trim() === ""}>
+                  <GridCell col={columnOffset + 0} row={shareholders.length + i} copyValue={row.label} isEmpty={row.label.trim() === ""}>
                     <input
                       type="text"
                       value={row.label}
@@ -306,7 +236,7 @@ export function ShareholderModule({ module, onUpdate, columnOffset = 0 }: Shareh
                   </GridCell>
                 </td>
                 <td className="h-8 py-0 pr-4 align-middle text-right">
-                  <GridCell col={columnOffset + 1} row={shareholders.length + i} isEmpty={row.inputTotal + row.change === 0}>
+                  <GridCell col={columnOffset + 1} row={shareholders.length + i} copyValue={String(row.inputTotal + row.change)} isEmpty={row.inputTotal + row.change === 0}>
                     <FormattedShareInput
                       value={row.inputTotal + row.change}
                       onChange={(v) => updateEsop(i, { change: Math.max(0, v - row.inputTotal) })}
@@ -354,8 +284,7 @@ function FormattedShareInput({
       value={display}
       onFocus={() => { setDraft(String(value)); setEditing(true); }}
       onBlur={() => {
-        const v = Math.max(0, Math.floor(Number(draft.replace(/[^0-9]/g, "")) || 0));
-        onChange(v);
+        onChange(parseShares(draft));
         setEditing(false);
       }}
       onChange={(e) => setDraft(e.target.value)}
@@ -363,33 +292,5 @@ function FormattedShareInput({
       className={className}
       aria-label={ariaLabel}
     />
-  );
-}
-
-function InsertZone({
-  onInsert,
-  label,
-}: {
-  onInsert: () => void;
-  label: string;
-}) {
-  return (
-    <div
-      role="button"
-      tabIndex={-1}
-      onClick={(e) => { e.stopPropagation(); onInsert(); }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onInsert();
-        }
-      }}
-      className="no-pan absolute left-0 right-0 h-[6px] z-20 bottom-0 translate-y-1/2 opacity-0 group-hover:opacity-100 cursor-pointer flex items-center justify-center"
-      aria-label={label}
-    >
-      <span className="relative z-10 text-ink-muted text-[10px] leading-none bg-ink-bg px-0.5 select-none">
-        +
-      </span>
-    </div>
   );
 }

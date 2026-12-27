@@ -9,9 +9,11 @@ import type { UpdateModuleOptions,
   OptionsPoolAutoTarget,
   OptionsPoolMode,
 } from "@/types/modules";
-import { defaultShareholderConfig, createLineItem, SHAREHOLDER_MODULE_ID } from "@/types/modules";
+import { defaultShareholderConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { GridCell } from "@/components/GridCell";
 import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
+import { findOrAddBaseRow, pasteTargets } from "@/lib/gridPaste";
+import { parseShares } from "@/lib/parseNumber";
 
 interface OptionsPoolModuleProps {
   module: CanvasModule;
@@ -19,14 +21,6 @@ interface OptionsPoolModuleProps {
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
   columnOffset?: number;
-}
-
-function parseNumberInput(s: string): number {
-  const isEuropeanDecimal = /,\d{1,2}$/.test(s.replace(/\s/g, ""));
-  const normalized = isEuropeanDecimal
-    ? s.replace(/[\s.]/g, "").replace(",", ".")
-    : s.replace(/[\s,]/g, "");
-  return parseFloat(normalized) || 0;
 }
 
 function normalizeConfig(module: CanvasModule | null | undefined): ModuleLineItemsConfig {
@@ -171,8 +165,7 @@ function FormattedShareInput({
       value={display}
       onFocus={() => { setDraft(String(value)); setEditing(true); }}
       onBlur={() => {
-        const v = Math.max(0, Math.floor(Number(draft.replace(/[^0-9]/g, "")) || 0));
-        onChange(v);
+        onChange(parseShares(draft));
         setEditing(false);
       }}
       onChange={(e) => setDraft(e.target.value)}
@@ -259,40 +252,36 @@ export function OptionsPoolModule({
 
   const { registerPasteHandler, registerClearHandler } = useGridNavigation();
   const pasteHandlerFnRef = useRef<PasteHandler>(() => {});
-  pasteHandlerFnRef.current = (col, row, lines) => {
-    if (col !== columnOffset) return;
-    if (row < shareholders.length) return;
-    const esopStart = row - shareholders.length;
+  pasteHandlerFnRef.current = (paste) => {
+    const pastedCol = columnOffset - paste.col;
+    const targets = pasteTargets(paste, shareholders.length).filter(
+      (t) => t.kind === "esop" && t.line[pastedCol] !== undefined
+    );
+    if (targets.length === 0) return;
     const shareholderModule = allModules?.find((m) => m.type === "shareholder");
     const baseShareholders = (shareholderModule?.config?.shareholders ?? []) as LineItem[];
     const baseEsops = [...((shareholderModule?.config?.esopPrograms ?? []) as LineItem[])];
+    const baseCount = baseEsops.length;
     const newOurEsops = [...ourConfig.esopPrograms];
-    let addedToBase = false;
-    lines.forEach((line, i) => {
-      const idx = esopStart + i;
-      const v = Math.max(0, Math.floor(parseNumberInput(line)));
-      if (idx < esopPrograms.length) {
-        const prog = esopPrograms[idx];
-        const ourIdx = newOurEsops.findIndex((e) => e.id === prog.id);
-        const updated = { ...prog, change: v, outputTotal: prog.inputTotal + v };
-        if (ourIdx >= 0) newOurEsops[ourIdx] = updated;
-        else newOurEsops.push(updated);
-      } else {
-        const used = new Set([...baseShareholders, ...baseEsops].map((li) => li.label));
-        let n = 1; while (used.has(`ESOP ${n}`)) n++;
-        const newEsop = createLineItem("esop", `ESOP ${n}`, 0, 0);
-        baseEsops.push(newEsop);
-        newOurEsops.push({ ...newEsop, change: v, outputTotal: v });
-        addedToBase = true;
-      }
-    });
-    if (addedToBase && shareholderModule) {
+    for (const target of targets) {
+      const v = parseShares(target.line[pastedCol]);
+      const prog = esopPrograms[target.index] ?? findOrAddBaseRow(baseEsops, baseShareholders, target);
+      if (!prog) continue;
+      // Sized automatically, not editable
+      if (isAutomatic && autoTargets.some((t) => t.esopProgramId === prog.id)) continue;
+      const ourIdx = newOurEsops.findIndex((e) => e.id === prog.id);
+      const updated = { ...prog, change: v, outputTotal: prog.inputTotal + v };
+      if (ourIdx >= 0) newOurEsops[ourIdx] = updated;
+      else newOurEsops.push(updated);
+    }
+    if (shareholderModule && baseEsops.length > baseCount) {
       onUpdate(SHAREHOLDER_MODULE_ID, { ...shareholderModule.config, esopPrograms: baseEsops });
     }
-    onUpdate(module.id, { shareholders, esopPrograms: newOurEsops });
+    // Not the shareholders: they may have a newer derived update waiting
+    onUpdate(module.id, { esopPrograms: newOurEsops });
   };
   useEffect(() => {
-    return registerPasteHandler((col, row, lines) => pasteHandlerFnRef.current(col, row, lines));
+    return registerPasteHandler((paste) => pasteHandlerFnRef.current(paste));
   }, [registerPasteHandler]);
 
   const clearHandlerFnRef = useRef<ClearHandler>(() => {});
@@ -364,7 +353,7 @@ export function OptionsPoolModule({
                         </span>
                       </span>
                     ) : (
-                      <GridCell col={columnOffset + 0} row={shareholders.length + i} isEmpty={row.change === 0}>
+                      <GridCell col={columnOffset + 0} row={shareholders.length + i} copyValue={String(row.change)} isEmpty={row.change === 0}>
                         <FormattedShareInput
                           value={row.change}
                           onChange={(v) => updateEsopChange(i, v)}

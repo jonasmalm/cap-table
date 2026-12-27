@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useDndContext, useDndMonitor, useDraggable } from "@dnd-kit/core";
 import type { ModuleTypeId } from "@/types/modules";
 import { MODULE_LABELS } from "@/types/modules";
 import { accentOf } from "./moduleTheme";
 import { ThemeToggle } from "./ThemeToggle";
+import { usePopover } from "./usePopover";
 import { AutosaveSwitch, NoticeList, SaveStatusLabel } from "./FileStatus";
 import type { SaveStatus } from "@/lib/useDocument";
 import type { Notice } from "@/lib/useNotices";
@@ -70,30 +71,6 @@ function PaletteItem({ type, variant }: { type: ModuleTypeId; variant: PaletteVa
       {MODULE_LABELS[type]}
     </button>
   );
-}
-
-/** Open state for a header menu; closes on a pointer down outside it or on Escape. */
-function usePopover() {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointerDown(e: PointerEvent) {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
-
-  return { open, setOpen, ref };
 }
 
 /**

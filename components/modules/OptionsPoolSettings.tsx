@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { Select } from "@/components/Select";
 import { useEditKeys } from "@/components/useEditKeys";
+import { parsePercent } from "@/lib/parseNumber";
 import type { UpdateModuleOptions,
   CanvasModule,
   ModuleConfig,
@@ -58,7 +60,7 @@ function PercentInput({
           setEditing(false);
           return;
         }
-        const pct = parseFloat(draft.replace(/[^0-9.]/g, "")) || 0;
+        const pct = parsePercent(draft);
         onChange(Math.min(99.9, Math.max(0.01, pct)) / 100);
         setEditing(false);
       }}
@@ -123,9 +125,6 @@ export function OptionsPoolSettings({
     });
   }
 
-  const selectClass =
-    "field";
-
   const inputCellClass =
     "input-cell field w-20 text-right";
 
@@ -137,15 +136,15 @@ export function OptionsPoolSettings({
         {/* Mode row */}
         <div className="sheet-row">
           <span className="sheet-row-label">Mode</span>
-          <select
+          <Select<OptionsPoolMode>
             value={mode}
-            onChange={(e) => setMode(e.target.value as OptionsPoolMode)}
-            onPointerDown={(e) => e.stopPropagation()}
-            className={selectClass}
-          >
-            <option value="manual">Manual</option>
-            <option value="automatic">Automatic</option>
-          </select>
+            onChange={setMode}
+            ariaLabel="Mode"
+            options={[
+              { value: "manual", label: "Manual" },
+              { value: "automatic", label: "Automatic" },
+            ]}
+          />
         </div>
 
         {/* Automatic targets */}
@@ -166,23 +165,13 @@ export function OptionsPoolSettings({
               return (
                 <div key={i} className="sheet-row justify-start gap-2">
                   {/* ESOP program dropdown */}
-                  <select
+                  <Select
                     value={target.esopProgramId}
-                    onChange={(e) => patchTarget(i, { esopProgramId: e.target.value })}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className={selectClass}
-                  >
-                    {esopPrograms.map((p) => (
-                      <option key={p.id} value={p.id} disabled={usedIds.has(p.id)}>
-                        {p.label}
-                      </option>
-                    ))}
-                    {esopPrograms.length === 0 && (
-                      <option value="" disabled>
-                        No programs
-                      </option>
-                    )}
-                  </select>
+                    onChange={(id) => patchTarget(i, { esopProgramId: id })}
+                    ariaLabel="ESOP program"
+                    align="left"
+                    options={esopPrograms.map((p) => ({ value: p.id, label: p.label, disabled: usedIds.has(p.id) }))}
+                  />
 
                   {/* Target %fd */}
                   <PercentInput

@@ -9,9 +9,11 @@ import type { UpdateModuleOptions,
   PricedRoundConfig,
   PricedRoundRowConfig,
 } from "@/types/modules";
-import { defaultShareholderConfig, createLineItem, defaultRowConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
+import { defaultShareholderConfig, defaultRowConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { GridCell } from "@/components/GridCell";
 import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
+import { findOrAddBaseRow, pasteTargets } from "@/lib/gridPaste";
+import { parseMoney } from "@/lib/parseNumber";
 
 interface PricedRoundModuleProps {
   module: CanvasModule;
@@ -19,14 +21,6 @@ interface PricedRoundModuleProps {
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
   columnOffset?: number;
-}
-
-function parseNumberInput(s: string): number {
-  const isEuropeanDecimal = /,\d{1,2}$/.test(s.replace(/\s/g, ""));
-  const normalized = isEuropeanDecimal
-    ? s.replace(/[\s.]/g, "").replace(",", ".")
-    : s.replace(/[\s,]/g, "");
-  return parseFloat(normalized) || 0;
 }
 
 export function normalizePrevConfig(module: CanvasModule | null | undefined): ModuleLineItemsConfig {
@@ -278,8 +272,7 @@ function CurrencyInput({
       value={editing ? draft : fmtMoney(value, decimals)}
       onFocus={() => { setDraft(String(value)); setEditing(true); }}
       onBlur={() => {
-        const parsed = parseFloat(draft.replace(/[^0-9.]/g, "")) || 0;
-        onChange(Math.max(0, parsed));
+        onChange(parseMoney(draft));
         setEditing(false);
       }}
       onChange={(e) => setDraft(e.target.value)}
@@ -334,41 +327,35 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
 
   const { registerPasteHandler, registerClearHandler } = useGridNavigation();
   const pasteHandlerFnRef = useRef<PasteHandler>(() => {});
-  pasteHandlerFnRef.current = (col, row, lines) => {
-    if (col !== columnOffset) return;
+  pasteHandlerFnRef.current = (paste) => {
+    const pastedCol = columnOffset - paste.col;
+    const targets = pasteTargets(paste, calc.rows.length).filter(
+      (t) => t.kind === "shares" && t.line[pastedCol] !== undefined
+    );
+    if (targets.length === 0) return;
     const shareholderModule = allModules?.find((m) => m.type === "shareholder");
     const baseShareholders = [...((shareholderModule?.config?.shareholders ?? []) as LineItem[])];
     const baseEsops = (shareholderModule?.config?.esopPrograms ?? []) as LineItem[];
+    const baseCount = baseShareholders.length;
     const newRowConfigs = [...cfg.rowConfigs];
-    let addedToBase = false;
-    lines.forEach((line, i) => {
-      const rowIdx = row + i;
-      const v = Math.max(0, parseNumberInput(line));
-      if (rowIdx < calc.rows.length) {
-        const calcRow = calc.rows[rowIdx];
-        if (calcRow.proRata || calcRow.lead) return; // computed, not editable
-        const rowId = calcRow.id;
-        const rcIdx = newRowConfigs.findIndex((r) => r.id === rowId);
-        const rc = rcIdx >= 0 ? newRowConfigs[rcIdx] : defaultRowConfig(rowId);
-        const updated = { ...rc, targetInvestment: v };
-        if (rcIdx >= 0) newRowConfigs[rcIdx] = updated;
-        else newRowConfigs.push(updated);
-      } else {
-        const used = new Set([...baseShareholders, ...baseEsops].map((li) => li.label));
-        let n = 1; while (used.has(`Shareholder ${n}`)) n++;
-        const newSh = createLineItem("shares", `Shareholder ${n}`, 0, 0);
-        baseShareholders.push(newSh);
-        newRowConfigs.push({ ...defaultRowConfig(newSh.id), targetInvestment: v });
-        addedToBase = true;
-      }
-    });
-    if (addedToBase && shareholderModule) {
+    for (const target of targets) {
+      const v = parseMoney(target.line[pastedCol]);
+      const calcRow = calc.rows[target.index];
+      if (calcRow?.proRata || calcRow?.lead) continue; // computed, not editable
+      const rowId = (calcRow ?? findOrAddBaseRow(baseShareholders, baseEsops, target))?.id;
+      if (!rowId) continue;
+      const rcIdx = newRowConfigs.findIndex((r) => r.id === rowId);
+      if (rcIdx >= 0) newRowConfigs[rcIdx] = { ...newRowConfigs[rcIdx], targetInvestment: v };
+      else newRowConfigs.push({ ...defaultRowConfig(rowId), targetInvestment: v });
+    }
+    if (shareholderModule && baseShareholders.length > baseCount) {
       onUpdate(SHAREHOLDER_MODULE_ID, { ...shareholderModule.config, shareholders: baseShareholders });
     }
-    onUpdate(module.id, { ...cfg, rowConfigs: newRowConfigs });
+    // Only the edited field: the line items may have a newer derived update waiting
+    onUpdate(module.id, { rowConfigs: newRowConfigs });
   };
   useEffect(() => {
-    return registerPasteHandler((col, row, lines) => pasteHandlerFnRef.current(col, row, lines));
+    return registerPasteHandler((paste) => pasteHandlerFnRef.current(paste));
   }, [registerPasteHandler]);
 
   const clearHandlerFnRef = useRef<ClearHandler>(() => {});
@@ -455,7 +442,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
                         {row.targetInvestment > 0 ? fmtMoney(row.targetInvestment, d) : "—"}
                       </span>
                     ) : (
-                      <GridCell col={columnOffset + 0} row={i} isEmpty={rc.targetInvestment === 0}>
+                      <GridCell col={columnOffset + 0} row={i} copyValue={String(rc.targetInvestment)} isEmpty={rc.targetInvestment === 0}>
                         <CurrencyInput
                           value={rc.targetInvestment}
                           decimals={d}
