@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CanvasModule } from "@/types/modules";
+import { createInitialModules } from "@/types/modules";
+import { storeHandle } from "@/lib/sessionStore";
 import { deserializeModules, serializeModules } from "@/lib/serialization";
 import {
   DEFAULT_FILE_NAME,
@@ -78,6 +80,17 @@ export function useDocument({
   const current = useMemo(() => serializeModules(modules), [modules]);
   const [snapshot, setSnapshot] = useState(current);
   const [failure, setFailure] = useState<string | null>(null);
+  /**
+   * Restored after a refresh with changes that weren't saved. Undo history doesn't survive a
+   * refresh, so this stands in for it in `dirty` until the next save, open or New.
+   */
+  const [restoredDirty, setRestoredDirty] = useState(false);
+
+  const setHandle = useCallback((handle: FileSystemFileHandle | null) => {
+    handleRef.current = handle;
+    setHasHandle(handle !== null);
+    storeHandle(handle);
+  }, []);
 
   /** Save in place is possible at all (Chrome/Edge desktop). Server render: false. */
   const canSaveInPlace = useSyncExternalStore(noopSubscribe, supportsFileSystemAccess, () => false);
@@ -91,7 +104,7 @@ export function useDocument({
 
   // Unsaved = differs from what was last saved/opened. Requiring a human edit as well keeps
   // recalculations the app makes right after a load from counting as changes.
-  const dirty = hasHistory && current !== snapshot;
+  const dirty = (hasHistory || restoredDirty) && current !== snapshot;
   // While autosave is writing to a file, pending edits count as saved: the status stays
   // "Saved" instead of flickering on every edit, until a write fails.
   const autosaveActive = autosave && hasHandle && !autosavePaused && !saveBlocked;
@@ -118,6 +131,7 @@ export function useDocument({
       setSnapshot(text);
       setFailure(null);
       setAutosavePaused(false);
+      setRestoredDirty(false);
       dismiss("save-failed", "autosave-permission");
     },
     [dismiss]
@@ -144,12 +158,11 @@ export function useDocument({
     async (text: string): Promise<boolean> => {
       const handle = await saveAsWithPicker(text, latest.current.fileName ?? DEFAULT_FILE_NAME);
       if (!handle) return false;
-      handleRef.current = handle;
-      setHasHandle(true);
+      setHandle(handle);
       setFileName(stripExtension(handle.name));
       return true;
     },
-    []
+    [setHandle]
   );
 
   /**
@@ -283,18 +296,59 @@ export function useDocument({
         return false;
       }
       resetModules(loaded);
-      handleRef.current = handle;
-      setHasHandle(handle !== null);
+      setHandle(handle);
       setFileName(name);
       setSnapshot(serializeModules(loaded));
       setFailure(null);
       setAutosavePaused(false);
+      setRestoredDirty(false);
       dismiss("open-failed", "save-failed", "autosave-permission");
       onOpened();
       return true;
     },
-    [resetModules, onOpened, notify, dismiss]
+    [resetModules, setHandle, onOpened, notify, dismiss]
   );
+
+  /** Puts back a tab's state after a refresh. Returns false if it can't be read. */
+  const restore = useCallback(
+    ({ json, fileName: name, snapshot: saved, handle }: {
+      json: string;
+      fileName: string | null;
+      snapshot: string;
+      handle: FileSystemFileHandle | null;
+    }): boolean => {
+      let loaded: CanvasModule[];
+      try {
+        loaded = deserializeModules(json);
+      } catch {
+        return false;
+      }
+      resetModules(loaded);
+      setHandle(handle);
+      setFileName(name);
+      setSnapshot(saved);
+      setFailure(null);
+      setAutosavePaused(false);
+      setRestoredDirty(serializeModules(loaded) !== saved);
+      onOpened();
+      return true;
+    },
+    [resetModules, setHandle, onOpened]
+  );
+
+  /** New: back to the starting table, untitled and not linked to a file. */
+  const clear = useCallback(() => {
+    const fresh = createInitialModules();
+    resetModules(fresh);
+    setHandle(null);
+    setFileName(null);
+    setSnapshot(serializeModules(fresh));
+    setFailure(null);
+    setAutosavePaused(false);
+    setRestoredDirty(false);
+    dismiss("open-failed", "save-failed", "autosave-permission");
+    onOpened();
+  }, [resetModules, setHandle, onOpened, dismiss]);
 
   // ── Replacing a document with unsaved changes ──────────────────────────────
   const [pending, setPending] = useState<Action | null>(null);
@@ -332,6 +386,9 @@ export function useDocument({
 
   return {
     fileName: displayName,
+    /** null = untitled */
+    fileNameRaw: fileName,
+    snapshot,
     status,
     dirty,
     canSaveInPlace,
@@ -339,6 +396,8 @@ export function useDocument({
     setAutosave,
     save,
     open,
+    restore,
+    clear,
     requestReplace,
     dialog,
   };

@@ -593,7 +593,7 @@ body {
   }
 }
 
-/* Unsaved-changes dialog (native <dialog>, see UnsavedChangesDialog.tsx). */
+/* Modal dialogs (native <dialog>, see UnsavedChangesDialog.tsx and ConfirmDialog.tsx). */
 .unsaved-dialog::backdrop {
   background: rgb(var(--shadow-rgb) / calc(0.6 * var(--shadow-k) + 0.1));
 }
@@ -644,6 +644,9 @@ body {
 }
 .notice-warning {
   border-left-color: var(--status-warn);
+}
+.notice-info {
+  border-left-color: var(--status-ok);
 }
 /* Unsaved / failed marker on the narrow-screen ⋯ button. */
 .save-status-dot {
