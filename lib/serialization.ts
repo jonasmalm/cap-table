@@ -138,11 +138,17 @@ export function serializeModules(modules: CanvasModule[], { pretty = true }: { p
           connectedModuleIndex: t.connectedModuleId != null ? (moduleIdToIndex.get(t.connectedModuleId) ?? null) : null,
         }));
 
-        // manual mode: store per-esop change values
+        // Added options per program. Those with a linked target are left out: they are recalculated
+        // on open, and saving them would make a recalculation look like an unsaved change.
+        const calculated = new Set(
+          cfg?.mode === "automatic"
+            ? serializedTargets.filter((t) => t.connectedModuleIndex !== null).map((t) => t.esopLabel)
+            : []
+        );
         const esopPrograms = (cfg?.esopPrograms as Array<{ label: string; change: number }>) ?? [];
         const options: Record<string, number> = {};
         for (const li of esopPrograms) {
-          options[li.label] = li.change;
+          if (!calculated.has(li.label)) options[li.label] = li.change;
         }
 
         return {
@@ -151,7 +157,7 @@ export function serializeModules(modules: CanvasModule[], { pretty = true }: { p
             mode: cfg?.mode ?? "manual",
             autoTargets: serializedTargets,
           },
-          ...(cfg?.mode === "manual" ? { inputs: { options } } : {}),
+          inputs: { options },
         };
       }
 
@@ -199,6 +205,8 @@ export function serializeModules(modules: CanvasModule[], { pretty = true }: { p
               ? (moduleIdToIndex.get(connectedRoundId) ?? null)
               : null,
             manualPreMoney: cfg?.manualPreMoney ?? 10_000_000,
+            roundConversionPrice: cfg?.roundConversionPrice ?? false,
+            conversionPriceDecimals: cfg?.conversionPriceDecimals ?? 4,
           },
         };
       }
@@ -309,13 +317,12 @@ export function deserializeModules(json: string): CanvasModule[] {
           connectedModuleId: t.connectedModuleIndex != null ? (indexToId[t.connectedModuleIndex] ?? null) : null,
         }));
 
-        // Restore manual change values
+        // Programs missing here are recalculated, or had nothing added
         const optionInputs = (inputs.options ?? {}) as Record<string, number>;
-        const restoredEsop = esopLineItems.map((li) => ({
-          ...li,
-          change: mode === "manual" ? num(optionInputs[li.label], li.change) : li.change,
-          outputTotal: li.inputTotal + (mode === "manual" ? num(optionInputs[li.label], li.change) : li.change),
-        }));
+        const restoredEsop = esopLineItems.map((li) => {
+          const change = num(optionInputs[li.label], 0);
+          return { ...li, change, outputTotal: li.inputTotal + change };
+        });
 
         return {
           id,
@@ -376,6 +383,8 @@ export function deserializeModules(json: string): CanvasModule[] {
             conversionSource: str(settings.conversionSource, "manual"),
             connectedRoundId: typeof roundIdx === "number" ? (indexToId[roundIdx] ?? null) : null,
             manualPreMoney: num(settings.manualPreMoney, 10_000_000),
+            roundConversionPrice: bool(settings.roundConversionPrice),
+            conversionPriceDecimals: Math.min(10, Math.max(0, Math.round(num(settings.conversionPriceDecimals, 4)))),
             conversionResults: {},
           },
         };

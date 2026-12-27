@@ -14,6 +14,7 @@ import { GridCell } from "@/components/GridCell";
 import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
 import { findOrAddBaseRow, pasteTargets } from "@/lib/gridPaste";
 import { parseMoney } from "@/lib/parseNumber";
+import { roundTo, wholeShares } from "@/lib/shares";
 
 interface PricedRoundModuleProps {
   module: CanvasModule;
@@ -91,11 +92,6 @@ export interface PricedRoundCalc {
   proRataError?: string;
   /** Non-blocking warning: the round still computes. */
   proRataWarning?: string;
-}
-
-function roundTo(value: number, decimals: number): number {
-  const factor = Math.pow(10, decimals);
-  return Math.round(value * factor) / factor;
 }
 
 // ── Main computation ──────────────────────────────────────────────────────────
@@ -215,7 +211,7 @@ export function computePricedRound(
   // Per-row values
   const rows: CalcRow[] = resolvedRows.map(({ sh, proRata, lead }, i) => {
     const resolved = targets[i];
-    const newShares = sharePrice > 0 ? Math.floor(resolved / sharePrice) : 0;
+    const newShares = wholeShares(resolved, sharePrice);
     const actualInvestment = newShares * sharePrice;
     return {
       id: sh.id, label: sh.label, inputTotal: sh.outputTotal,
@@ -237,6 +233,9 @@ export function computePricedRound(
 }
 
 // ── Formatting ────────────────────────────────────────────────────────────────
+
+/** Decimals for amounts. The round's own decimals only apply to its share price. */
+export const MONEY_DECIMALS = 2;
 
 export function fmtMoney(value: number, decimals: number): string {
   if (value === 0) return "—";
@@ -323,7 +322,6 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
 
   const totalNewSharesNfd = calc.rows.reduce((s, r) => s + r.newShares, 0);
   const totalActualNfd = calc.rows.reduce((s, r) => s + r.actualInvestment, 0);
-  const d = cfg.shareDecimals;
 
   const { registerPasteHandler, registerClearHandler } = useGridNavigation();
   const pasteHandlerFnRef = useRef<PasteHandler>(() => {});
@@ -439,13 +437,13 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
                   <td className={`h-8 py-0 pr-4 ${firstColPad} align-middle text-right`}>
                     {row.proRata || row.lead ? (
                       <span className="tabular-nums text-ink-muted text-sm">
-                        {row.targetInvestment > 0 ? fmtMoney(row.targetInvestment, d) : "—"}
+                        {row.targetInvestment > 0 ? fmtMoney(row.targetInvestment, MONEY_DECIMALS) : "—"}
                       </span>
                     ) : (
                       <GridCell col={columnOffset + 0} row={i} copyValue={String(rc.targetInvestment)} isEmpty={rc.targetInvestment === 0}>
                         <CurrencyInput
                           value={rc.targetInvestment}
-                          decimals={d}
+                          decimals={MONEY_DECIMALS}
                           onChange={(v) => updateRowConfig(row.id, { targetInvestment: v })}
                           className={inputCellClass}
                           ariaLabel={`Target investment for ${row.label}`}
@@ -457,7 +455,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
                     {row.newShares > 0 ? row.newShares.toLocaleString("en-US") : "—"}
                   </td>
                   <td className="h-8 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
-                    {fmtMoney(row.actualInvestment, d)}
+                    {fmtMoney(row.actualInvestment, MONEY_DECIMALS)}
                   </td>
                 </tr>
               );
@@ -471,7 +469,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
                 {totalNewSharesNfd > 0 ? totalNewSharesNfd.toLocaleString("en-US") : "—"}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
-                {fmtMoney(totalActualNfd, d)}
+                {fmtMoney(totalActualNfd, MONEY_DECIMALS)}
               </td>
             </tr>
 
@@ -498,7 +496,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
                 {totalNewSharesNfd > 0 ? totalNewSharesNfd.toLocaleString("en-US") : "—"}
               </td>
               <td className="h-9 py-0 pr-4 align-middle text-right tabular-nums text-ink-soft text-sm">
-                {fmtMoney(calc.totalInvested, d)}
+                {fmtMoney(calc.totalInvested, MONEY_DECIMALS)}
               </td>
             </tr>
           </tbody>

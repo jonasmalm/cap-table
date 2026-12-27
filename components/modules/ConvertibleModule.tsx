@@ -195,7 +195,8 @@ export function ConvertibleModule({
   const inputCellClass =
     "input-cell w-28 h-7 text-sm text-right tabular-nums text-ink-text cell-input px-0 py-0";
 
-  const totalInvestment = cfg.investorConfigs.reduce((s, ic) => s + ic.investment, 0);
+  // By row, so deleted shareholders (whose entries are kept for undo) don't count
+  const totalInvestment = prevConfig.shareholders.reduce((s, sh) => s + getInvestment(sh.id), 0);
   const totalInterest = calcResults?.investors.reduce((s, r) => s + r.interest, 0) ?? 0;
   const totalConvAmount = calcResults?.investors.reduce((s, r) => s + r.totalConversionAmount, 0) ?? 0;
   const totalNewShares = calcResults?.investors.reduce((s, r) => s + r.newShares, 0) ?? 0;

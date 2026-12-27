@@ -6,7 +6,7 @@ import { useEditKeys } from "@/components/useEditKeys";
 import { parseMoney, parsePercent } from "@/lib/parseNumber";
 import type { UpdateModuleOptions, CanvasModule, ModuleConfig, PricedRoundConfig, ValuationMode, ProRataBase, ProRataMode } from "@/types/modules";
 import { NumberStepper } from "@/components/NumberStepper";
-import { normalizePrevConfig, normalizePricedConfig, computePricedRound, fmtMoney } from "./PricedRoundModule";
+import { normalizePrevConfig, normalizePricedConfig, computePricedRound, fmtMoney, MONEY_DECIMALS } from "./PricedRoundModule";
 
 interface PricedRoundSettingsProps {
   module: CanvasModule;
@@ -173,7 +173,7 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
                 value={cfg.shareDecimals}
                 onChange={(v) => updateConfig({ shareDecimals: v })}
                 min={0}
-                max={4}
+                max={10}
                 aria-label="Share price decimals"
               />
             </div>
@@ -246,11 +246,11 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
               <span>Share price</span>
               <span>{fmtMoney(calc.sharePrice, cfg.shareDecimals)}</span>
               <span>Pre-money</span>
-              <span>{fmtMoney(calc.preMoneyActual, cfg.shareDecimals)}</span>
+              <span>{fmtMoney(calc.preMoneyActual, MONEY_DECIMALS)}</span>
               <span>Total invested</span>
-              <span>{fmtMoney(calc.totalInvested, cfg.shareDecimals)}</span>
+              <span>{fmtMoney(calc.totalInvested, MONEY_DECIMALS)}</span>
               <span>Post-money</span>
-              <span>{fmtMoney(calc.postMoney, cfg.shareDecimals)}</span>
+              <span>{fmtMoney(calc.postMoney, MONEY_DECIMALS)}</span>
               <span>Dilution</span>
               <span>{calc.dilution > 0 ? fmtPct(calc.dilution) : "—"}</span>
             </div>
