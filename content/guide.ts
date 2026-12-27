@@ -22,6 +22,7 @@ export const GUIDE_PAGES: GuidePage[] = [
       "A cap table calculator built from modules.",
       "All data stays locally in your browser. Nothing is sent to a server and no cookies are used.",
       "Open source - you can also host it yourself: [https://github.com/jonasmalm/cap-table](https://github.com/jonasmalm/cap-table).",
+      "Disclaimer: This is not legal advice. Specific terms in your agreements may differ from how they work here."
     ],
   },
   {
