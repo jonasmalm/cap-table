@@ -20,10 +20,9 @@ export function HelpButton({ onQuickstart }: { onQuickstart: () => void }) {
           >
             {GUIDE_LABELS.quickstart}
           </button>
-          <button type="button" disabled className="btn w-full justify-between">
+          <a href="/docs" target="_blank" rel="noopener" onClick={() => setOpen(false)} className="btn w-full">
             {GUIDE_LABELS.docs}
-            <span className="font-mono text-[10px] font-normal normal-case tracking-normal">{GUIDE_LABELS.docsSoon}</span>
-          </button>
+          </a>
         </div>
       )}
       <button

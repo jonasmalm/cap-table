@@ -1,10 +1,11 @@
 /*
  * Service worker: lets the installed app start offline.
  * - Pages: network first, falling back to the last cached copy of the app shell.
+ *   Docs pages (/docs) are kept under their own address, so they never replace the shell.
  * - Build assets (/_next/static, hashed and immutable) and icons: cache first.
  * Bump CACHE_VERSION to drop old caches.
  */
-const CACHE_VERSION = "v1";
+const CACHE_VERSION = "v2";
 const CACHE = `cap-table-${CACHE_VERSION}`;
 const SHELL = "/";
 
@@ -28,16 +29,17 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
+    const key = /^\/docs(\/|$)/.test(url.pathname) ? url.pathname : SHELL;
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(SHELL, copy));
+            caches.open(CACHE).then((cache) => cache.put(key, copy));
           }
           return response;
         })
-        .catch(() => caches.match(SHELL).then((cached) => cached || Response.error()))
+        .catch(() => caches.match(key).then((cached) => cached || Response.error()))
     );
     return;
   }

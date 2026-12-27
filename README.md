@@ -43,10 +43,11 @@ The guide opens on the first visit and again after two weeks away (`cap-table-la
 | Save in place | ✅ | ❌ download | ❌ download | ❌ download |
 | Shortcuts, drag and drop, share link | ✅ | ✅ | ✅ | ✅ |
 
-## Module types (placeholders)
+## Docs
 
-- **Priced round** – configure round name, valuation, amount raised, investors
-- **Options pool** – set pool size and refresh rules
-- **Totals & ownership %** – aggregated cap table with ownership percentages
+The docs explain the modules and the calculations. They are the markdown files in [`docs/`](docs/index.md), shown in the app at `/docs` (**?** → Docs) and readable on GitHub.
 
-Implement each module’s UI and logic as needed; the canvas and DnD wiring are in place.
+- **Edit or add a page** – edit or add a `.md` file in `docs/`. The first `#` heading is the title. The menu follows the order of the links in `docs/index.md`.
+- **Link to a page** – `[text](convertibles.md#examples)`.
+- **Link to an example** – save a table from the app into `docs/examples/` and link to it: `[Open in the app](examples/name.captable)`. The build turns it into a share link that opens the table.
+- A link to a missing file fails the build.

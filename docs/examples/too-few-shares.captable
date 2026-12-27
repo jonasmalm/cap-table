@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "type": "shareholder",
+      "inputs": {
+        "shares": {
+          "Founders": 100,
+          "VC": 0
+        },
+        "options": {}
+      }
+    },
+    {
+      "type": "priced-round",
+      "settings": {
+        "valuationMode": "target-pre-money",
+        "targetPreMoney": 9000000,
+        "targetDilution": 0.2,
+        "shareDecimals": 2,
+        "proRataBase": "non-fully-diluted",
+        "proRataEnabled": false,
+        "proRataMode": "target-size",
+        "targetRoundSize": 1000000
+      },
+      "inputs": {
+        "rows": {
+          "VC": {
+            "proRata": false,
+            "lead": false,
+            "targetInvestment": 500000
+          }
+        }
+      }
+    },
+    {
+      "type": "totals"
+    }
+  ]
+}
