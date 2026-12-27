@@ -19,6 +19,7 @@ import {
 } from "@/components/modules/OptionsPoolModule";
 import { computePricedRound, normalizePrevConfig, normalizePricedConfig } from "@/components/modules/PricedRoundModule";
 import { applySplit, normalizeStockSplitConfig } from "@/components/modules/StockSplitModule";
+import { getSideLetterShares } from "@/lib/sideLetter";
 import { findImpossibleRounds, isTargetAtRound } from "@/lib/feasibility";
 
 const MAX_PASSES = 500;
@@ -72,11 +73,15 @@ function findActiveTargets(modules: CanvasModule[], impossibleRoundIds: string[]
   );
 }
 
-/** The module's config with its calculated fields filled in, given the line items to its left. */
+/**
+ * The module's config with its calculated fields filled in, given the line items to its left.
+ * `calculatedLeft` is the modules to its left as calculated in this pass, `modules` is the input.
+ */
 function calculateModule(
   module: CanvasModule,
   prev: ModuleLineItemsConfig,
   modules: CanvasModule[],
+  calculatedLeft: CanvasModule[],
   targets: ActiveTarget[],
   used: Carried
 ): CanvasModule {
@@ -124,7 +129,7 @@ function calculateModule(
     }
 
     case "priced-round": {
-      const calc = computePricedRound(prev.shareholders, prev.esopPrograms, normalizePricedConfig(module));
+      const calc = computePricedRound(prev.shareholders, prev.esopPrograms, normalizePricedConfig(module), getSideLetterShares(module.id, calculatedLeft));
       return fill({
         shareholders: calc.rows.map((r) => ({
           id: r.id, type: "shares", label: r.label,
@@ -143,13 +148,15 @@ function calculateModule(
 function runPass(modules: CanvasModule[], targets: ActiveTarget[], used: Carried): CanvasModule[] {
   // Totals only display, so they are skipped as a source
   let source: CanvasModule | null = null;
-  return modules.map((m) => {
+  const result: CanvasModule[] = [];
+  for (const m of modules) {
     const calculated: CanvasModule = source
-      ? calculateModule(m, normalizePrevConfig(source), modules, targets, used)
+      ? calculateModule(m, normalizePrevConfig(source), modules, result, targets, used)
       : m;
     if (m.type !== "totals") source = calculated;
-    return calculated;
-  });
+    result.push(calculated);
+  }
+  return result;
 }
 
 /** The prices and pool additions that follow from a calculated table. */

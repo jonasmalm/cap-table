@@ -72,7 +72,7 @@ Pro-rata lets existing owners invest in the round to keep their share of the com
 - **Target size:** the round has a fixed size. Pro-rata investors get their share of it. Investors marked **Lead** split what is left.
 - **On top:** pro-rata investors invest on top of the other money. The round grows until they keep their ownership.
 
-**Pro-rata based on** decides how ownership is counted: with options (fully diluted) or without.
+**Pro-rata based on** decides how ownership is counted: with options (fully diluted) or without, or by the [YC SAFE side letter](#yc-safe-pro-rata-side-letter).
 
 ## Why target and actual differ
 
@@ -90,3 +90,49 @@ So the actual pre-money and investment end up slightly off target. In the 15% ex
 **Too many shares** make the price tiny, so rounding it changes the valuation a lot. The app warns you if the pre-money moves by more than 5%. Use more decimals.
 
 If you have too few shares, consider adding a Stock split before the round.
+
+## YC SAFE pro-rata side letter
+
+YC's post-money SAFE has no pro-rata right in itself. It comes from a separate agreement, the Pro Rata Side Letter, which counts ownership in its own way. To use it, set **Pro-rata based on** to **YC SAFE side letter**.
+
+```
+pro-rata = shares from the investor's post-money cap SAFEs / Company Capitalization
+```
+
+**Company Capitalization** is all shares and options right before the round, including all converted convertibles, but without the options added as part of the round.
+
+Only shares from SAFEs with a post-money cap that convert in this round give pro-rata:
+
+- **Counts:** a SAFE with a post-money cap, even if it converts at the round price because that is lower.
+- **Doesn't count:** shares from uncapped SAFEs, MFN SAFEs and pre-money caps, and any other shares the investor has. They are still part of the Company Capitalization.
+
+If you tick someone without such a SAFE, they get no pro-rata and the app shows a warning.
+
+### Example
+
+An investor has 500k in a SAFE with a 5m post-money cap. There are 900,000 shares and 100,000 options. The round is 2m at 8m pre-money, and 100,000 new options are added as part of it.
+
+```
+SAFE shares = 10% of the company = 111,111
+Company Capitalization = 900,000 + 100,000 + 111,111 = 1,111,111
+pro-rata = 111,111 / 1,111,111 = 10%
+investment = 2m × 10% = 200k
+```
+
+The other ways to count give a different amount:
+
+| Pro-rata based on | Options counted | Pro-rata | Investment |
+|---|---|---|---|
+| Non-fully diluted | None | 10.99% | 220k |
+| YC SAFE side letter | Existing | 10.00% | 200k |
+| Fully diluted | Existing and new | 9.17% | 183k |
+
+The investor owns 9.3% after the round and not 10%, as the new options still dilute them.
+
+[Open in the app](examples/yc-side-letter.captable)
+
+### Good to know
+
+- **Place New Options after the Conversion** if the options are part of the round. Options before the Conversion count as existing. [See how to place them](options.md#where-to-place-it).
+- **Promised options** that the existing pool has no room for should be added before the Conversion, so that they count. [See promised options](options.md#promised-options-term-specific-to-yc-safes).
+- **Other pro-rata rights in the same round,** for example from an earlier priced round, are counted differently. Leave those investors unticked and enter their amounts by hand.

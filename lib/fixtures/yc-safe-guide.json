@@ -1,0 +1,1215 @@
+{
+  "source": "YC Safe User Guide, Appendix II (PDF pages 19-30)",
+  "units": "USD; percentages as percent, e.g. 51.54",
+  "rounding_rules": {
+    "note": "inferred by reproducing the printed numbers; the guide states no rounding policy",
+    "round_price": "4dp half-up, rounded value used downstream",
+    "pre_money_safe_price": "4dp half-up, rounded value used downstream",
+    "post_money_safe_price": "unrounded",
+    "liquidity_price": "unrounded",
+    "cash_per_share": "4dp half-up, rounded value used downstream",
+    "company_capitalization": "floor to whole share",
+    "shares_per_holder": "floor to whole share",
+    "new_shares_total": "nearest whole share, not floor",
+    "other_new_investor_shares": "new_shares_total - investor_c_shares - investor_b_pro_rata.shares",
+    "acquisition_liquidity_capitalization": "outstanding shares + floored conversion shares",
+    "pro_rata_pct": "nearest 0.1% (10.3%)",
+    "pro_rata_amount": "shares * rounded price, rounded UP to the cent",
+    "as_converted_value": "nearest dollar"
+  },
+  "known_quirks": [
+    {
+      "case": "ex1_series_a",
+      "table": "cap_table_after_safe_conversion",
+      "holder": "founders",
+      "field": "fully_diluted_pct",
+      "printed": 78.62,
+      "recomputed": 78.625
+    },
+    {
+      "case": "ex1_series_seed",
+      "table": "cap_table_after_safe_conversion",
+      "holder": "founders",
+      "field": "outstanding_pct",
+      "printed": 79.02,
+      "recomputed": 79.0146
+    },
+    {
+      "case": "ex1_series_seed",
+      "table": "cap_table_after_round",
+      "holder": "founders",
+      "field": "fully_diluted_pct",
+      "printed": 55.32,
+      "recomputed": 55.3075
+    },
+    {
+      "case": "ex2_series_a",
+      "table": "cap_table_after_safe_conversion",
+      "holder": "founders",
+      "field": "outstanding_pct",
+      "printed": 79.08,
+      "recomputed": 79.0917
+    },
+    {
+      "case": "ex2_series_a",
+      "table": "cap_table_after_round",
+      "holder": "founders",
+      "field": "outstanding_pct",
+      "printed": 57.13,
+      "recomputed": 57.1209
+    },
+    {
+      "case": "ex2_series_a",
+      "table": "cap_table_after_round",
+      "holder": "founders",
+      "field": "fully_diluted_pct",
+      "printed": 51.4,
+      "recomputed": 51.4068
+    },
+    {
+      "case": "ex2_series_seed",
+      "table": "cap_table_after_safe_conversion",
+      "holder": "founders",
+      "field": "outstanding_pct",
+      "printed": 78.88,
+      "recomputed": 78.8738
+    },
+    {
+      "case": "ex2_series_seed",
+      "table": "cap_table_after_safe_conversion",
+      "holder": "founders",
+      "field": "fully_diluted_pct",
+      "printed": 78.2,
+      "recomputed": 78.2069
+    },
+    {
+      "case": "ex2_series_seed",
+      "table": "cap_table_after_round",
+      "holder": "founders",
+      "field": "outstanding_pct",
+      "printed": 61.34,
+      "recomputed": 61.3469
+    }
+  ],
+  "cases": [
+    {
+      "id": "ex1_series_a",
+      "type": "equity_financing",
+      "pdf_pages": "19-21",
+      "inputs": {
+        "cap_table": {
+          "founders_common": 9250000,
+          "options_outstanding": 300000,
+          "promised_options": 350000,
+          "options_available": 100000
+        },
+        "safes": {
+          "investor_a": {
+            "purchase_amount": 200000,
+            "valuation_cap": 4000000,
+            "cap_type": "post_money",
+            "discount": null,
+            "pro_rata_right": false
+          },
+          "investor_b": {
+            "purchase_amount": 800000,
+            "valuation_cap": 8000000,
+            "cap_type": "post_money",
+            "discount": null,
+            "pro_rata_right": true
+          }
+        },
+        "round": {
+          "series": "Series A",
+          "pre_money_valuation": 15000000,
+          "new_money": 5000000,
+          "post_money_valuation": 20000000,
+          "lead_investor_c_amount": 4000000,
+          "target_available_pool_pct": 10,
+          "option_pool_increase": 1695000
+        }
+      },
+      "rounding": {
+        "round_price": "round_half_up_4dp",
+        "investor_a_safe_price": "not_distinguishable (rounded and unrounded give the same shares)",
+        "investor_b_safe_price": "not_distinguishable (rounded and unrounded give the same shares)"
+      },
+      "expected": {
+        "company_capitalization": 11764705,
+        "investor_a": {
+          "safe_price": 0.34,
+          "conversion_shares": 588235,
+          "converts_at": "safe_price"
+        },
+        "investor_b": {
+          "safe_price": 0.68,
+          "conversion_shares": 1176470,
+          "converts_at": "safe_price"
+        },
+        "round_price": 1.1144,
+        "new_shares_total": 4486719,
+        "investor_c_shares": 3589375,
+        "investor_b_pro_rata": {
+          "pct_used": 10,
+          "shares": 448671,
+          "amount": 499998.97
+        },
+        "other_new_investor_shares": 448673,
+        "dividend_per_share_8pct": {
+          "series_a": 0.0892,
+          "series_a1": 0.0272,
+          "series_a2": 0.0544
+        },
+        "cap_table_before": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 93.43,
+              "fully_diluted_pct": 92.5
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 3.03,
+              "fully_diluted_pct": 3
+            },
+            "promised_options": {
+              "shares": 350000,
+              "outstanding_pct": 3.54,
+              "fully_diluted_pct": 3.5
+            }
+          },
+          "total_outstanding": {
+            "shares": 9900000,
+            "fully_diluted_pct": 99.0
+          },
+          "options_available": {
+            "shares": 100000,
+            "fully_diluted_pct": 1.0
+          },
+          "total_fully_diluted": 10000000
+        },
+        "cap_table_after_safe_conversion": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 79.3,
+              "fully_diluted_pct": 78.62
+            },
+            "investor_a": {
+              "shares": 588235,
+              "outstanding_pct": 5.04,
+              "fully_diluted_pct": 5.0
+            },
+            "investor_b": {
+              "shares": 1176470,
+              "outstanding_pct": 10.09,
+              "fully_diluted_pct": 10.0
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 2.57,
+              "fully_diluted_pct": 2.55
+            },
+            "promised_options": {
+              "shares": 350000,
+              "outstanding_pct": 3.0,
+              "fully_diluted_pct": 2.98
+            }
+          },
+          "total_outstanding": {
+            "shares": 11664705,
+            "fully_diluted_pct": 99.15
+          },
+          "options_available": {
+            "shares": 100000,
+            "fully_diluted_pct": 0.85
+          },
+          "total_fully_diluted": 11764705
+        },
+        "cap_table_after_round": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 57.27,
+              "fully_diluted_pct": 51.54
+            },
+            "investor_a": {
+              "shares": 588235,
+              "outstanding_pct": 3.64,
+              "fully_diluted_pct": 3.28
+            },
+            "investor_b": {
+              "shares": 1625141,
+              "outstanding_pct": 10.06,
+              "fully_diluted_pct": 9.06
+            },
+            "investor_c": {
+              "shares": 3589375,
+              "outstanding_pct": 22.22,
+              "fully_diluted_pct": 20.0
+            },
+            "other_new_investors": {
+              "shares": 448673,
+              "outstanding_pct": 2.78,
+              "fully_diluted_pct": 2.5
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 1.86,
+              "fully_diluted_pct": 1.67
+            },
+            "promised_options": {
+              "shares": 350000,
+              "outstanding_pct": 2.17,
+              "fully_diluted_pct": 1.95
+            }
+          },
+          "total_outstanding": {
+            "shares": 16151424,
+            "fully_diluted_pct": 90.0
+          },
+          "options_available": {
+            "shares": 1795000,
+            "fully_diluted_pct": 10.0
+          },
+          "total_fully_diluted": 17946424
+        }
+      },
+      "full_precision_reference": {
+        "note": "computed, not printed in the guide; pool increase held at the guide's figure",
+        "round_price": 1.11443743,
+        "investor_a_conversion_shares": 588235.29,
+        "investor_b_conversion_shares": 1176470.59,
+        "new_shares_total": 4486568.63,
+        "investor_c_shares": 3589254.9,
+        "investor_b_pro_rata_shares": 448656.86
+      }
+    },
+    {
+      "id": "ex1_acquisition_10m",
+      "type": "acquisition",
+      "pdf_pages": "21-22",
+      "inputs": {
+        "cap_table": {
+          "founders_common": 9250000,
+          "options_outstanding": 300000,
+          "promised_options": 0,
+          "options_available": 450000
+        },
+        "safes": {
+          "investor_a": {
+            "purchase_amount": 200000,
+            "valuation_cap": 4000000,
+            "cap_type": "post_money",
+            "discount": null,
+            "pro_rata_right": false
+          },
+          "investor_b": {
+            "purchase_amount": 800000,
+            "valuation_cap": 8000000,
+            "cap_type": "post_money",
+            "discount": null,
+            "pro_rata_right": true
+          }
+        },
+        "cash_price": 10000000
+      },
+      "rounding": {
+        "investor_a_liquidity_price": "unrounded",
+        "investor_b_liquidity_price": "unrounded",
+        "cash_per_share": "round_half_up_4dp"
+      },
+      "expected": {
+        "investor_a": {
+          "conversion_shares": 561764,
+          "as_converted_value": 500026,
+          "converts": true,
+          "payout": 500026
+        },
+        "investor_b": {
+          "conversion_shares": 1123529,
+          "as_converted_value": 1000053,
+          "converts": true,
+          "payout": 1000053
+        },
+        "liquidity_capitalization": 11235293,
+        "cash_per_share_if_converted": 0.8901,
+        "cap_table_before": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 96.86,
+              "fully_diluted_pct": 92.5
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 3.14,
+              "fully_diluted_pct": 3
+            },
+            "promised_options": {
+              "shares": 0,
+              "outstanding_pct": 0,
+              "fully_diluted_pct": 0
+            }
+          },
+          "total_outstanding": {
+            "shares": 9550000,
+            "fully_diluted_pct": 95.5
+          },
+          "options_available": {
+            "shares": 450000,
+            "fully_diluted_pct": 4.5
+          },
+          "total_fully_diluted": 10000000
+        }
+      },
+      "full_precision_reference": {
+        "note": "computed, not printed in the guide",
+        "investor_a_shares": 561764.71,
+        "investor_b_shares": 1123529.41,
+        "liquidity_capitalization": 11235294.12,
+        "cash_per_share_if_converted": 0.89005236,
+        "investor_a_as_converted_value": 500000.0,
+        "investor_b_as_converted_value": 1000000.0
+      }
+    },
+    {
+      "id": "ex1_acquisition_3m",
+      "type": "acquisition",
+      "pdf_pages": "22",
+      "inputs": {
+        "cap_table": {
+          "founders_common": 9250000,
+          "options_outstanding": 300000,
+          "promised_options": 0,
+          "options_available": 450000
+        },
+        "safes": {
+          "investor_a": {
+            "purchase_amount": 200000,
+            "valuation_cap": 4000000,
+            "cap_type": "post_money",
+            "discount": null,
+            "pro_rata_right": false
+          },
+          "investor_b": {
+            "purchase_amount": 800000,
+            "valuation_cap": 8000000,
+            "cap_type": "post_money",
+            "discount": null,
+            "pro_rata_right": true
+          }
+        },
+        "cash_price": 3000000
+      },
+      "rounding": {
+        "investor_a_liquidity_price": "unrounded",
+        "investor_b_liquidity_price": "unrounded",
+        "cash_per_share": "round_half_up_4dp"
+      },
+      "expected": {
+        "investor_a": {
+          "conversion_shares": 561764,
+          "as_converted_value": 149991,
+          "converts": false,
+          "payout": 200000
+        },
+        "investor_b": {
+          "conversion_shares": 1123529,
+          "as_converted_value": 299982,
+          "converts": false,
+          "payout": 800000
+        },
+        "liquidity_capitalization": 11235293,
+        "cash_per_share_if_converted": 0.267,
+        "cap_table_before": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 96.86,
+              "fully_diluted_pct": 92.5
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 3.14,
+              "fully_diluted_pct": 3
+            },
+            "promised_options": {
+              "shares": 0,
+              "outstanding_pct": 0,
+              "fully_diluted_pct": 0
+            }
+          },
+          "total_outstanding": {
+            "shares": 9550000,
+            "fully_diluted_pct": 95.5
+          },
+          "options_available": {
+            "shares": 450000,
+            "fully_diluted_pct": 4.5
+          },
+          "total_fully_diluted": 10000000
+        },
+        "remaining_for_other_holders": 2000000
+      },
+      "full_precision_reference": {
+        "note": "computed, not printed in the guide",
+        "investor_a_shares": 561764.71,
+        "investor_b_shares": 1123529.41,
+        "liquidity_capitalization": 11235294.12,
+        "cash_per_share_if_converted": 0.26701571,
+        "investor_a_as_converted_value": 150000.0,
+        "investor_b_as_converted_value": 300000.0
+      }
+    },
+    {
+      "id": "ex1_series_seed",
+      "type": "equity_financing",
+      "pdf_pages": "22-24",
+      "inputs": {
+        "cap_table": {
+          "founders_common": 9250000,
+          "options_outstanding": 300000,
+          "promised_options": 350000,
+          "options_available": 100000
+        },
+        "safes": {
+          "investor_a": {
+            "purchase_amount": 200000,
+            "valuation_cap": 4000000,
+            "cap_type": "post_money",
+            "discount": null,
+            "pro_rata_right": false
+          },
+          "investor_b": {
+            "purchase_amount": 800000,
+            "valuation_cap": 8000000,
+            "cap_type": "post_money",
+            "discount": null,
+            "pro_rata_right": true
+          }
+        },
+        "round": {
+          "series": "Series Seed",
+          "pre_money_valuation": 8800000,
+          "new_money": 2200000,
+          "post_money_valuation": 11000000,
+          "lead_investor_c_amount": 1650000,
+          "target_available_pool_pct": 10,
+          "option_pool_increase": 1573000
+        }
+      },
+      "rounding": {
+        "round_price": "round_half_up_4dp",
+        "investor_a_safe_price": "unrounded",
+        "investor_b_safe_price": "n/a, converts at the rounded round_price; unrounded in the comparison"
+      },
+      "expected": {
+        "comparison_company_capitalization": 11764705,
+        "company_capitalization": 11806694,
+        "investor_a": {
+          "shares_at_round_price": 304090,
+          "shares_at_safe_price": 588235,
+          "conversion_shares": 590334,
+          "converts_at": "safe_price"
+        },
+        "investor_b": {
+          "shares_at_round_price": 1216360,
+          "shares_at_safe_price": 1176470,
+          "conversion_shares": 1216360,
+          "converts_at": "round_price"
+        },
+        "round_price": 0.6577,
+        "new_shares_total": 3344990,
+        "investor_c_shares": 2508742,
+        "investor_b_pro_rata": {
+          "pct_used": 10.3,
+          "shares": 344533,
+          "amount": 226599.36
+        },
+        "other_new_investor_shares": 491715,
+        "cap_table_before": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 93.43,
+              "fully_diluted_pct": 92.5
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 3.03,
+              "fully_diluted_pct": 3
+            },
+            "promised_options": {
+              "shares": 350000,
+              "outstanding_pct": 3.54,
+              "fully_diluted_pct": 3.5
+            }
+          },
+          "total_outstanding": {
+            "shares": 9900000,
+            "fully_diluted_pct": 99.0
+          },
+          "options_available": {
+            "shares": 100000,
+            "fully_diluted_pct": 1.0
+          },
+          "total_fully_diluted": 10000000
+        },
+        "cap_table_after_safe_conversion": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 79.02,
+              "fully_diluted_pct": 78.35
+            },
+            "investor_a": {
+              "shares": 590334,
+              "outstanding_pct": 5.04,
+              "fully_diluted_pct": 5.0
+            },
+            "investor_b": {
+              "shares": 1216360,
+              "outstanding_pct": 10.39,
+              "fully_diluted_pct": 10.3
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 2.56,
+              "fully_diluted_pct": 2.54
+            },
+            "promised_options": {
+              "shares": 350000,
+              "outstanding_pct": 2.99,
+              "fully_diluted_pct": 2.96
+            }
+          },
+          "total_outstanding": {
+            "shares": 11706694,
+            "fully_diluted_pct": 99.15
+          },
+          "options_available": {
+            "shares": 100000,
+            "fully_diluted_pct": 0.85
+          },
+          "total_fully_diluted": 11806694
+        },
+        "cap_table_after_round": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 61.45,
+              "fully_diluted_pct": 55.32
+            },
+            "investor_a": {
+              "shares": 590334,
+              "outstanding_pct": 3.92,
+              "fully_diluted_pct": 3.53
+            },
+            "investor_b": {
+              "shares": 1560893,
+              "outstanding_pct": 10.37,
+              "fully_diluted_pct": 9.33
+            },
+            "investor_c": {
+              "shares": 2508742,
+              "outstanding_pct": 16.67,
+              "fully_diluted_pct": 15.0
+            },
+            "other_new_investors": {
+              "shares": 491715,
+              "outstanding_pct": 3.27,
+              "fully_diluted_pct": 2.94
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 1.99,
+              "fully_diluted_pct": 1.79
+            },
+            "promised_options": {
+              "shares": 350000,
+              "outstanding_pct": 2.33,
+              "fully_diluted_pct": 2.09
+            }
+          },
+          "total_outstanding": {
+            "shares": 15051684,
+            "fully_diluted_pct": 90.0
+          },
+          "options_available": {
+            "shares": 1673000,
+            "fully_diluted_pct": 10.0
+          },
+          "total_fully_diluted": 16724684
+        }
+      },
+      "full_precision_reference": {
+        "note": "computed, not printed in the guide; pool increase held at the guide's figure",
+        "round_price": 0.65771444,
+        "investor_a_conversion_shares": 590333.33,
+        "investor_b_conversion_shares": 1216333.33,
+        "new_shares_total": 3344916.67,
+        "investor_c_shares": 2508687.5,
+        "investor_b_pro_rata_shares": 344596.3
+      }
+    },
+    {
+      "id": "ex2_series_a",
+      "type": "equity_financing",
+      "pdf_pages": "24-27",
+      "inputs": {
+        "cap_table": {
+          "founders_common": 9250000,
+          "options_outstanding": 300000,
+          "promised_options": 350000,
+          "options_available": 100000
+        },
+        "safes": {
+          "investor_a": {
+            "purchase_amount": 200000,
+            "valuation_cap": 3800000,
+            "cap_type": "pre_money",
+            "discount": null,
+            "pro_rata_right": false
+          },
+          "investor_b": {
+            "purchase_amount": 800000,
+            "valuation_cap": 8000000,
+            "cap_type": "post_money",
+            "discount": null,
+            "pro_rata_right": true
+          }
+        },
+        "round": {
+          "series": "Series A",
+          "pre_money_valuation": 15000000,
+          "new_money": 5000000,
+          "post_money_valuation": 20000000,
+          "lead_investor_c_amount": 4000000,
+          "target_available_pool_pct": 10,
+          "option_pool_increase": 1700000
+        }
+      },
+      "rounding": {
+        "round_price": "round_half_up_4dp",
+        "investor_a_safe_price": "round_half_up_4dp",
+        "investor_b_safe_price": "unrounded"
+      },
+      "expected": {
+        "company_capitalization": 11795292,
+        "investor_a": {
+          "pre_money_safe_capitalization": 11700000,
+          "safe_price": 0.3248,
+          "conversion_shares": 615763,
+          "converts_at": "safe_price"
+        },
+        "investor_b": {
+          "conversion_shares": 1179529,
+          "converts_at": "safe_price"
+        },
+        "round_price": 1.1115,
+        "new_shares_total": 4498426,
+        "investor_c_shares": 3598740,
+        "investor_b_pro_rata": {
+          "pct_used": 10,
+          "shares": 449842,
+          "amount": 499999.39
+        },
+        "other_new_investor_shares": 449844,
+        "cap_table_before": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 93.43,
+              "fully_diluted_pct": 92.5
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 3.03,
+              "fully_diluted_pct": 3
+            },
+            "promised_options": {
+              "shares": 350000,
+              "outstanding_pct": 3.54,
+              "fully_diluted_pct": 3.5
+            }
+          },
+          "total_outstanding": {
+            "shares": 9900000,
+            "fully_diluted_pct": 99.0
+          },
+          "options_available": {
+            "shares": 100000,
+            "fully_diluted_pct": 1.0
+          },
+          "total_fully_diluted": 10000000
+        },
+        "cap_table_after_safe_conversion": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 79.08,
+              "fully_diluted_pct": 78.42
+            },
+            "investor_a": {
+              "shares": 615763,
+              "outstanding_pct": 5.27,
+              "fully_diluted_pct": 5.22
+            },
+            "investor_b": {
+              "shares": 1179529,
+              "outstanding_pct": 10.09,
+              "fully_diluted_pct": 10.0
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 2.57,
+              "fully_diluted_pct": 2.54
+            },
+            "promised_options": {
+              "shares": 350000,
+              "outstanding_pct": 2.99,
+              "fully_diluted_pct": 2.97
+            }
+          },
+          "total_outstanding": {
+            "shares": 11695292,
+            "fully_diluted_pct": 99.15
+          },
+          "options_available": {
+            "shares": 100000,
+            "fully_diluted_pct": 0.85
+          },
+          "total_fully_diluted": 11795292
+        },
+        "cap_table_after_round": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 57.13,
+              "fully_diluted_pct": 51.4
+            },
+            "investor_a": {
+              "shares": 615763,
+              "outstanding_pct": 3.8,
+              "fully_diluted_pct": 3.42
+            },
+            "investor_b": {
+              "shares": 1629371,
+              "outstanding_pct": 10.06,
+              "fully_diluted_pct": 9.06
+            },
+            "investor_c": {
+              "shares": 3598740,
+              "outstanding_pct": 22.22,
+              "fully_diluted_pct": 20.0
+            },
+            "other_new_investors": {
+              "shares": 449844,
+              "outstanding_pct": 2.78,
+              "fully_diluted_pct": 2.5
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 1.85,
+              "fully_diluted_pct": 1.67
+            },
+            "promised_options": {
+              "shares": 350000,
+              "outstanding_pct": 2.16,
+              "fully_diluted_pct": 1.95
+            }
+          },
+          "total_outstanding": {
+            "shares": 16193718,
+            "fully_diluted_pct": 90.0
+          },
+          "options_available": {
+            "shares": 1800000,
+            "fully_diluted_pct": 10.0
+          },
+          "total_fully_diluted": 17993718
+        }
+      },
+      "full_precision_reference": {
+        "note": "computed, not printed in the guide; pool increase held at the guide's figure",
+        "round_price": 1.1114963,
+        "investor_a_conversion_shares": 615789.47,
+        "investor_b_conversion_shares": 1179532.16,
+        "new_shares_total": 4498440.55,
+        "investor_c_shares": 3598752.44,
+        "investor_b_pro_rata_shares": 449844.05
+      }
+    },
+    {
+      "id": "ex2_acquisition_10m",
+      "type": "acquisition",
+      "pdf_pages": "28",
+      "inputs": {
+        "cap_table": {
+          "founders_common": 9250000,
+          "options_outstanding": 300000,
+          "promised_options": 0,
+          "options_available": 450000
+        },
+        "safes": {
+          "investor_a": {
+            "purchase_amount": 200000,
+            "valuation_cap": 3800000,
+            "cap_type": "pre_money",
+            "discount": null,
+            "pro_rata_right": false
+          },
+          "investor_b": {
+            "purchase_amount": 800000,
+            "valuation_cap": 8000000,
+            "cap_type": "post_money",
+            "discount": null,
+            "pro_rata_right": true
+          }
+        },
+        "cash_price": 10000000
+      },
+      "rounding": {
+        "investor_a_liquidity_price": "unrounded",
+        "investor_b_liquidity_price": "unrounded",
+        "cash_per_share": "round_half_up_4dp"
+      },
+      "expected": {
+        "investor_a": {
+          "conversion_shares": 502631,
+          "as_converted_value": 450006,
+          "converts": true,
+          "payout": 450006
+        },
+        "investor_b": {
+          "conversion_shares": 1116959,
+          "as_converted_value": 1000013,
+          "converts": true,
+          "payout": 1000013
+        },
+        "liquidity_capitalization": 11169590,
+        "cash_per_share_if_converted": 0.8953,
+        "cap_table_before": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 96.86,
+              "fully_diluted_pct": 92.5
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 3.14,
+              "fully_diluted_pct": 3
+            },
+            "promised_options": {
+              "shares": 0,
+              "outstanding_pct": 0,
+              "fully_diluted_pct": 0
+            }
+          },
+          "total_outstanding": {
+            "shares": 9550000,
+            "fully_diluted_pct": 95.5
+          },
+          "options_available": {
+            "shares": 450000,
+            "fully_diluted_pct": 4.5
+          },
+          "total_fully_diluted": 10000000
+        }
+      },
+      "full_precision_reference": {
+        "note": "computed, not printed in the guide",
+        "investor_a_shares": 502631.58,
+        "investor_b_shares": 1116959.06,
+        "liquidity_capitalization": 11169590.64,
+        "cash_per_share_if_converted": 0.89528796,
+        "investor_a_as_converted_value": 450000.0,
+        "investor_b_as_converted_value": 1000000.0
+      }
+    },
+    {
+      "id": "ex2_acquisition_3m",
+      "type": "acquisition",
+      "pdf_pages": "28",
+      "inputs": {
+        "cap_table": {
+          "founders_common": 9250000,
+          "options_outstanding": 300000,
+          "promised_options": 0,
+          "options_available": 450000
+        },
+        "safes": {
+          "investor_a": {
+            "purchase_amount": 200000,
+            "valuation_cap": 3800000,
+            "cap_type": "pre_money",
+            "discount": null,
+            "pro_rata_right": false
+          },
+          "investor_b": {
+            "purchase_amount": 800000,
+            "valuation_cap": 8000000,
+            "cap_type": "post_money",
+            "discount": null,
+            "pro_rata_right": true
+          }
+        },
+        "cash_price": 3000000
+      },
+      "rounding": {
+        "investor_a_liquidity_price": "unrounded",
+        "investor_b_liquidity_price": "unrounded",
+        "cash_per_share": "round_half_up_4dp"
+      },
+      "expected": {
+        "investor_a": {
+          "conversion_shares": 502631,
+          "as_converted_value": 135007,
+          "converts": false,
+          "payout": 200000
+        },
+        "investor_b": {
+          "conversion_shares": 1116959,
+          "as_converted_value": 300015,
+          "converts": false,
+          "payout": 800000
+        },
+        "liquidity_capitalization": 11169590,
+        "cash_per_share_if_converted": 0.2686,
+        "cap_table_before": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 96.86,
+              "fully_diluted_pct": 92.5
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 3.14,
+              "fully_diluted_pct": 3
+            },
+            "promised_options": {
+              "shares": 0,
+              "outstanding_pct": 0,
+              "fully_diluted_pct": 0
+            }
+          },
+          "total_outstanding": {
+            "shares": 9550000,
+            "fully_diluted_pct": 95.5
+          },
+          "options_available": {
+            "shares": 450000,
+            "fully_diluted_pct": 4.5
+          },
+          "total_fully_diluted": 10000000
+        },
+        "remaining_for_other_holders": 2000000
+      },
+      "full_precision_reference": {
+        "note": "computed, not printed in the guide",
+        "investor_a_shares": 502631.58,
+        "investor_b_shares": 1116959.06,
+        "liquidity_capitalization": 11169590.64,
+        "cash_per_share_if_converted": 0.26858639,
+        "investor_a_as_converted_value": 135000.0,
+        "investor_b_as_converted_value": 300000.0
+      }
+    },
+    {
+      "id": "ex2_series_seed",
+      "type": "equity_financing",
+      "pdf_pages": "29-30",
+      "inputs": {
+        "cap_table": {
+          "founders_common": 9250000,
+          "options_outstanding": 300000,
+          "promised_options": 350000,
+          "options_available": 100000
+        },
+        "safes": {
+          "investor_a": {
+            "purchase_amount": 200000,
+            "valuation_cap": 3800000,
+            "cap_type": "pre_money",
+            "discount": null,
+            "pro_rata_right": false
+          },
+          "investor_b": {
+            "purchase_amount": 800000,
+            "valuation_cap": 8000000,
+            "cap_type": "post_money",
+            "discount": null,
+            "pro_rata_right": true
+          }
+        },
+        "round": {
+          "series": "Series Seed",
+          "pre_money_valuation": 8800000,
+          "new_money": 2200000,
+          "post_money_valuation": 11000000,
+          "lead_investor_c_amount": 1650000,
+          "target_available_pool_pct": 10,
+          "option_pool_increase": 1575000
+        }
+      },
+      "rounding": {
+        "round_price": "round_half_up_4dp",
+        "investor_a_safe_price": "round_half_up_4dp",
+        "investor_b_safe_price": "n/a, converts at the rounded round_price; unrounded in the comparison"
+      },
+      "expected": {
+        "comparison_company_capitalization": 11787997,
+        "company_capitalization": 11827595,
+        "investor_a": {
+          "pre_money_safe_capitalization": 11575000,
+          "safe_price": 0.3283,
+          "shares_at_round_price": 304599,
+          "shares_at_safe_price": 609198,
+          "conversion_shares": 609198,
+          "converts_at": "safe_price"
+        },
+        "investor_b": {
+          "shares_at_round_price": 1218397,
+          "shares_at_safe_price": 1178799,
+          "conversion_shares": 1218397,
+          "converts_at": "round_price"
+        },
+        "round_price": 0.6566,
+        "new_shares_total": 3350594,
+        "investor_c_shares": 2512945,
+        "investor_b_pro_rata": {
+          "pct_used": 10.3,
+          "shares": 345111,
+          "amount": 226599.89
+        },
+        "other_new_investor_shares": 492538,
+        "cap_table_before": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 93.43,
+              "fully_diluted_pct": 92.5
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 3.03,
+              "fully_diluted_pct": 3
+            },
+            "promised_options": {
+              "shares": 350000,
+              "outstanding_pct": 3.54,
+              "fully_diluted_pct": 3.5
+            }
+          },
+          "total_outstanding": {
+            "shares": 9900000,
+            "fully_diluted_pct": 99.0
+          },
+          "options_available": {
+            "shares": 100000,
+            "fully_diluted_pct": 1.0
+          },
+          "total_fully_diluted": 10000000
+        },
+        "cap_table_after_safe_conversion": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 78.88,
+              "fully_diluted_pct": 78.2
+            },
+            "investor_a": {
+              "shares": 609198,
+              "outstanding_pct": 5.19,
+              "fully_diluted_pct": 5.15
+            },
+            "investor_b": {
+              "shares": 1218397,
+              "outstanding_pct": 10.39,
+              "fully_diluted_pct": 10.3
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 2.56,
+              "fully_diluted_pct": 2.54
+            },
+            "promised_options": {
+              "shares": 350000,
+              "outstanding_pct": 2.98,
+              "fully_diluted_pct": 2.96
+            }
+          },
+          "total_outstanding": {
+            "shares": 11727595,
+            "fully_diluted_pct": 99.15
+          },
+          "options_available": {
+            "shares": 100000,
+            "fully_diluted_pct": 0.85
+          },
+          "total_fully_diluted": 11827595
+        },
+        "cap_table_after_round": {
+          "holders": {
+            "founders": {
+              "shares": 9250000,
+              "outstanding_pct": 61.34,
+              "fully_diluted_pct": 55.21
+            },
+            "investor_a": {
+              "shares": 609198,
+              "outstanding_pct": 4.04,
+              "fully_diluted_pct": 3.64
+            },
+            "investor_b": {
+              "shares": 1563508,
+              "outstanding_pct": 10.37,
+              "fully_diluted_pct": 9.33
+            },
+            "investor_c": {
+              "shares": 2512945,
+              "outstanding_pct": 16.67,
+              "fully_diluted_pct": 15.0
+            },
+            "other_new_investors": {
+              "shares": 492538,
+              "outstanding_pct": 3.27,
+              "fully_diluted_pct": 2.94
+            },
+            "options_outstanding": {
+              "shares": 300000,
+              "outstanding_pct": 1.99,
+              "fully_diluted_pct": 1.79
+            },
+            "promised_options": {
+              "shares": 350000,
+              "outstanding_pct": 2.32,
+              "fully_diluted_pct": 2.09
+            }
+          },
+          "total_outstanding": {
+            "shares": 15078189,
+            "fully_diluted_pct": 90.0
+          },
+          "options_available": {
+            "shares": 1675000,
+            "fully_diluted_pct": 10.0
+          },
+          "total_fully_diluted": 16753189
+        }
+      },
+      "full_precision_reference": {
+        "note": "computed, not printed in the guide; pool increase held at the guide's figure",
+        "round_price": 0.65658747,
+        "investor_a_conversion_shares": 609210.53,
+        "investor_b_conversion_shares": 1218421.05,
+        "new_shares_total": 3350657.89,
+        "investor_c_shares": 2512993.42,
+        "investor_b_pro_rata_shares": 345167.34
+      }
+    }
+  ]
+}

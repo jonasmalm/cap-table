@@ -4,6 +4,7 @@ import { getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { computeRawAutoChange } from "@/components/modules/OptionsPoolModule";
 import { computePricedRound, normalizePricedConfig } from "@/components/modules/PricedRoundModule";
 import { recalculate } from "@/lib/recalculate";
+import { getSideLetterShares } from "@/lib/sideLetter";
 import { deserializeModules, serializeModules } from "@/lib/serialization";
 
 // ── Building tables ───────────────────────────────────────────────────────────
@@ -76,7 +77,7 @@ const fraction = (modules: CanvasModule[], id: string, label: string) =>
 const messages = (modules: CanvasModule[], id = "round") => {
   const index = modules.findIndex((m) => m.id === id);
   const { shareholders = [], esopPrograms = [] } = modules[index - 1].config!;
-  const { error, warning } = computePricedRound(shareholders, esopPrograms, normalizePricedConfig(modules[index]));
+  const { error, warning } = computePricedRound(shareholders, esopPrograms, normalizePricedConfig(modules[index]), getSideLetterShares(id, modules));
   return { error, warning };
 };
 const statuses = (modules: CanvasModule[], id = "conversion") =>
@@ -439,6 +440,81 @@ describe("New Options", () => {
   it("does not remove options when the target is already exceeded", () => {
     const result = solve([base(), pool({ Unissued: 0.001 }), round(5_000_000, 1_000_000, 2)]);
     expect(added(result, "Unissued")).toBe(0);
+  });
+});
+
+describe("pro-rata by the YC side letter", () => {
+  const cap = (investor: string, id = `convertible-${investor}`): CanvasModule => ({
+    ...convertible(investor, 800_000, { capType: "post-money", capValue: 8_000_000, discount: 0 }),
+    id,
+  });
+  const uncapped = (investor: string): CanvasModule => ({
+    ...convertible(investor, 500_000, { capType: "uncapped", discount: 0 }),
+    id: `uncapped-${investor}`,
+  });
+  const sideLetterRound = (proRata: string[], config: ModuleConfig = {}) =>
+    edit([round(15_000_000, 5_000_000, 4, "round", proRata)], "round", { proRataBase: "yc-side-letter", ...config })[0];
+  /** What the shareholder invests, as a share of the whole round. */
+  const partOfRound = (modules: CanvasModule[], label: string) => {
+    const { shareholders = [] } = get(modules, "round").config!;
+    return shareholders.find((s) => s.label === label)!.change / shareholders.reduce((s, r) => s + r.change, 0);
+  };
+
+  it("leaves out options added after the Conversion, but not before it", () => {
+    const table = (order: CanvasModule[]) => solve([base(), cap("A"), ...order, sideLetterRound(["A"])]);
+    // The cap gives 10% in both cases
+    for (const order of [[conversion(), typedPool(2_000_000)], [typedPool(2_000_000), conversion()]]) {
+      expect(partOfRound(table(order), "A")).toBeCloseTo(0.1, 6);
+    }
+    expect(partOfRound(table([conversion(), pool({ Unissued: 0.2 })]), "A")).toBeCloseTo(0.1, 6);
+  });
+
+  it("only counts SAFEs with a post-money cap, but all shares in the capitalization", () => {
+    const result = solve([base(), cap("A"), uncapped("A"), uncapped("B"), conversion(), sideLetterRound(["A", "B", "Founders"])]);
+    expect(partOfRound(result, "A")).toBeCloseTo(0.1, 6);
+    expect(partOfRound(result, "B")).toBe(0);
+    expect(partOfRound(result, "Founders")).toBe(0);
+  });
+
+  it("adds up several SAFEs, and leaves out other shares of the investor", () => {
+    const table = [base(), cap("A"), cap("A", "second"), cap("Founders", "third"), conversion(), sideLetterRound(["A", "Founders"])];
+    const result = solve(table);
+    expect(partOfRound(result, "A")).toBeCloseTo(0.2, 6);
+    expect(partOfRound(result, "Founders")).toBeCloseTo(0.1, 6);
+  });
+
+  it("counts a SAFE that converts at the round price", () => {
+    const result = solve([base(), cap("A"), conversion(), sideLetterRound(["A"], { targetPreMoney: 4_000_000 })]);
+    // $0.8m of the $4m pre-money
+    expect(partOfRound(result, "A")).toBeCloseTo(0.2, 4);
+  });
+
+  it("is the same with a stock split in between", () => {
+    const table = [base(), cap("A"), conversion(), typedPool(1_000_000), split(10), typedPool(5_000_000, "typed2"), sideLetterRound(["A"])];
+    expect(partOfRound(solve(table), "A")).toBeCloseTo(0.1, 6);
+  });
+
+  it("also works on top of the round", () => {
+    const config = { proRataMode: "on-top", rowConfigs: [
+      { id: "C", lead: false, proRata: false, targetInvestment: 4_500_000 },
+      { id: "A", lead: false, proRata: true, targetInvestment: 0 },
+    ] };
+    const result = solve([base(), cap("A"), conversion(), typedPool(2_000_000), sideLetterRound([], config)]);
+    expect(partOfRound(result, "A")).toBeCloseTo(0.1, 6);
+  });
+
+  it("only covers the round that the SAFE converts in", () => {
+    const later = { ...sideLetterRound(["A"]), id: "round2" };
+    const result = solve([base(), cap("A"), conversion(), sideLetterRound(["A"]), later]);
+    expect(partOfRound(result, "A")).toBeCloseTo(0.1, 6);
+    expect(get(result, "round2").config!.shareholders!.find((s) => s.label === "A")!.change).toBe(0);
+  });
+
+  it("is saved", () => {
+    const table = solve([base(), cap("A"), conversion(), sideLetterRound(["A"])]);
+    const reopened = solve(deserializeModules(serializeModules(table)));
+    expect(reopened.at(-1)!.config!.proRataBase).toBe("yc-side-letter");
+    expect(serializeModules(reopened)).toBe(serializeModules(table));
   });
 });
 

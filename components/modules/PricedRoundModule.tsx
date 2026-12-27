@@ -16,6 +16,7 @@ import { findOrAddBaseRow, pasteTargets } from "@/lib/gridPaste";
 import { parseMoney } from "@/lib/parseNumber";
 import { fmtWholeDollars } from "@/lib/money";
 import { roundTo, wholeShares } from "@/lib/shares";
+import { getSideLetterShares, type SideLetterShares } from "@/lib/sideLetter";
 
 interface PricedRoundModuleProps {
   module: CanvasModule;
@@ -103,10 +104,14 @@ export function computePricedRound(
   prevShareholders: LineItem[],
   prevEsops: LineItem[],
   cfg: PricedRoundConfig,
+  sideLetter: SideLetterShares,
 ): PricedRoundCalc {
   const totalNfd = prevShareholders.reduce((s, i) => s + i.outputTotal, 0);
   const totalFd = totalNfd + prevEsops.reduce((s, i) => s + i.outputTotal, 0);
-  const proRataBase = cfg.proRataBase === "fully-diluted" ? totalFd : totalNfd;
+  const isSideLetter = cfg.proRataBase === "yc-side-letter";
+  const proRataBase = isSideLetter
+    ? totalFd - sideLetter.newOptions
+    : cfg.proRataBase === "fully-diluted" ? totalFd : totalNfd;
 
   const targetSizeMode = cfg.proRataEnabled && cfg.proRataMode === "target-size";
 
@@ -146,7 +151,10 @@ export function computePricedRound(
     };
   }
 
-  const fractionOf = (sh: LineItem) => (proRataBase > 0 ? sh.outputTotal / proRataBase : 0);
+  const fractionOf = (sh: LineItem) => {
+    const counted = isSideLetter ? (sideLetter.safeShares.get(sh.id) ?? 0) : sh.outputTotal;
+    return proRataBase > 0 ? counted / proRataBase : 0;
+  };
 
   // Resolved target investment per row, and the total target round size used for dilution-derived valuation.
   const targets = resolvedRows.map(() => 0);
@@ -185,7 +193,7 @@ export function computePricedRound(
 
     if (proRataFractionSum >= 1) {
       return errorResult(
-        resolvedRows.some((r) => r.proRata && proRataBase > 0 && r.sh.outputTotal >= proRataBase)
+        resolvedRows.some((r) => r.proRata && fractionOf(r.sh) >= 1)
           ? "Pro-rata cannot be enabled for a 100% shareholder — it would require infinite capital."
           : "At least one shareholder with shares must not take pro-rata."
       );
@@ -302,10 +310,12 @@ const UNSOLVED_MESSAGE =
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function PricedRoundModule({ module, onUpdate, previousModule, allModules, columnOffset = 0 }: PricedRoundModuleProps) {
+export function PricedRoundModule({ module, onUpdate, previousModule, allModules = [], columnOffset = 0 }: PricedRoundModuleProps) {
   const prevConfig = normalizePrevConfig(previousModule ?? null);
   const cfg = normalizePricedConfig(module);
-  const calc = computePricedRound(prevConfig.shareholders, prevConfig.esopPrograms, cfg);
+  const calc = computePricedRound(
+    prevConfig.shareholders, prevConfig.esopPrograms, cfg, getSideLetterShares(module.id, allModules)
+  );
 
   const updateRowConfig = (id: string, patch: Partial<PricedRoundRowConfig>) => {
     const existing = cfg.rowConfigs.find((r) => r.id === id) ?? defaultRowConfig(id);
@@ -326,7 +336,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
       (t) => t.kind === "shares" && t.line[pastedCol] !== undefined
     );
     if (targets.length === 0) return;
-    const shareholderModule = allModules?.find((m) => m.type === "shareholder");
+    const shareholderModule = allModules.find((m) => m.type === "shareholder");
     const baseShareholders = [...((shareholderModule?.config?.shareholders ?? []) as LineItem[])];
     const baseEsops = (shareholderModule?.config?.esopPrograms ?? []) as LineItem[];
     const baseCount = baseShareholders.length;

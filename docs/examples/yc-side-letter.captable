@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "type": "shareholder",
+      "inputs": {
+        "shares": {
+          "Founders": 900000,
+          "SAFE investor": 0,
+          "VC": 0
+        },
+        "options": {
+          "ESOP": 100000
+        }
+      }
+    },
+    {
+      "type": "convertible",
+      "settings": {
+        "capType": "post-money",
+        "capValue": 5000000,
+        "discount": 0,
+        "hasInterest": false,
+        "interestRate": 0.05,
+        "daysToConversion": 365,
+        "hasFloor": false,
+        "floorValue": 0,
+        "connectedConversionIndex": 2
+      },
+      "inputs": {
+        "investors": {
+          "SAFE investor": 500000
+        }
+      }
+    },
+    {
+      "type": "conversion",
+      "settings": {
+        "conversionSource": "priced-round",
+        "connectedRoundIndex": 4,
+        "manualPreMoney": 8000000
+      }
+    },
+    {
+      "type": "options-pool",
+      "settings": {
+        "mode": "manual",
+        "autoTargets": []
+      },
+      "inputs": {
+        "options": {
+          "ESOP": 100000
+        }
+      }
+    },
+    {
+      "type": "priced-round",
+      "settings": {
+        "valuationMode": "target-pre-money",
+        "targetPreMoney": 8000000,
+        "targetDilution": 0.2,
+        "shareDecimals": 2,
+        "proRataBase": "yc-side-letter",
+        "proRataEnabled": true,
+        "proRataMode": "target-size",
+        "targetRoundSize": 2000000
+      },
+      "inputs": {
+        "rows": {
+          "SAFE investor": {
+            "proRata": true,
+            "lead": false,
+            "targetInvestment": 0
+          },
+          "VC": {
+            "proRata": false,
+            "lead": true,
+            "targetInvestment": 0
+          }
+        }
+      }
+    },
+    {
+      "type": "totals"
+    }
+  ]
+}
