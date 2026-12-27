@@ -182,6 +182,8 @@ convertible price = MAX(floor price, discount price)
   = MAX(6.00, 5.49) = 6.00
 ```
 
+(Sidenote: the discount price is now 5.49, not 5.40. The floor gives the convertible fewer shares, which raises the round price from 6.75 to 6.86.)
+
 [Open in the app](examples/floor-6m.captable)
 
 ### 3. 10m post-money cap, 20% discount
