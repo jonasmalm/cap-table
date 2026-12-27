@@ -26,7 +26,8 @@ export interface ModuleLineItemsConfig {
 }
 
 export type ValuationMode = "target-pre-money" | "target-dilution";
-export type ProRataBase = "fully-diluted" | "non-fully-diluted";
+/** What a pro-rata holder's ownership is counted from. "yc-side-letter": see lib/sideLetter.ts. */
+export type ProRataBase = "fully-diluted" | "non-fully-diluted" | "yc-side-letter";
 /**
  * "target-size": round has a fixed total size; pro-rata holders take their share of it and lead investors fill the rest.
  * "on-top": pro-rata holders invest on top of the round so they keep their ownership.

@@ -42,7 +42,7 @@ interface Financing {
     round_price: number;
     investor_a: { converts_at: string };
     investor_b: { converts_at: string };
-    investor_b_pro_rata: { pct_used: number };
+    investor_b_pro_rata: { pct_used: number; shares: number };
     cap_table_after_safe_conversion: CapTable;
     cap_table_after_round: CapTable;
   };
@@ -81,9 +81,9 @@ const automaticPool = () =>
     autoTargets: [{ esopProgramId: "options_available", targetFdPct: 0.1, connectedModuleId: "round" }],
   });
 
-function solve({ inputs, expected }: Financing, pool: CanvasModule): CanvasModule[] {
+/** `sideLetter`: B's pro rata is calculated, and not the guide's amount typed in. */
+function solve({ inputs, expected }: Financing, pool: CanvasModule, { sideLetter = false } = {}): CanvasModule[] {
   const { cap_table: before, safes, round } = inputs;
-  // Typed in: YC's pro rata leaves the round's new options out of the ownership, which the app can't do
   const proRata = Math.round(round.new_money * expected.investor_b_pro_rata.pct_used) / 100;
   return recalculate([
     {
@@ -108,10 +108,13 @@ function solve({ inputs, expected }: Financing, pool: CanvasModule): CanvasModul
     mod("priced-round", "round", {
       targetPreMoney: round.pre_money_valuation,
       shareDecimals: 4,
+      proRataEnabled: sideLetter,
+      proRataBase: "yc-side-letter",
+      targetRoundSize: round.new_money,
       rowConfigs: [
-        { id: "investor_b", targetInvestment: proRata },
+        { id: "investor_b", proRata: true, targetInvestment: proRata },
         { id: "investor_c", targetInvestment: round.lead_investor_c_amount },
-        { id: "other_new_investors", targetInvestment: round.new_money - round.lead_investor_c_amount - proRata },
+        { id: "other_new_investors", lead: true, targetInvestment: round.new_money - round.lead_investor_c_amount - proRata },
       ],
     }),
   ]);
@@ -195,13 +198,22 @@ describe("YC Safe User Guide, Example 1: two post-money SAFEs", () => {
       expectPercentages(sharesAfter(result, "conversion"), cap_table_after_safe_conversion);
       expectPercentages(shares, cap_table_after_round);
     });
+
+    it("gives the guide's pro rata", () => {
+      const result = solve(example, typedPool(example), { sideLetter: true });
+      expect(configOf(result, "round").computedSharePrice).toBe(round_price);
+      const shares = sharesAfter(result, "round");
+      const bought = shares.investor_b - sharesAfter(result, "conversion").investor_b;
+      const { pct_used, shares: expected } = example.expected.investor_b_pro_rata;
+      // The Seed's 10.302% is rounded to 10.3% in the guide
+      expectWithin(bought, expected, pct_used === 10 ? 0 : 100, "pro rata shares");
+      expectPercentages(shares, cap_table_after_round);
+    });
   });
 });
 
 // Not covered by the app yet. The numbers are in the fixture.
 describe("YC Safe User Guide, not supported", () => {
-  it.todo("calculates investor B's pro rata without the round's new options (investor_b_pro_rata)");
-
   // Only the old SAFE's cap includes the round's new options, so no place for New Options fits both.
   // See "Good to know" in docs/options.md.
   it.todo("Example 2: a pre-money and a post-money SAFE, Series A (ex2_series_a)");

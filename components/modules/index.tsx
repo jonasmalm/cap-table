@@ -56,6 +56,7 @@ export function ModuleSettingsRenderer({
         module={module}
         onUpdate={onUpdate ?? (() => {})}
         previousModule={previousModule ?? null}
+        allModules={allModules}
       />
     );
   }

@@ -13,6 +13,7 @@ This is not legal advice. Your agreements may work differently from the app. Alw
 - [Priced rounds](priced-rounds.md)
   - [Pro-rata](priced-rounds.md#pro-rata)
   - [Why target and actual differ](priced-rounds.md#why-target-and-actual-differ)
+  - [YC SAFE side letter](priced-rounds.md#yc-safe-side-letter)
 - [Options](options.md)
   - [Before or after a conversion](options.md#before-or-after-a-conversion)
 

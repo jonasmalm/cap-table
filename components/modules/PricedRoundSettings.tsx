@@ -1,17 +1,23 @@
 "use client";
 
 import { useState, useCallback, useMemo } from "react";
+import { GuideText } from "@/components/guide/GuideText";
 import { Select } from "@/components/Select";
 import { useEditKeys } from "@/components/useEditKeys";
 import { parseMoney, parsePercent } from "@/lib/parseNumber";
+import { getSideLetterShares } from "@/lib/sideLetter";
 import type { CanvasModule, ModuleConfig, PricedRoundConfig, ValuationMode, ProRataBase, ProRataMode } from "@/types/modules";
 import { NumberStepper } from "@/components/NumberStepper";
 import { normalizePrevConfig, normalizePricedConfig, computePricedRound, fmtMoney, MONEY_DECIMALS } from "./PricedRoundModule";
+
+const SIDE_LETTER_WARNING =
+  "The YC side letter only covers shares from SAFEs with a post-money cap that convert in this round. [More in docs](/docs/priced-rounds#yc-safe-side-letter)";
 
 interface PricedRoundSettingsProps {
   module: CanvasModule;
   onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
+  allModules: CanvasModule[];
 }
 
 // ── Formatted inputs ──────────────────────────────────────────────────────────
@@ -111,10 +117,15 @@ function fmtPct(value: number): string {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function PricedRoundSettings({ module, onUpdate, previousModule }: PricedRoundSettingsProps) {
+export function PricedRoundSettings({ module, onUpdate, previousModule, allModules }: PricedRoundSettingsProps) {
   const prevConfig = normalizePrevConfig(previousModule ?? null);
   const cfg = useMemo(() => normalizePricedConfig(module), [module]);
-  const calc = computePricedRound(prevConfig.shareholders, prevConfig.esopPrograms, cfg);
+  const sideLetter = getSideLetterShares(module.id, allModules);
+  const calc = computePricedRound(prevConfig.shareholders, prevConfig.esopPrograms, cfg, sideLetter);
+  // Without a share price nothing converts, and the round shows its own error
+  const withoutProRata = cfg.proRataBase === "yc-side-letter" && calc.sharePrice > 0
+    ? calc.rows.filter((r) => r.proRata && !sideLetter.safeShares.has(r.id)).map((r) => r.label)
+    : [];
 
   const updateConfig = useCallback(
     (patch: Partial<PricedRoundConfig>) => {
@@ -219,6 +230,7 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
                     options={[
                       { value: "non-fully-diluted", label: "Non-fully diluted" },
                       { value: "fully-diluted", label: "Fully diluted" },
+                      { value: "yc-side-letter", label: "YC SAFE side letter" },
                     ]}
                   />
                 </div>
@@ -234,6 +246,15 @@ export function PricedRoundSettings({ module, onUpdate, previousModule }: Priced
                       ariaLabel="Target round size"
                     />
                   </div>
+                )}
+                {/* w-0 min-w-full: the text wraps to the settings' width instead of widening them */}
+                {withoutProRata.length > 0 && (
+                  <p role="note" className="mt-2 w-0 min-w-full text-[11px] leading-snug text-ink-muted">
+                    <strong className="font-semibold text-[color:var(--status-warn)]">
+                      No pro-rata for {withoutProRata.join(", ")}.
+                    </strong>{" "}
+                    <GuideText text={SIDE_LETTER_WARNING} />
+                  </p>
                 )}
               </>
             )}
