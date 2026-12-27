@@ -237,7 +237,7 @@ export function ModulePalette({
         <button type="button" onClick={onNew} title="Start over from the starting cap table" className="btn">
           New
         </button>
-        {/* Save, plus a menu with Copy link and (where files can be written in place) Autosave. */}
+        {/* Save, plus a menu with Copy sharable link and (where files can be written in place) Autosave. */}
         <div ref={saveMenuRef} className="relative flex">
           <button type="button" onClick={onSave} title="Save (Ctrl+S)" className="btn btn-inv">
             Save
@@ -264,9 +264,8 @@ export function ModulePalette({
                 }}
                 className="btn w-full"
               >
-                Copy link
+                Copy sharable link
               </button>
-              <p className="text-[10px] leading-snug text-ink-muted">A link that opens a copy of this cap table</p>
               {canAutosave && (
                 <>
                   <div aria-hidden className="border-t border-ink-line" />
@@ -357,7 +356,7 @@ export function ModulePalette({
               }}
               className="btn w-full justify-center"
             >
-              Copy link
+              Copy sharable link
             </button>
             {canAutosave && <AutosaveSwitch on={autosave} onChange={onAutosaveChange} className="w-full justify-center" />}
             <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="btn w-full justify-center">
