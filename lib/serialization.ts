@@ -44,7 +44,8 @@ function bool(v: unknown, fallback = false): boolean {
 
 // ── Serialization ──────────────────────────────────────────────────────────────
 
-export function serializeModules(modules: CanvasModule[]): string {
+/** `pretty: false` gives minified JSON (used for share links). */
+export function serializeModules(modules: CanvasModule[], { pretty = true }: { pretty?: boolean } = {}): string {
   // Build moduleId → index map
   const moduleIdToIndex = new Map<string, number>();
   modules.forEach((m, i) => moduleIdToIndex.set(m.id, i));
@@ -208,7 +209,7 @@ export function serializeModules(modules: CanvasModule[]): string {
     }
   });
 
-  return JSON.stringify({ version: 1, modules: serializedModules }, null, 2);
+  return JSON.stringify({ version: 1, modules: serializedModules }, null, pretty ? 2 : undefined);
 }
 
 // ── Deserialization ────────────────────────────────────────────────────────────

@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDndContext, useDndMonitor, useDraggable } from "@dnd-kit/core";
 import type { ModuleTypeId } from "@/types/modules";
 import { MODULE_LABELS } from "@/types/modules";
 import { accentOf } from "./moduleTheme";
 import { ThemeToggle } from "./ThemeToggle";
+import { AutosaveSwitch, NoticeList, SaveStatusLabel } from "./FileStatus";
+import type { SaveStatus } from "@/lib/useDocument";
+import type { Notice } from "@/lib/useNotices";
 
 /** Shareholder is fixed at index 0 and not in the menu. */
 const MODULE_TYPES: ModuleTypeId[] = [
@@ -28,8 +31,16 @@ export const paletteKey = (type: ModuleTypeId, variant: PaletteVariant) => `${va
 
 interface ModulePaletteProps {
   onSave: () => void;
-  onLoad: (file: File) => void;
-  saveDisabled?: boolean;
+  onLoad: () => void;
+  /** Name of the open document and its save state. */
+  fileName: string;
+  saveStatus: SaveStatus;
+  /** Autosave is offered only where files can be written in place. */
+  canAutosave: boolean;
+  autosave: boolean;
+  onAutosaveChange: (on: boolean) => void;
+  notices: Notice[];
+  onDismissNotice: (key: string) => void;
   onUndo: () => void;
   onRedo: () => void;
   canUndo: boolean;
@@ -50,7 +61,7 @@ function PaletteItem({ type, variant }: { type: ModuleTypeId; variant: PaletteVa
       type="button"
       data-drag-kind="palette"
       data-palette-key={paletteKey(type, variant)}
-      className={`btn palette-chip ${variant === "menu" ? "w-full" : ""} ${isDragging ? "is-lifted cursor-grabbing" : "cursor-grab"}`}
+      className={`btn palette-chip ${variant === "menu" ? "w-full" : "flex-shrink-0 whitespace-nowrap"} ${isDragging ? "is-lifted cursor-grabbing" : "cursor-grab"}`}
     >
       <span aria-hidden className="palette-chip-swatch h-2.5 w-2.5 flex-shrink-0" style={{ background: accentOf(type) }} />
       {MODULE_LABELS[type]}
@@ -82,6 +93,49 @@ function usePopover() {
   return { open, setOpen, ref };
 }
 
+/**
+ * Whether the module chips should collapse into the Add module menu: as soon as the header
+ * would overflow with them in the row (rather than letting their labels wrap). The width the
+ * full row needed is remembered, and the chips come back once the header is that wide again.
+ */
+function useCompactPalette(headerRef: React.RefObject<HTMLElement | null>) {
+  const [compact, setCompact] = useState(false);
+  const compactRef = useRef(false);
+  const fullWidthRef = useRef(0);
+
+  const check = () => {
+    const header = headerRef.current;
+    if (!header) return;
+    if (!compactRef.current) {
+      if (header.scrollWidth > header.clientWidth + 1) {
+        fullWidthRef.current = header.scrollWidth;
+        compactRef.current = true;
+        setCompact(true);
+      }
+    } else if (header.clientWidth >= fullWidthRef.current) {
+      compactRef.current = false;
+      setCompact(false);
+    }
+  };
+  const checkRef = useRef(check);
+  useLayoutEffect(() => {
+    checkRef.current = check;
+    // The header's contents change too (autosave appearing, notices), not only its size.
+    // Measuring layout before paint is what a layout effect is for.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    check();
+  });
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const ro = new ResizeObserver(() => checkRef.current());
+    ro.observe(header);
+    return () => ro.disconnect();
+  }, [headerRef]);
+
+  return compact;
+}
+
 const headerButtonClass = "btn w-9 justify-center px-0 font-mono text-[14px]";
 const popoverClass = "header-popover absolute top-full z-50 mt-1 flex flex-col gap-2 border border-ink-line bg-ink-bg p-3";
 
@@ -98,15 +152,23 @@ const GITHUB_URL = "https://github.com/jonasmalm/cap-table";
 export function ModulePalette({
   onSave,
   onLoad,
-  saveDisabled,
   onUndo,
   onRedo,
   canUndo,
   canRedo,
+  fileName,
+  saveStatus,
+  canAutosave,
+  autosave,
+  onAutosaveChange,
+  notices,
+  onDismissNotice,
 }: ModulePaletteProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const compact = useCompactPalette(headerRef);
   const { open: addOpen, setOpen: setAddOpen, ref: addRef } = usePopover();
   const { open: moreOpen, setOpen: setMoreOpen, ref: moreRef } = usePopover();
+  const { open: saveMenuOpen, setOpen: setSaveMenuOpen, ref: saveMenuRef } = usePopover();
 
   // A chip dragged out of the Add menu must stay mounted while it is carried, so the menu is only
   // hidden during the drag and closed once the drop is done.
@@ -129,25 +191,27 @@ export function ModulePalette({
   );
 
   return (
-    <header className="relative z-[60] flex h-16 min-h-16 items-stretch border-b border-ink-line bg-ink-bg">
+    <header ref={headerRef} className="relative z-[60] flex h-16 min-h-16 items-stretch border-b border-ink-line bg-ink-bg">
       {/* relative + z-60: the menus below must sit above the canvas, incl. its frozen name column (z-50). */}
-      {/* ── Wide screens: everything in one row ───────────────────────────────── */}
-      <div className="hidden items-center gap-2 px-4 md:flex">
-        <span className="display-700 mr-2 text-[10px] text-ink-muted">Add module</span>
-        {MODULE_TYPES.map((type) => (
-          <PaletteItem key={type} type={type} variant="bar" />
-        ))}
-      </div>
+      {/* ── Module chips in one row, while they fit unwrapped (always from md up) ── */}
+      {!compact && (
+        <div className="hidden flex-shrink-0 items-center gap-2 px-4 md:flex">
+          <span className="display-700 mr-2 whitespace-nowrap text-[10px] text-ink-muted">Add module</span>
+          {MODULE_TYPES.map((type) => (
+            <PaletteItem key={type} type={type} variant="bar" />
+          ))}
+        </div>
+      )}
 
-      {/* ── Narrow screens: Add module menu ───────────────────────────────────── */}
-      <div ref={addRef} className="relative flex items-center px-3 md:hidden">
+      {/* ── Otherwise: Add module menu ─────────────────────────────────────────── */}
+      <div ref={addRef} className={`relative flex-shrink-0 items-center px-3 ${compact ? "flex" : "flex md:hidden"}`}>
         <button
           type="button"
           data-palette-home
           onClick={() => setAddOpen((o) => !o)}
           aria-expanded={addOpen}
           aria-haspopup="true"
-          className={`btn ${addOpen ? "btn-inv" : ""}`}
+          className={`btn whitespace-nowrap ${addOpen ? "btn-inv" : ""}`}
         >
           + Add module
         </button>
@@ -161,20 +225,52 @@ export function ModulePalette({
         )}
       </div>
 
-      <div className="ml-auto flex items-center gap-2 border-l border-ink-line px-3 md:px-4">{undoRedo}</div>
+      <div className="ml-auto" />
 
-      <div className="hidden items-center border-l border-ink-line px-4 md:flex">
+      <div className="relative hidden flex-shrink-0 items-center gap-2 border-l border-ink-line px-4 md:flex">
+        <SaveStatusLabel status={saveStatus} fileName={fileName} className="mr-1 w-[6.5ch] 2xl:w-[10.5ch]" />
+        {/* Save, plus (where files can be written in place) a menu with the Autosave switch. */}
+        <div ref={saveMenuRef} className="relative flex">
+          <button type="button" onClick={onSave} title="Save (Ctrl+S)" className="btn btn-inv">
+            Save
+          </button>
+          {canAutosave && (
+            <>
+              <button
+                type="button"
+                onClick={() => setSaveMenuOpen((o) => !o)}
+                aria-expanded={saveMenuOpen}
+                aria-haspopup="true"
+                aria-label="Autosave"
+                title={autosave ? "Autosave is on" : "Autosave is off"}
+                className="btn btn-inv save-menu-toggle relative w-6 justify-center px-0"
+              >
+                ▾
+                {autosave && <span aria-hidden className="save-menu-auto-dot" />}
+              </button>
+              {saveMenuOpen && (
+                <div className={`${popoverClass} right-0 w-52`}>
+                  <AutosaveSwitch on={autosave} onChange={onAutosaveChange} className="w-full" />
+                  <p className="text-[10px] leading-snug text-ink-muted">
+                    Autosave writes to the open file as you edit
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+        <button type="button" onClick={onLoad} title="Open (Ctrl+O)" className="btn">
+          Open
+        </button>
+        <NoticeList notices={notices} onDismiss={onDismissNotice} className="absolute right-4 top-full mt-2" />
+      </div>
+
+      <div className="flex flex-shrink-0 items-center gap-2 border-l border-ink-line px-3 md:px-4">{undoRedo}</div>
+
+      <div className="hidden flex-shrink-0 items-center border-l border-ink-line px-4 md:flex">
         <ThemeToggle />
       </div>
-      <div className="hidden items-center gap-2 border-l border-ink-line px-4 md:flex">
-        <button type="button" onClick={onSave} disabled={saveDisabled} className="btn btn-inv">
-          Save
-        </button>
-        <button type="button" onClick={() => fileInputRef.current?.click()} className="btn">
-          Load
-        </button>
-      </div>
-      <div className="hidden items-center border-l border-ink-line px-4 md:flex">
+      <div className="hidden flex-shrink-0 items-center border-l border-ink-line px-4 md:flex">
         <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" title="View on GitHub" aria-label="GitHub repository" className={headerButtonClass}>
           <GitHubIcon />
         </a>
@@ -189,9 +285,12 @@ export function ModulePalette({
           aria-haspopup="true"
           aria-label="More"
           title="More"
-          className={`${headerButtonClass} ${moreOpen ? "btn-inv" : ""}`}
+          className={`${headerButtonClass} relative ${moreOpen ? "btn-inv" : ""}`}
         >
           ⋯
+          {(saveStatus === "unsaved" || saveStatus === "failed") && (
+            <span aria-hidden className={`save-status-dot save-status-dot-${saveStatus}`} />
+          )}
         </button>
         {moreOpen && (
           <div className={`${popoverClass} right-3 w-48`}>
@@ -199,13 +298,13 @@ export function ModulePalette({
               <span className="display-700 text-[10px] text-ink-muted">Theme</span>
               <ThemeToggle />
             </div>
+            <SaveStatusLabel status={saveStatus} fileName={fileName} />
             <button
               type="button"
               onClick={() => {
                 onSave();
                 setMoreOpen(false);
               }}
-              disabled={saveDisabled}
               className="btn btn-inv w-full justify-center"
             >
               Save
@@ -213,33 +312,22 @@ export function ModulePalette({
             <button
               type="button"
               onClick={() => {
-                fileInputRef.current?.click();
+                onLoad();
                 setMoreOpen(false);
               }}
               className="btn w-full justify-center"
             >
-              Load
+              Open
             </button>
+            {canAutosave && <AutosaveSwitch on={autosave} onChange={onAutosaveChange} className="w-full justify-center" />}
             <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="btn w-full justify-center">
               <GitHubIcon />
               GitHub
             </a>
           </div>
         )}
+        {!moreOpen && <NoticeList notices={notices} onDismiss={onDismissNotice} className="absolute right-3 top-full mt-2" />}
       </div>
-
-      {/* Shared by both layouts; lives outside the menus so closing one doesn't drop the pick. */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".json"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) onLoad(file);
-          e.target.value = "";
-        }}
-      />
     </header>
   );
 }
