@@ -8,10 +8,14 @@ interface GridCellProps {
   row: number;
   /** Whether the cell has no value; used by Ctrl+Arrow to find the edge of filled-in blocks. */
   isEmpty?: boolean;
+  /** Unformatted value written to the clipboard. */
+  copyValue: string;
+  /** A stand-in for the real cell at the same coordinates, shown in the frozen name column. */
+  frozen?: boolean;
   children: React.ReactNode;
 }
 
-export function GridCell({ col, row, isEmpty = false, children }: GridCellProps) {
+export function GridCell({ col, row, isEmpty = false, copyValue, frozen = false, children }: GridCellProps) {
   const { mode, selectedCell, selectionRange, registerCell, unregisterCell, selectCell, extendSelectionTo, enterEditMode } =
     useGridNavigation();
   const divRef = useRef<HTMLDivElement>(null);
@@ -29,11 +33,11 @@ export function GridCell({ col, row, isEmpty = false, children }: GridCellProps)
   useEffect(() => {
     const el = divRef.current;
     if (!el) return;
-    registerCell(col, row, el);
-    return () => unregisterCell(col, row);
+    registerCell(col, row, el, frozen);
+    return () => unregisterCell(col, row, frozen);
     // Re-register when coordinates change (e.g. after row insertion/deletion shifts indices)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [col, row]);
+  }, [col, row, frozen]);
 
   function handleMouseDown(e: React.MouseEvent) {
     if (e.shiftKey && selectedCell && !isEdit) {
@@ -72,6 +76,7 @@ export function GridCell({ col, row, isEmpty = false, children }: GridCellProps)
       ref={divRef}
       onMouseDown={handleMouseDown}
       onFocusCapture={handleFocusCapture}
+      data-copy={copyValue}
       data-empty={isEmpty ? "true" : undefined}
       className={`no-pan relative ${inRange ? "bg-ink-text/10 " : ""}${
         isEdit

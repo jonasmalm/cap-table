@@ -170,7 +170,7 @@ body {
     color: var(--ink-text);
   }
 
-  /* Box-less inputs and selects; a solid underline appears only while focused. */
+  /* Box-less inputs and dropdown triggers; a solid underline appears only while focused. */
   .field {
     @apply h-[16px] rounded-none bg-transparent px-0 py-0 text-[11px] leading-[16px] tabular-nums outline-none;
     color: var(--ink-text);
@@ -181,19 +181,36 @@ body {
     border-bottom-color: var(--ink-text);
     box-shadow: none;
   }
-  select.field {
-    @apply cursor-pointer pr-4;
-    -webkit-appearance: none;
-    appearance: none;
+  /* Dropdown (components/Select.tsx) */
+  .select-trigger {
+    @apply cursor-pointer whitespace-nowrap pr-4 text-right;
     background-image: linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%),
       linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%);
     background-position: calc(100% - 7px) 50%, calc(100% - 3px) 50%;
     background-size: 4px 4px;
     background-repeat: no-repeat;
   }
-  select.field option {
+  .select-menu {
+    @apply absolute top-full z-30 mt-1 max-h-[240px] min-w-full overflow-y-auto py-1;
     background: var(--ink-raise);
-    color: var(--ink-text);
+    border: 1px solid var(--ink-dim);
+    box-shadow: var(--shadow-lift);
+  }
+  .select-option {
+    @apply cursor-pointer whitespace-nowrap px-3 py-1.5 text-[11px] leading-none;
+    color: var(--ink-soft);
+  }
+  .select-option[aria-selected="true"] {
+    font-weight: 700;
+    color: var(--ink-input);
+    box-shadow: inset 2px 0 0 var(--ink-text);
+  }
+  .select-option.is-active {
+    background: var(--ink-line);
+    color: var(--ink-input);
+  }
+  .select-option[aria-disabled="true"] {
+    @apply cursor-not-allowed opacity-40;
   }
 
   /* Table cell inputs: box-less like .field. In edit mode an underline is drawn just under the

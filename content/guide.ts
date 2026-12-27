@@ -28,7 +28,7 @@ export const GUIDE_PAGES: GuidePage[] = [
     title: "Build a table",
     lines: [
       "To add shareholders or an option program, hover between two rows and click **+**.",
-      "You can also copy columns from Excel or Google Sheets, just select a cell and paste. (One column at a time.)",
+      "You can also copy columns from Excel or Google Sheets, just select a cell and paste.",
       "To add modules, click **+ Add module** and drag in a module. The table is calculated from left to right.",
       "Some modules need links to other modules, e.g. the convertible. Click the **round dot** in the module, then click the module to link to.",
       "To change order of a module or remove it, drag on the module header."
@@ -42,7 +42,7 @@ export const GUIDE_PAGES: GuidePage[] = [
         only: "desktop",
       },
       { text: "**File:** Save gives you a .captable file. Drop it on the page or click Open to open it.", only: "desktop" },
-      { text: "**Autosave:** in Chrome you can continously write to a local file, turn it on in the menu next to Save.", only: "desktop" },
+      { text: "**Autosave:** in Chrome you can continuously write to a local file, turn it on in the menu next to Save.", only: "desktop" },
       {
         text: "**App:** in Chrome, click Install in the address bar. It works offline and opens .captable files.",
         only: "desktop",

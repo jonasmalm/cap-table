@@ -3,12 +3,15 @@
 import { Fragment, useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import type { ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
-import type { UpdateModuleOptions, CanvasModule, ModuleTypeId, ModuleConfig, LineItem, OptionsPoolAutoTarget, ConvertibleConfig } from "@/types/modules";
-import { getDefaultConfig } from "@/types/modules";
+import type { UpdateModuleOptions, CanvasModule, ModuleTypeId, ModuleConfig, LineItem, ModuleLineItemsConfig, OptionsPoolAutoTarget, ConvertibleConfig } from "@/types/modules";
+import { SHAREHOLDER_MODULE_ID, getDefaultConfig } from "@/types/modules";
 import { ModuleRenderer, ModuleSettingsRenderer } from "./modules";
 import type { ConnectingState } from "./modules";
 import { DropSlot } from "./DropSlot";
+import { GridCell } from "./GridCell";
+import { InsertZone } from "./InsertZone";
 import { useGridNavigation } from "@/contexts/GridNavigationContext";
+import { insertRow, removeRow, renameRow } from "@/lib/shareholderRows";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import React from "react";
 import { MODULE_THEME, MODULE_HEADER_LABELS, NEUTRAL_ACCENT, accentOf, bandStyle, ERROR_ACCENT, ERROR_ON } from "./moduleTheme";
@@ -505,7 +508,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
   }, [viewResetToken, fitToTopLeft]);
 
   // Keyboard navigation: pan just enough to bring the target cell fully into view
-  const { registerRevealHandler } = useGridNavigation();
+  const { registerRevealHandler, stopEditingColumn } = useGridNavigation();
   useEffect(() => {
     return registerRevealHandler((el, cell) => {
       const wrapper = transformRef.current;
@@ -528,7 +531,9 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
       }
 
       let dx = 0;
-      if (cellRect.left < left) dx = left - cellRect.left;
+      // Cells in the frozen column itself are always in view horizontally
+      if (overlay?.contains(el)) dx = 0;
+      else if (cellRect.left < left) dx = left - cellRect.left;
       else if (cellRect.right > right) dx = right - cellRect.right;
       let dy = 0;
       if (cellRect.top < top) dy = top - cellRect.top;
@@ -546,14 +551,39 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
     const canvasRect = canvasContainerRef.current.getBoundingClientRect();
     const nameColLeft = cardRect.left + 49 * scale;
     const visible = nameColLeft < canvasRect.left + 16 * scale;
-    overlayRef.current.style.display = visible ? "flex" : "none";
+    const display = visible ? "flex" : "none";
+    if (overlayRef.current.style.display !== display) {
+      // The name being edited switches between the real and the frozen cell: finish the edit first
+      stopEditingColumn(0);
+      overlayRef.current.style.display = display;
+    }
     overlayRef.current.style.top = `${cardRect.top - canvasRect.top}px`;
     overlayRef.current.style.transform = `scale(${scale})`;
-  }, []);
+  }, [stopEditingColumn]);
 
   useEffect(() => {
     updateFrozenColumn();
   }, [updateFrozenColumn]);
+
+  // The frozen column sits outside the zoom wrapper, so hand it the wheel and background drags:
+  // zooming and panning work the same over it as over the rest of the canvas.
+  useEffect(() => {
+    const overlay = overlayRef.current;
+    if (!overlay) return;
+    function forward(e: MouseEvent) {
+      const wrapper = transformRef.current?.instance.wrapperComponent;
+      if (!wrapper) return;
+      if (e.type === "mousedown" && (e.target as Element).closest(".no-pan, button")) return;
+      e.preventDefault();
+      wrapper.dispatchEvent(e instanceof WheelEvent ? new WheelEvent("wheel", e) : new MouseEvent("mousedown", e));
+    }
+    overlay.addEventListener("wheel", forward, { passive: false });
+    overlay.addEventListener("mousedown", forward);
+    return () => {
+      overlay.removeEventListener("wheel", forward);
+      overlay.removeEventListener("mousedown", forward);
+    };
+  }, []);
 
   // Escape key cancels connecting mode
   useEffect(() => {
@@ -1071,55 +1101,102 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
           shareholders={shareholders}
           esopPrograms={esopPrograms}
           duplicateLabels={duplicateShLabels}
+          onChange={(config) => onUpdateModule?.(SHAREHOLDER_MODULE_ID, { ...config })}
         />
       )}
     </div>
   );
 }
 
+/**
+ * The base table's name column, pinned to the left edge while the real one is scrolled out of
+ * view. Its cells stand in for the real name cells in the grid, so selecting, editing, copying and
+ * pasting work the same here.
+ */
 const FrozenNameColumn = React.forwardRef<
   HTMLDivElement,
-  { shareholders: LineItem[]; esopPrograms: LineItem[]; duplicateLabels: Set<string> }
->(function FrozenNameColumn({ shareholders, esopPrograms, duplicateLabels }, ref) {
+  {
+    shareholders: LineItem[];
+    esopPrograms: LineItem[];
+    duplicateLabels: Set<string>;
+    onChange: (config: ModuleLineItemsConfig) => void;
+  }
+>(function FrozenNameColumn({ shareholders, esopPrograms, duplicateLabels, onChange }, ref) {
+  const config: ModuleLineItemsConfig = { shareholders, esopPrograms };
+
+  function renderRow(kind: LineItem["type"], item: LineItem, i: number) {
+    const text = `h-7 text-[11.5px] font-semibold leading-7 ${duplicateLabels.has(item.label) ? "text-mod-error-text" : "text-ink-input"}`;
+    return (
+      <tr key={item.id} className="group relative h-8 border-b">
+        <td className="w-4 h-8 p-0 align-middle">
+          <InsertZone
+            onInsert={() => onChange(insertRow(config, kind, i + 1))}
+            label={kind === "shares" ? "Add shareholder" : "Add ESOP program"}
+          />
+          <button
+            type="button"
+            onClick={() => onChange(removeRow(config, kind, i))}
+            disabled={kind === "shares" && shareholders.length <= 1}
+            className="block w-3.5 text-center text-ink-soft hover:bg-ink-line hover:text-ink-text disabled:opacity-30 disabled:pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"
+            aria-label={`Remove ${item.label}`}
+          >
+            ×
+          </button>
+        </td>
+        <td className="h-8 py-0 pr-6 align-middle">
+          <GridCell
+            col={0}
+            row={kind === "shares" ? i : shareholders.length + i}
+            copyValue={item.label}
+            isEmpty={item.label.trim() === ""}
+            frozen
+          >
+            {/* The hidden text sizes the column to its longest name (up to a limit) */}
+            <span aria-hidden className={`invisible block min-w-[80px] max-w-[180px] overflow-hidden whitespace-pre ${text}`}>
+              {item.label}
+            </span>
+            <input
+              type="text"
+              value={item.label}
+              onChange={(e) => onChange(renameRow(config, kind, i, e.target.value))}
+              className={`cell-input absolute inset-0 w-full text-ellipsis p-0 text-left ${text}`}
+              aria-label={kind === "shares" ? "Shareholder name" : "ESOP program name"}
+            />
+          </GridCell>
+        </td>
+      </tr>
+    );
+  }
+
   return (
     <div
       ref={ref}
-      className="absolute left-0 z-50 flex-col bg-ink-bg pointer-events-none shadow-[4px_0_20px_rgb(var(--shadow-rgb)/calc(0.6*var(--shadow-k)))]"
+      className="absolute left-0 z-50 flex-col bg-ink-bg shadow-[4px_0_20px_rgb(var(--shadow-rgb)/calc(0.6*var(--shadow-k)))]"
       style={{ display: "none", top: 0, transformOrigin: "top left" }}
     >
-      <div className="table-block pl-4">
+      <div className="table-block">
         <table className="sheet-table text-sm border-collapse">
           <thead>
-            <tr className="t-head h-9 border-b text-left">
+            <tr className="t-head group relative h-9 border-b text-left">
+              <th className="w-4 h-9 p-0" aria-hidden>
+                <InsertZone onInsert={() => onChange(insertRow(config, "shares", 0))} label="Add shareholder" />
+              </th>
               <th className="h-9 py-0 pr-6 align-middle font-medium text-sm whitespace-nowrap">Shareholder</th>
             </tr>
           </thead>
           <tbody>
-            {shareholders.map((row) => (
-              <tr key={row.id} className="h-8 border-b">
-                <td className="h-8 py-0 pr-6 align-middle">
-                  {/* Mirrors the real row: names render via .input-cell (white), not the dimmer zinc classes. */}
-                  <span className={`block h-7 text-[11.5px] font-semibold leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-mod-error-text" : "text-ink-input"}`}>
-                    {row.label}
-                  </span>
-                </td>
-              </tr>
-            ))}
-            <tr className="t-sub h-9 border-b font-medium">
+            {shareholders.map((row, i) => renderRow("shares", row, i))}
+            <tr className="t-sub group relative h-9 border-b font-medium">
+              <td className="w-4 h-9 p-0">
+                <InsertZone onInsert={() => onChange(insertRow(config, "esop", 0))} label="Add ESOP program" />
+              </td>
               <td className="h-9 py-0 pr-6 align-middle text-ink-soft whitespace-nowrap">
                 Total non-fully diluted
               </td>
             </tr>
-            {esopPrograms.map((row) => (
-              <tr key={row.id} className="h-8 border-b">
-                <td className="h-8 py-0 pr-6 align-middle">
-                  <span className={`block h-7 text-[11.5px] font-semibold leading-7 whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] ${duplicateLabels.has(row.label) ? "text-mod-error-text" : "text-ink-input"}`}>
-                    {row.label}
-                  </span>
-                </td>
-              </tr>
-            ))}
+            {esopPrograms.map((row, i) => renderRow("esop", row, i))}
             <tr className="t-total h-9 font-medium">
+              <td className="w-4 h-9 p-0" />
               <td className="h-9 py-0 pr-6 align-middle whitespace-nowrap">
                 Total fully diluted
               </td>
