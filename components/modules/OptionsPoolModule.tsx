@@ -14,6 +14,7 @@ import { GridCell } from "@/components/GridCell";
 import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
 import { findOrAddBaseRow, pasteTargets } from "@/lib/gridPaste";
 import { parseShares } from "@/lib/parseNumber";
+import { splitProduct } from "@/lib/splits";
 
 interface OptionsPoolModuleProps {
   module: CanvasModule;
@@ -70,27 +71,47 @@ export function resolveDataSource(moduleId: string, allModules: CanvasModule[]):
   return null;
 }
 
+/** The automatic targets that size their program, as opposed to those that aren't linked yet. */
+export function getActiveTargets(module: CanvasModule, allModules: CanvasModule[]): OptionsPoolAutoTarget[] {
+  if (module.type !== "options-pool" || module.config?.mode !== "automatic") return [];
+  const targets = (Array.isArray(module.config.autoTargets) ? module.config.autoTargets : []) as OptionsPoolAutoTarget[];
+  return targets
+    .filter((t, i) => targets.findIndex((o) => o.esopProgramId === t.esopProgramId) === i)
+    .filter(
+      (t) =>
+        t.targetFdPct > 0 &&
+        t.targetFdPct < 1 &&
+        t.connectedModuleId != null &&
+        resolveDataSource(t.connectedModuleId, allModules)?.config != null
+    );
+}
+
 /**
- * Compute the product of split ratios for all stock-split modules strictly
- * between esopModuleIdx (exclusive) and targetModuleIdx (exclusive, resolved
- * to the connected module's index in allModules).
+ * Options that later New Options modules, up to and including the connected one, add to the same
+ * program. Counted in shares at the connected module, so after any splits on the way.
+ *
+ * Additions that are automatic themselves don't count: those modules top up what this one adds. If
+ * both made room for the other, neither would have a definite size.
  */
-function splitProductBetween(
+function laterAdditions(
+  esopProgramId: string,
   esopModuleId: string,
   connectedModuleId: string,
   allModules: CanvasModule[]
 ): number {
   const esopIdx = allModules.findIndex((m) => m.id === esopModuleId);
   const connIdx = allModules.findIndex((m) => m.id === connectedModuleId);
-  if (esopIdx === -1 || connIdx === -1 || connIdx <= esopIdx) return 1;
-  let product = 1;
-  for (let i = esopIdx + 1; i < connIdx; i++) {
-    if (allModules[i].type === "stock-split") {
-      const ratio = (allModules[i].config as { ratio?: number })?.ratio ?? 1;
-      product *= Math.max(1, Math.round(ratio));
-    }
-  }
-  return product;
+  return allModules
+    .slice(esopIdx + 1, connIdx + 1)
+    .filter(
+      (m) =>
+        m.type === "options-pool" &&
+        !getActiveTargets(m, allModules).some((t) => t.esopProgramId === esopProgramId)
+    )
+    .reduce((s, m) => {
+      const change = m.config?.esopPrograms?.find((e) => e.id === esopProgramId)?.change ?? 0;
+      return s + change * splitProduct(m.id, connectedModuleId, allModules);
+    }, 0);
 }
 
 /**
@@ -99,11 +120,10 @@ function splitProductBetween(
  * negative means the target % is already exceeded and shares can't be removed.
  *
  * Formula: E_new = targetFdPct * (totalFD - currentE) / (1 - targetFdPct)
- * When stock-split modules exist between this ESOP module and the connected
- * module, the connected module's share counts are multiplied by the split
- * product. We divide eNew by that product to get the correct pre-split delta.
+ * E_new is counted at the connected module. Later additions to the program are part of it, and stock
+ * splits on the way multiply this module's options:
  *
- * rawChange = round(E_new / splitProduct) - inputTotal
+ * rawChange = round((E_new - later) / split) - inputTotal
  */
 export function computeRawAutoChange(
   target: OptionsPoolAutoTarget,
@@ -134,12 +154,12 @@ export function computeRawAutoChange(
 
   const eNew = (targetFdPct * (totalFD - currentE)) / (1 - targetFdPct);
 
-  // Divide by split product so the delta is expressed in pre-split units
-  const splitProduct = splitProductBetween(esopModuleId, target.connectedModuleId, allModules);
+  const later = laterAdditions(target.esopProgramId, esopModuleId, target.connectedModuleId, allModules);
+  const split = splitProduct(esopModuleId, target.connectedModuleId, allModules);
 
   const esopRow = esopPrograms.find((r) => r.id === target.esopProgramId);
   const inputTotal = esopRow?.inputTotal ?? 0;
-  return Math.round(eNew / splitProduct) - inputTotal;
+  return Math.round((eNew - later) / split) - inputTotal;
 }
 
 function FormattedShareInput({

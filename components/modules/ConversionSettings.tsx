@@ -10,7 +10,7 @@ import type {
   ModuleConfig,
   ConversionSource,
 } from "@/types/modules";
-import { normalizeConversionConfig, getConnectedConvertibles, getPriceDecimals, solveManualSharePrice } from "./ConversionModule";
+import { calculateConversion, normalizeConversionConfig } from "./ConversionModule";
 import { normalizePrevConfig, fmtMoney } from "./PricedRoundModule";
 
 interface ConversionSettingsProps {
@@ -76,23 +76,7 @@ export function ConversionSettings({
     ? allModules.find((m) => m.id === cfg.connectedRoundId && m.type === "priced-round")
     : null;
 
-  const preConvCap = prevConfig.shareholders.reduce((s, i) => s + i.outputTotal, 0)
-    + prevConfig.esopPrograms.reduce((s, i) => s + i.outputTotal, 0);
-
-  let sharePrice = 0;
-  if (cfg.conversionSource === "priced-round" && connectedRound) {
-    sharePrice = typeof connectedRound.config?.computedSharePrice === "number"
-      ? connectedRound.config.computedSharePrice
-      : 0;
-  } else if (cfg.conversionSource === "manual" && preConvCap > 0) {
-    sharePrice = solveManualSharePrice(
-      prevConfig.shareholders,
-      prevConfig.esopPrograms,
-      cfg.manualPreMoney,
-      getConnectedConvertibles(module.id, allModules),
-      getPriceDecimals(cfg),
-    );
-  }
+  const { sharePrice } = calculateConversion(module, prevConfig, allModules);
 
   const isThisConnecting =
     connectingState?.sourceModuleId === module.id &&

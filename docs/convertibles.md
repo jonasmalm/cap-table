@@ -63,6 +63,8 @@ New shares are rounded down, as investors can't get fractional shares.
 
 The convertible price is **not** rounded by default. In a priced round, someone has to wire the money, and you can't wire fractions of a cent, so the share price is usually rounded. With a convertible, the money is already paid, and the price only decides how many shares it becomes. If your agreement says the price is rounded, turn on **Round the conversion price** in the Conversion module's settings.
 
+If there is a Stock split between the Conversion and the round, the app adjusts the round price for it. With a 10:1 split, a round price of 0.70 is 7.00 per share before the split.
+
 ### Economic value: What a convertible is worth
 
 A term we'll need later is economic value. A discount makes the convertible worth more than the money that went in. With a 20% discount, the investor pays 0.80 for something worth 1.00. So 1m becomes 1.25m, an instant 1.25x multiple for the investor.

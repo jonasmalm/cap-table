@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { CanvasModule, LineItem, ModuleConfig, ModuleTypeId, OptionsPoolAutoTarget } from "@/types/modules";
+import type { CanvasModule, ConvertibleCalcResults, LineItem, ModuleConfig, ModuleTypeId, OptionsPoolAutoTarget } from "@/types/modules";
 import { getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { computeRawAutoChange } from "@/components/modules/OptionsPoolModule";
+import { computePricedRound, normalizePricedConfig } from "@/components/modules/PricedRoundModule";
 import { recalculate } from "@/lib/recalculate";
 import { deserializeModules, serializeModules } from "@/lib/serialization";
 
@@ -35,6 +36,12 @@ const convertible = (investor: string, investment: number, config: ModuleConfig,
 const conversion = (id = "conversion", roundId = "round") =>
   mod("conversion", id, { conversionSource: "priced-round", connectedRoundId: roundId });
 
+const split = (ratio: number, id = "split") => mod("stock-split", id, { ratio });
+
+/** New Options with a typed number of Unissued options. */
+const typedPool = (unissued: number, id = "typed") =>
+  mod("options-pool", id, { esopPrograms: [row("esop", "Unissued", unissued)] });
+
 const pool = (targets: Record<string, number>, id = "pool", roundId: string | null = "round") =>
   mod("options-pool", id, {
     mode: "automatic",
@@ -65,6 +72,15 @@ const shares = (modules: CanvasModule[], id: string, label: string) =>
   rows(modules, id).find((r) => r.label === label)!.outputTotal;
 const fraction = (modules: CanvasModule[], id: string, label: string) =>
   shares(modules, id, label) / rows(modules, id).reduce((s, r) => s + r.outputTotal, 0);
+/** The round's messages, as the module shows them. */
+const messages = (modules: CanvasModule[], id = "round") => {
+  const index = modules.findIndex((m) => m.id === id);
+  const { shareholders = [], esopPrograms = [] } = modules[index - 1].config!;
+  const { error, warning } = computePricedRound(shareholders, esopPrograms, normalizePricedConfig(modules[index]));
+  return { error, warning };
+};
+const statuses = (modules: CanvasModule[], id = "conversion") =>
+  Object.values(get(modules, id).config!.conversionResults as Record<string, ConvertibleCalcResults>).map((c) => c.status);
 const price = (modules: CanvasModule[], id = "round") => get(modules, id).config!.computedSharePrice;
 const added = (modules: CanvasModule[], label: string, id = "pool") =>
   get(modules, id).config!.esopPrograms!.find((e) => e.label === label)!.change;
@@ -160,19 +176,155 @@ describe("loops", () => {
     expect(fraction(result, "round2", "Unissued")).toBeCloseTo(0.15, 6);
     expect(fraction(result, "round2", "Extra")).toBeCloseTo(0.05, 6);
   });
+});
 
-  it("marks a round as unsolved when the convertibles are worth more than the company", () => {
-    const table = [
+describe("a stock split between a conversion and its round", () => {
+  const table = (before: CanvasModule[], between: CanvasModule[], conversionConfig: ModuleConfig = {}) => [
+    base(),
+    ...before,
+    convertible("A", 200_000, { capType: "post-money", capValue: 4_000_000, discount: 0 }),
+    convertible("B", 800_000, { capType: "uncapped", discount: 0.2 }),
+    ...edit([conversion()], "conversion", conversionConfig),
+    ...between,
+    pool({ Unissued: 0.2 }),
+    round(3_700_000, 2_000_000, 6),
+  ];
+
+  it.each([
+    { name: "one split", splits: [split(10)], config: {} },
+    { name: "two splits", splits: [split(2), split(5, "split2")], config: {} },
+    { name: "a rounded conversion price", splits: [split(10)], config: { roundConversionPrice: true, conversionPriceDecimals: 6 } },
+  ])("gives the same ownership as a split first, with $name", ({ splits, config }) => {
+    const after = solve(table([], splits, config));
+    const first = solve(table([split(10)], [], config));
+    expect(price(after)).toBe(0.013738);
+    expect(price(after)).toBe(price(first));
+    expect(get(after, "round").config!.unsolved).toBeUndefined();
+    for (const label of ["Founders", "A", "B", "C", "Unissued"]) {
+      expect(fraction(after, "round", label)).toBeCloseTo(fraction(first, "round", label), 4);
+    }
+  });
+});
+
+describe("impossible rounds", () => {
+  const withPreMoney = (preMoney: number, decimals = 4) => edit(reported(decimals), "round", { targetPreMoney: preMoney });
+
+  it.each([2, 4, 6])("are not calculated, with %i decimals", (decimals) => {
+    const result = solve(withPreMoney(1_050_000, decimals));
+    const { required, preMoney } = get(result, "round").config!.impossible as { required: number; preMoney: number };
+    expect(required).toBeCloseTo(1_810_000, 4);
+    expect(preMoney).toBe(1_050_000);
+    expect(messages(result).error).toBe(
+      "This round is not possible: convertibles and option pool need at least $1,810,000 of the $1,050,000 pre-money."
+    );
+    expect(price(result)).toBe(0);
+    expect(added(result, "Unissued")).toBe(0);
+    expect(rows(result, "round").map((r) => r.outputTotal)).toEqual(rows(result, "mod-initial-shareholder").map((r) => r.outputTotal));
+    expect(statuses(result)).toEqual(["error", "error"]);
+  });
+
+  it("are found close to the limit, and cleared by a higher pre-money", () => {
+    // $1.2m of convertibles + 20% of the post-money is the whole pre-money at $2m
+    const result = solve(withPreMoney(1_990_000));
+    expect(get(result, "round").config!.impossible).toBeDefined();
+
+    const raised = solve(edit(result, "round", { targetPreMoney: 3_700_000 }));
+    expect(get(raised, "round").config!.impossible).toBeUndefined();
+    expect(messages(raised)).toEqual({ error: undefined, warning: undefined });
+    expect(raised).toEqual(solve(reported(4)));
+  });
+
+  it("include those where a post-money cap takes too much", () => {
+    const table = (investment: number) => [
       base(),
-      convertible("B", 2_000_000, { capType: "uncapped", discount: 0.2 }),
+      convertible("A", investment, { capType: "post-money", capValue: 4_000_000, discount: 0 }),
+      convertible("B", 400_000, { capType: "uncapped", discount: 0.2 }),
+      conversion(),
+      round(10_000_000, 2_000_000, 4),
+    ];
+    // 97.5% of the company + $0.5m of $10m
+    expect(get(solve(table(3_900_000)), "round").config!.impossible).toEqual({ required: 10_250_000, preMoney: 10_000_000 });
+    const possible = solve(table(3_000_000));
+    expect(get(possible, "round").config!.impossible).toBeUndefined();
+    expect(price(possible)).toBeGreaterThan(0);
+  });
+
+  it("count a program with two targets once", () => {
+    const result = solve([base(), pool({ Unissued: 0.45 }), pool({ Unissued: 0.45 }, "pool2"), round(5_000_000, 2_000_000, 4)]);
+    expect(get(result, "round").config!.impossible).toBeUndefined();
+    expect(fraction(result, "round", "Unissued")).toBeCloseTo(0.45, 6);
+  });
+
+  it("count a pool linked to Totals or a split after the round", () => {
+    const table = [base(), pool({ Unissued: 0.8 }, "pool", "totals"), round(1_000_000, 1_000_000, 4), split(10), mod("totals", "totals", {})];
+    const result = solve(table);
+    expect(get(result, "round").config!.impossible).toEqual({ required: 1_600_000, preMoney: 1_000_000 });
+    expect(added(result, "Unissued")).toBe(0);
+  });
+
+  it("leave out convertibles with a floor", () => {
+    const result = solve([
+      base(),
+      convertible("B", 2_000_000, { capType: "uncapped", discount: 0.2, hasFloor: true, floorValue: 5_000_000 }),
       conversion(),
       round(1_000_000, 2_000_000, 4),
-    ];
-    const result = solve(table);
-    expect(get(result, "round").config!.unsolved).toBe(true);
+    ]);
+    expect(get(result, "round").config!.impossible).toBeUndefined();
+    expect(price(result)).toBe(0.0714);
+  });
 
-    const raised = solve(edit(result, "round", { targetPreMoney: 10_000_000 }));
-    expect(get(raised, "round").config!.unsolved).toBeUndefined();
+  it("use the pre-money that follows from a target dilution", () => {
+    const table = (targetDilution: number) =>
+      edit(reported(4), "round", { valuationMode: "target-dilution", targetDilution });
+    // $2m for 60%: $1.33m pre-money
+    expect(get(solve(table(0.6)), "round").config!.impossible).toBeDefined();
+    expect(get(solve(table(0.2)), "round").config!.impossible).toBeUndefined();
+  });
+
+  it("also apply to a manual valuation", () => {
+    const table = (manualPreMoney: number) => [
+      base(),
+      convertible("B", 800_000, { capType: "uncapped", discount: 0.2 }),
+      mod("conversion", "conversion", { conversionSource: "manual", manualPreMoney }),
+    ];
+    const blocked = solve(table(900_000));
+    expect(shares(blocked, "conversion", "B")).toBe(0);
+    const [result] = Object.values(get(blocked, "conversion").config!.conversionResults as Record<string, ConvertibleCalcResults>);
+    expect(result.status).toBe("error");
+    expect(result.statusMessage).toBe(
+      "This conversion is not possible: convertibles need at least $1,000,000 of the $900,000 pre-money."
+    );
+
+    const possible = solve(table(2_000_000));
+    expect(statuses(possible)).toEqual(["ok"]);
+    expect(fraction(possible, "conversion", "B")).toBeCloseTo(0.5, 6);
+  });
+});
+
+describe("share price rounding", () => {
+  // 10m shares and options
+  const table = (preMoney: number, decimals: number) => solve([base(), round(preMoney, 1_000_000, decimals)]);
+
+  it("is an error when the price becomes 0", () => {
+    const result = table(40_000, 2);
+    expect(messages(result).error).toBe("Share price rounds to 0. Use more decimals.");
+    expect(shares(result, "round", "C")).toBe(0);
+  });
+
+  it("is a warning when it changes the pre-money a lot", () => {
+    expect(messages(table(140_000, 2)).warning).toBe(
+      "Rounding the share price moves the pre-money from $140,000 to $100,000. Use more decimals."
+    );
+    // Smallest possible price, 3% off
+    expect(messages(table(97_000, 2)).warning).toBeDefined();
+    // Same 3% at a higher price
+    expect(messages(table(970_000, 1)).warning).toBeDefined();
+    expect(messages(table(2_910_000, 1)).warning).toBeUndefined();
+  });
+
+  it("is fine when the price is exact", () => {
+    expect(messages(table(10_000_000, 0))).toEqual({ error: undefined, warning: undefined });
+    expect(price(table(10_000_000, 0))).toBe(1);
   });
 });
 
@@ -209,6 +361,42 @@ describe("New Options", () => {
     const manual = solve(edit(automatic, "pool", { mode: "manual" }));
     expect(added(manual, "Unissued")).toBe(added(automatic, "Unissued"));
     expect(added(manual, "Unissued")).toBe(8_089_286);
+  });
+
+  it("hits a target linked directly to a stock split", () => {
+    const result = solve([base(), pool({ Unissued: 0.1 }, "pool", "split"), split(10)]);
+    expect(shares(result, "pool", "Unissued")).toBe(1_100_000);
+    expect(shares(result, "split", "Unissued")).toBe(11_000_000);
+    expect(fraction(result, "split", "Unissued")).toBeCloseTo(0.1, 6);
+  });
+
+  it("makes room for options typed later", () => {
+    const result = solve([base(), pool({ Unissued: 0.1 }), typedPool(500_000), round(15_000_000, 5_000_000, 4)]);
+    expect(price(result)).toBe(1.3131);
+    expect(shares(result, "round", "Unissued")).toBe(1_523_087);
+
+    const withSplit = solve([base(), pool({ Unissued: 0.1 }), typedPool(50_000), split(10), round(15_000_000, 5_000_000, 4)]);
+    expect(shares(withSplit, "round", "Unissued")).toBe(15_231_190);
+    expect(fraction(withSplit, "round", "Unissued")).toBeCloseTo(0.1, 6);
+  });
+
+  it("makes room for options typed in the linked module itself", () => {
+    const result = solve([base(), pool({ Unissued: 0.1 }, "pool", "typed"), typedPool(500_000)]);
+    expect(shares(result, "typed", "Unissued")).toBe(1_100_000);
+  });
+
+  it("lets a later automatic pool top up an earlier one", () => {
+    const table = (first: number, second: number) =>
+      solve([base(), pool({ Unissued: first }), pool({ Unissued: second }, "pool2"), round(15_000_000, 5_000_000, 4)]);
+
+    const equal = table(0.1, 0.1);
+    expect(added(equal, "Unissued")).toBe(1_423_087);
+    expect(added(equal, "Unissued", "pool2")).toBe(0);
+
+    const larger = table(0.1, 0.15);
+    expect(fraction(larger, "round", "Unissued")).toBeCloseTo(0.15, 6);
+    expect(added(larger, "Unissued")).toBeGreaterThan(0);
+    expect(added(larger, "Unissued", "pool2")).toBeGreaterThan(0);
   });
 
   it("does not remove options when the target is already exceeded", () => {

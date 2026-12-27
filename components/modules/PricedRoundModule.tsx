@@ -14,6 +14,7 @@ import { GridCell } from "@/components/GridCell";
 import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
 import { findOrAddBaseRow, pasteTargets } from "@/lib/gridPaste";
 import { parseMoney } from "@/lib/parseNumber";
+import { fmtWholeDollars } from "@/lib/money";
 import { roundTo, wholeShares } from "@/lib/shares";
 
 interface PricedRoundModuleProps {
@@ -55,6 +56,7 @@ export function normalizePricedConfig(module: CanvasModule): PricedRoundConfig {
     rowConfigs,
     computedSharePrice: typeof c.computedSharePrice === "number" ? c.computedSharePrice : undefined,
     unsolved: c.unsolved === true ? true : undefined,
+    impossible: c.impossible,
   };
 }
 
@@ -89,10 +91,10 @@ export interface PricedRoundCalc {
   dilution: number;
   rows: CalcRow[];
   esopRows: CalcEsopRow[];
-  /** Blocking error: all investments are zeroed. */
-  proRataError?: string;
+  /** Blocking error: nothing is invested and the share price is 0. */
+  error?: string;
   /** Non-blocking warning: the round still computes. */
-  proRataWarning?: string;
+  warning?: string;
 }
 
 // ── Main computation ──────────────────────────────────────────────────────────
@@ -125,10 +127,17 @@ export function computePricedRound(
   const zeroEsops: CalcEsopRow[] = prevEsops.map((e) => ({
     id: e.id, label: e.label, inputTotal: e.outputTotal, outputTotal: e.outputTotal,
   }));
-  const errorResult = (proRataError: string): PricedRoundCalc => ({
+  const errorResult = (error: string): PricedRoundCalc => ({
     sharePrice: 0, preMoneyActual: 0, totalInvested: 0, postMoney: 0, dilution: 0,
-    rows: zeroRows, esopRows: zeroEsops, proRataError,
+    rows: zeroRows, esopRows: zeroEsops, error,
   });
+
+  if (cfg.impossible) {
+    const { required, preMoney } = cfg.impossible;
+    return errorResult(
+      `This round is not possible: convertibles and option pool need at least ${fmtWholeDollars(required)} of the ${fmtWholeDollars(preMoney)} pre-money.`
+    );
+  }
 
   if (proRataBase === 0 && totalFd === 0) {
     return {
@@ -142,7 +151,7 @@ export function computePricedRound(
   // Resolved target investment per row, and the total target round size used for dilution-derived valuation.
   const targets = resolvedRows.map(() => 0);
   let totalTarget: number;
-  let proRataWarning: string | undefined;
+  let warning: string | undefined;
 
   if (targetSizeMode) {
     const conflict = resolvedRows.find((r) => r.proRata && r.lead);
@@ -161,10 +170,10 @@ export function computePricedRound(
     const leadCount = resolvedRows.filter((r) => r.lead).length;
     const remainder = roundSize - nonLeadTotal;
     if (leadCount === 0) {
-      proRataWarning = "Mark a Lead investor to fill the round to its target size.";
+      warning = "Mark a Lead investor to fill the round to its target size.";
     } else {
       if (remainder < 0) {
-        proRataWarning = `Non-lead investments exceed target round size by ${fmtMoney(-remainder, 0)} — lead allocation is negative.`;
+        warning = `Non-lead investments exceed target round size by ${fmtMoney(-remainder, 0)} — lead allocation is negative.`;
       }
       const perLead = Math.max(0, remainder) / leadCount;
       resolvedRows.forEach((r, i) => { if (r.lead) targets[i] = perLead; });
@@ -200,14 +209,11 @@ export function computePricedRound(
 
   // Share price — always derived from totalFd (fully-diluted pre-money cap).
   // proRataBase only controls the denominator for pro-rata allocation, not the valuation.
-  let sharePrice: number;
-  if (cfg.valuationMode === "target-pre-money") {
-    sharePrice = totalFd > 0 ? roundTo(cfg.targetPreMoney / totalFd, cfg.shareDecimals) : 0;
-  } else {
-    const dilutionFrac = Math.max(0.001, cfg.targetDilution);
-    const targetPre = totalTarget / dilutionFrac - totalTarget;
-    sharePrice = totalFd > 0 ? roundTo(targetPre / totalFd, cfg.shareDecimals) : 0;
-  }
+  const dilutionFrac = Math.max(0.001, cfg.targetDilution);
+  const preMoney = cfg.valuationMode === "target-pre-money" ? cfg.targetPreMoney : totalTarget / dilutionFrac - totalTarget;
+  const exactPrice = totalFd > 0 ? preMoney / totalFd : 0;
+  const sharePrice = roundTo(exactPrice, cfg.shareDecimals);
+  if (exactPrice > 0 && sharePrice === 0) return errorResult("Share price rounds to 0. Use more decimals.");
 
   // Per-row values
   const rows: CalcRow[] = resolvedRows.map(({ sh, proRata, lead }, i) => {
@@ -227,10 +233,18 @@ export function computePricedRound(
 
   const totalInvested = rows.reduce((s, r) => s + r.actualInvestment, 0);
   const preMoneyActual = totalFd * sharePrice;
+  if (!warning && exactPrice > 0) {
+    // At the smallest possible price, rounding may be all that keeps the price from reaching 0
+    const isSmallestPrice = sharePrice === roundTo(Math.pow(10, -cfg.shareDecimals), cfg.shareDecimals);
+    const tolerance = isSmallestPrice ? 0.01 : 0.05;
+    if (Math.abs(preMoneyActual - preMoney) > preMoney * tolerance) {
+      warning = `Rounding the share price moves the pre-money from ${fmtWholeDollars(preMoney)} to ${fmtWholeDollars(preMoneyActual)}. Use more decimals.`;
+    }
+  }
   const postMoney = totalFd * sharePrice + totalInvested;
   const dilution = postMoney > 0 ? totalInvested / postMoney : 0;
 
-  return { sharePrice, preMoneyActual, totalInvested, postMoney, dilution, rows, esopRows, proRataWarning };
+  return { sharePrice, preMoneyActual, totalInvested, postMoney, dilution, rows, esopRows, warning };
 }
 
 // ── Formatting ────────────────────────────────────────────────────────────────
@@ -284,7 +298,7 @@ function CurrencyInput({
 }
 
 const UNSOLVED_MESSAGE =
-  "No share price works for this round. The convertibles and option pools take up too much of the valuation.";
+  "No share price works for this round. Use more decimals, a higher pre-money or smaller option pools.";
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -360,7 +374,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
   const checkboxCols = (showProRataCol ? 1 : 0) + (showLeadCol ? 1 : 0);
   // With no checkbox columns, Target investment is the first column and needs the left inset.
   const firstColPad = checkboxCols === 0 ? "pl-4" : "";
-  const banner = calc.proRataError ?? (cfg.unsolved ? UNSOLVED_MESSAGE : calc.proRataWarning);
+  const banner = cfg.unsolved ? UNSOLVED_MESSAGE : (calc.error ?? calc.warning);
   const checkboxClass = "check";
 
   return (
