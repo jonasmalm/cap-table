@@ -139,6 +139,8 @@ function useCompactPalette(headerRef: React.RefObject<HTMLElement | null>) {
   return compact;
 }
 
+/** Shown only with a mouse or trackpad (hidden on phones and tablets). */
+const fineOnly = "hidden [@media(pointer:fine)]:flex";
 const headerButtonClass = "btn w-9 justify-center px-0 font-mono text-[14px]";
 const popoverClass = "header-popover absolute top-full z-50 mt-1 flex flex-col gap-2 border border-ink-line bg-ink-bg p-3";
 
@@ -209,7 +211,7 @@ export function ModulePalette({
       )}
 
       {/* ── Otherwise: Add module menu ─────────────────────────────────────────── */}
-      <div ref={addRef} className={`relative flex-shrink-0 items-center px-3 ${compact ? "flex" : "flex md:hidden"}`}>
+      <div ref={addRef} className={`relative flex-shrink-0 items-center px-2 min-[400px]:px-3 ${compact ? "flex" : "flex md:hidden"}`}>
         <button
           type="button"
           data-palette-home
@@ -218,7 +220,9 @@ export function ModulePalette({
           aria-haspopup="true"
           className={`btn whitespace-nowrap ${addOpen ? "btn-inv" : ""}`}
         >
-          + Add module
+          <span>
+            + Add<span className="max-[399px]:hidden"> module</span>
+          </span>
         </button>
         {addOpen && (
           <div className={`${popoverClass} left-3 w-56`} style={draggingFromMenu ? { visibility: "hidden" } : undefined}>
@@ -233,7 +237,7 @@ export function ModulePalette({
       <div className="ml-auto" />
 
       <div className="relative hidden flex-shrink-0 items-center gap-2 border-l border-ink-line px-4 md:flex">
-        <SaveStatusLabel status={saveStatus} fileName={fileName} className="mr-1 w-[6.5ch] 2xl:w-[10.5ch]" />
+        <SaveStatusLabel status={saveStatus} fileName={fileName} className="mr-1 w-[9ch] 2xl:w-[14.75ch]" />
         <button type="button" onClick={onNew} title="Start over from the starting cap table" className="btn">
           New
         </button>
@@ -284,7 +288,16 @@ export function ModulePalette({
         <NoticeList notices={notices} onDismiss={onDismissNotice} className="absolute right-4 top-full mt-2" />
       </div>
 
-      <div className="flex flex-shrink-0 items-center gap-2 border-l border-ink-line px-3 md:px-4">{undoRedo}</div>
+      {/* ── Narrow screens: sharing a link is the way to pass a table on (phones don't do files) ── */}
+      <div className="flex flex-shrink-0 items-center border-l border-ink-line px-2 min-[400px]:px-3 md:hidden">
+        <button type="button" onClick={onCopyLink} title="Copy sharable link" className="btn whitespace-nowrap">
+          <span>
+            Share<span className="max-[399px]:hidden"> link</span>
+          </span>
+        </button>
+      </div>
+
+      <div className="flex flex-shrink-0 items-center gap-1 border-l border-ink-line px-2 min-[400px]:gap-2 min-[400px]:px-3 md:px-4">{undoRedo}</div>
 
       <div className="hidden flex-shrink-0 items-center border-l border-ink-line px-4 md:flex">
         <ThemeToggle />
@@ -296,7 +309,7 @@ export function ModulePalette({
       </div>
 
       {/* ── Narrow screens: overflow menu ─────────────────────────────────────── */}
-      <div ref={moreRef} className="relative flex items-center border-l border-ink-line px-3 md:hidden">
+      <div ref={moreRef} className="relative flex items-center border-l border-ink-line px-2 min-[400px]:px-3 md:hidden">
         <button
           type="button"
           onClick={() => setMoreOpen((o) => !o)}
@@ -308,7 +321,7 @@ export function ModulePalette({
         >
           ⋯
           {(saveStatus === "unsaved" || saveStatus === "failed") && (
-            <span aria-hidden className={`save-status-dot save-status-dot-${saveStatus}`} />
+            <span aria-hidden className={`save-status-dot save-status-dot-${saveStatus} ${fineOnly}`} />
           )}
         </button>
         {moreOpen && (
@@ -317,27 +330,31 @@ export function ModulePalette({
               <span className="display-700 text-[10px] text-ink-muted">Theme</span>
               <ThemeToggle />
             </div>
-            <SaveStatusLabel status={saveStatus} fileName={fileName} />
-            <button
-              type="button"
-              onClick={() => {
-                onSave();
-                setMoreOpen(false);
-              }}
-              className="btn btn-inv w-full justify-center"
-            >
-              Save
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onLoad();
-                setMoreOpen(false);
-              }}
-              className="btn w-full justify-center"
-            >
-              Open
-            </button>
+            {/* Files only where there's a mouse: a narrow desktop window, not a phone. */}
+            <div className={`flex-col gap-2 ${fineOnly}`}>
+              <SaveStatusLabel status={saveStatus} fileName={fileName} />
+              <button
+                type="button"
+                onClick={() => {
+                  onSave();
+                  setMoreOpen(false);
+                }}
+                className="btn btn-inv w-full justify-center"
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onLoad();
+                  setMoreOpen(false);
+                }}
+                className="btn w-full justify-center"
+              >
+                Open
+              </button>
+              {canAutosave && <AutosaveSwitch on={autosave} onChange={onAutosaveChange} className="w-full justify-center" />}
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -348,17 +365,6 @@ export function ModulePalette({
             >
               New
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                onCopyLink();
-                setMoreOpen(false);
-              }}
-              className="btn w-full justify-center"
-            >
-              Copy sharable link
-            </button>
-            {canAutosave && <AutosaveSwitch on={autosave} onChange={onAutosaveChange} className="w-full justify-center" />}
             <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="btn w-full justify-center">
               <GitHubIcon />
               GitHub
