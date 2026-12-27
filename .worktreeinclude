@@ -1,0 +1,7 @@
+# env / secrets
+.env
+.env.*
+*.pem
+
+# personal Claude Code settings
+.claude/settings.local.json
