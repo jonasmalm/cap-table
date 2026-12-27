@@ -1,7 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Select } from "@/components/Select";
 import { useEditKeys } from "@/components/useEditKeys";
+import { parseMoney, parsePercent } from "@/lib/parseNumber";
 import type { UpdateModuleOptions,
   CanvasModule,
   ModuleConfig,
@@ -50,8 +52,7 @@ function CurrencyInput({
           setEditing(false);
           return;
         }
-        const parsed = parseFloat(draft.replace(/[^0-9.]/g, "")) || 0;
-        onChange(Math.max(0, parsed));
+        onChange(parseMoney(draft));
         setEditing(false);
       }}
       onChange={(e) => setDraft(e.target.value)}
@@ -92,7 +93,7 @@ function PercentInput({
           setEditing(false);
           return;
         }
-        const pct = parseFloat(draft.replace(/[^0-9.]/g, "")) || 0;
+        const pct = parsePercent(draft);
         onChange(Math.min(max, Math.max(min, pct)) / 100);
         setEditing(false);
       }}
@@ -151,8 +152,6 @@ export function ConvertibleSettings({
 
   const inputClass =
     "input-cell field w-32 text-right";
-  const selectClass =
-    "field";
   const labelClass = "sheet-row-label";
   const rowClass = "sheet-row";
 
@@ -168,16 +167,16 @@ export function ConvertibleSettings({
           {/* Cap type */}
           <div className={rowClass}>
             <span className={labelClass}>Cap type</span>
-            <select
+            <Select<CapType>
               value={cfg.capType}
-              onChange={(e) => patch({ capType: e.target.value as CapType })}
-              onPointerDown={(e) => e.stopPropagation()}
-              className={selectClass}
-            >
-              <option value="post-money">Post-money</option>
-              <option value="pre-money">Pre-money</option>
-              <option value="uncapped">Uncapped</option>
-            </select>
+              onChange={(v) => patch({ capType: v })}
+              ariaLabel="Cap type"
+              options={[
+                { value: "post-money", label: "Post-money" },
+                { value: "pre-money", label: "Pre-money" },
+                { value: "uncapped", label: "Uncapped" },
+              ]}
+            />
           </div>
 
           {/* Cap value — only when not uncapped */}

@@ -1,10 +1,13 @@
 "use client";
 
 import { createContext, useContext, useRef, useState, useEffect, useCallback } from "react";
+import { flushSync } from "react-dom";
+import { parseClipboard, type GridPaste } from "@/lib/gridPaste";
 
 type GridMode = "none" | "navigate" | "edit";
 
-export type PasteHandler = (col: number, row: number, lines: string[]) => void;
+/** Called with the whole pasted block; each module picks out the columns it owns. */
+export type PasteHandler = (paste: GridPaste) => void;
 
 export interface CellCoord {
   col: number;
@@ -32,12 +35,15 @@ interface GridNavigationContextValue {
   selectedCell: CellCoord | null;
   /** Rectangle spanned by the anchor and the range end; null when only one cell is selected. */
   selectionRange: SelectionRange | null;
-  registerCell(col: number, row: number, el: HTMLElement): void;
-  unregisterCell(col: number, row: number): void;
+  /** `frozen`: a stand-in that is used instead of the real cell while it is on screen. */
+  registerCell(col: number, row: number, el: HTMLElement, frozen?: boolean): void;
+  unregisterCell(col: number, row: number, frozen?: boolean): void;
   selectCell(col: number, row: number): void;
   extendSelectionTo(col: number, row: number): void;
   enterEditMode(): void;
   exitMode(): void;
+  /** Commit and leave edit mode if a cell in this column is being edited; it stays selected. */
+  stopEditingColumn(col: number): void;
   registerPasteHandler(handler: PasteHandler): () => void;
   registerClearHandler(handler: ClearHandler): () => void;
   registerRevealHandler(handler: RevealHandler): () => void;
@@ -89,6 +95,27 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
 
   // Stable ref so registration/unregistration never causes re-renders
   const registry = useRef<Map<string, HTMLElement>>(new Map());
+  // Stand-ins in the frozen name column, which share coordinates with the real name cells
+  const frozenRegistry = useRef<Map<string, HTMLElement>>(new Map());
+
+  /** The on-screen element of a cell: its frozen stand-in while that is showing. */
+  const cellElement = useCallback((cell: CellCoord): HTMLElement | undefined => {
+    const key = cellKey(cell.col, cell.row);
+    const frozen = frozenRegistry.current.get(key);
+    // offsetParent is null while the frozen column is display: none
+    return frozen && frozen.offsetParent !== null ? frozen : registry.current.get(key);
+  }, []);
+
+  const isInsideCell = useCallback((node: Node | null): boolean => {
+    if (!node) return false;
+    return [registry, frozenRegistry].some((r) => [...r.current.values()].some((el) => el.contains(node)));
+  }, []);
+
+  /** Blur the cell input being edited, if any, which commits its value. */
+  const blurCellInput = useCallback(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && isInsideCell(active)) active.blur();
+  }, [isInsideCell]);
 
   // Pending focus: set to true when we want to focus the selected input after React commits
   const pendingFocusRef = useRef(false);
@@ -113,8 +140,7 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
   useEffect(() => {
     if (!pendingFocusRef.current || mode !== "edit" || !selectedCell) return;
     pendingFocusRef.current = false;
-    const key = cellKey(selectedCell.col, selectedCell.row);
-    const wrapperEl = registry.current.get(key);
+    const wrapperEl = cellElement(selectedCell);
     const input = wrapperEl?.querySelector<HTMLInputElement>("input");
     if (input) {
       input.focus();
@@ -127,14 +153,15 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
         input.dispatchEvent(new Event("input", { bubbles: true }));
       }
     }
-  }, [mode, selectedCell]);
+  }, [mode, selectedCell, cellElement]);
 
-  const registerCell = useCallback((col: number, row: number, el: HTMLElement) => {
-    registry.current.set(cellKey(col, row), el);
+  const registerCell = useCallback((col: number, row: number, el: HTMLElement, frozen = false) => {
+    (frozen ? frozenRegistry : registry).current.set(cellKey(col, row), el);
   }, []);
 
-  const unregisterCell = useCallback((col: number, row: number) => {
-    registry.current.delete(cellKey(col, row));
+  const unregisterCell = useCallback((col: number, row: number, frozen = false) => {
+    (frozen ? frozenRegistry : registry).current.delete(cellKey(col, row));
+    if (frozen) return;
     // If the deleted cell was selected, exit mode
     const sel = selectedCellRef.current;
     if (sel && sel.col === col && sel.row === row) {
@@ -180,6 +207,12 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
     setRangeEnd(null);
   }, []);
 
+  const stopEditingColumn = useCallback((col: number) => {
+    if (modeRef.current !== "edit" || selectedCellRef.current?.col !== col) return;
+    blurCellInput();
+    setMode("navigate");
+  }, [blurCellInput]);
+
   // Paste handler registry
   const pasteHandlers = useRef<Set<PasteHandler>>(new Set());
 
@@ -210,10 +243,10 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
     // With a range, follow its moving end; otherwise the active cell
     const target = rangeEndRef.current ?? selectedCellRef.current;
     if (!target) return;
-    const el = registry.current.get(cellKey(target.col, target.row));
+    const el = cellElement(target);
     if (!el) return;
     for (const handler of revealHandlers.current) handler(el, target);
-  }, [revealRequest]);
+  }, [revealRequest, cellElement]);
 
   // Find the nearest registered cell scanning in a direction
   const findNearest = useCallback((
@@ -350,6 +383,18 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
           for (const handler of clearHandlers.current) handler(cells);
           return;
         }
+        if (e.key.toLowerCase() === "a" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+          e.preventDefault();
+          flushSync(() => {
+            setMode("edit");
+            setRangeEnd(null);
+          });
+          const input = cellElement(currentCell)?.querySelector("input");
+          // Focusing swaps the formatted value for the raw one; select once that has rendered
+          flushSync(() => input?.focus());
+          input?.select();
+          return;
+        }
         const dir = DIRECTION_KEYS[e.key];
         if (dir) {
           e.preventDefault();
@@ -431,44 +476,91 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [findNearest, findEdge, findNextForEnter, getSelectedCells, requestReveal]);
+  }, [findNearest, findEdge, findNextForEnter, getSelectedCells, requestReveal, cellElement]);
+
+  // The last block copied from the grid, to recognise it when it is pasted back
+  const copiedTextRef = useRef<string | null>(null);
+
+  // Copy / cut the selected cells. In edit mode the browser handles the selected text instead.
+  useEffect(() => {
+    function onCopy(e: ClipboardEvent) {
+      const anchor = selectedCellRef.current;
+      if (modeRef.current !== "navigate" || !anchor || !e.clipboardData) return;
+      e.preventDefault();
+      const range = toRange(anchor, rangeEndRef.current ?? anchor);
+      const lines: string[] = [];
+      for (let r = range.minRow; r <= range.maxRow; r++) {
+        const line: string[] = [];
+        for (let c = range.minCol; c <= range.maxCol; c++) {
+          // Computed cells aren't registered and copy as blank
+          line.push(registry.current.get(cellKey(c, r))?.dataset.copy ?? "");
+        }
+        lines.push(line.join("\t"));
+      }
+      // The trailing newline keeps a blank last cell (or a single blank cell) in the block
+      const text = lines[lines.length - 1] === "" ? lines.join("\n") + "\n" : lines.join("\n");
+      e.clipboardData.setData("text/plain", text);
+      copiedTextRef.current = text;
+      if (e.type === "cut") {
+        const cells = getSelectedCells();
+        for (const handler of clearHandlers.current) handler(cells);
+      }
+    }
+    window.addEventListener("copy", onCopy);
+    window.addEventListener("cut", onCopy);
+    return () => {
+      window.removeEventListener("copy", onCopy);
+      window.removeEventListener("cut", onCopy);
+    };
+  }, [getSelectedCells]);
 
   // Paste handler: intercept paste events when a cell is selected
   useEffect(() => {
     function onPaste(e: ClipboardEvent) {
-      const currentMode = modeRef.current;
       const currentCell = selectedCellRef.current;
-      if (currentMode === "none" || !currentCell) return;
+      if (modeRef.current === "none" || !currentCell) return;
+      const text = (e.clipboardData?.getData("text") ?? "").replace(/\r\n?/g, "\n");
+      const cells = parseClipboard(text);
+      if (modeRef.current === "edit") {
+        // One value goes into the text at the caret, natively
+        if (cells.length <= 1 && (cells[0]?.length ?? 0) <= 1) return;
+        // A block goes into the grid. Commit the open edit first, or it would overwrite the paste.
+        flushSync(() => {
+          blurCellInput();
+          setMode("navigate");
+        });
+      }
       e.preventDefault();
-      const text = e.clipboardData?.getData("text") ?? "";
-      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
-      if (lines.length === 0) return;
+      if (cells.length === 0) return;
       // Paste into the top-left of the selection
-      const range = toRange(currentCell, rangeEndRef.current ?? currentCell);
-      for (const handler of pasteHandlers.current) {
-        handler(range.minCol, range.minRow, lines);
+      const { minCol: col, minRow: row } = toRange(currentCell, rangeEndRef.current ?? currentCell);
+      const { maxRow } = getRegistryBounds(registry.current);
+      const positional = text === copiedTextRef.current && row + cells.length - 1 <= maxRow;
+      // One module at a time, so each sees the rows added by the ones before it
+      for (const handler of [...pasteHandlers.current]) {
+        flushSync(() => handler({ col, row, cells, positional }));
       }
     }
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, []);
+  }, [blurCellInput]);
 
-  // Outside-click handler: clicking outside any grid cell exits mode
+  // Outside-click handler: clicking outside any grid cell commits the edit and exits mode.
+  // Blurring is explicit because the canvas prevents mousedown's default (it pans), and capture
+  // makes sure nothing stops the event first.
   useEffect(() => {
     function onMouseDown(e: MouseEvent) {
+      if (isInsideCell(e.target as Node)) return;
+      blurCellInput();
       if (modeRef.current === "none") return;
-      const target = e.target as Node;
-      const isInsideCell = Array.from(registry.current.values()).some((el) => el.contains(target));
-      if (!isInsideCell) {
-        setMode("none");
-        setSelectedCell(null);
-        setRangeEnd(null);
-      }
+      setMode("none");
+      setSelectedCell(null);
+      setRangeEnd(null);
     }
 
-    window.addEventListener("mousedown", onMouseDown);
-    return () => window.removeEventListener("mousedown", onMouseDown);
-  }, []);
+    window.addEventListener("mousedown", onMouseDown, true);
+    return () => window.removeEventListener("mousedown", onMouseDown, true);
+  }, [isInsideCell, blurCellInput]);
 
   const selectionRange = selectedCell && rangeEnd ? toRange(selectedCell, rangeEnd) : null;
 
@@ -484,6 +576,7 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
         extendSelectionTo,
         enterEditMode,
         exitMode,
+        stopEditingColumn,
         registerPasteHandler,
         registerClearHandler,
         registerRevealHandler,

@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { Select } from "@/components/Select";
 import { useEditKeys } from "@/components/useEditKeys";
+import { parseMoney } from "@/lib/parseNumber";
 import type { UpdateModuleOptions,
   CanvasModule,
   ModuleConfig,
@@ -47,8 +49,7 @@ function CurrencyInput({
           setEditing(false);
           return;
         }
-        const parsed = parseFloat(draft.replace(/[^0-9.]/g, "")) || 0;
-        onChange(Math.max(0, parsed));
+        onChange(parseMoney(draft));
         setEditing(false);
       }}
       onChange={(e) => setDraft(e.target.value)}
@@ -101,8 +102,6 @@ export function ConversionSettings({
 
   const inputClass =
     "input-cell field w-36 text-right";
-  const selectClass =
-    "field";
   const labelClass = "sheet-row-label";
   const rowClass = "sheet-row";
 
@@ -117,15 +116,15 @@ export function ConversionSettings({
           {/* Source selector */}
           <div className={rowClass}>
             <span className={labelClass}>Share price from</span>
-            <select
+            <Select<ConversionSource>
               value={cfg.conversionSource}
-              onChange={(e) => patch({ conversionSource: e.target.value as ConversionSource })}
-              onPointerDown={(e) => e.stopPropagation()}
-              className={selectClass}
-            >
-              <option value="manual">Manual valuation</option>
-              <option value="priced-round">Priced round</option>
-            </select>
+              onChange={(v) => patch({ conversionSource: v })}
+              ariaLabel="Share price from"
+              options={[
+                { value: "manual", label: "Manual valuation" },
+                { value: "priced-round", label: "Priced round" },
+              ]}
+            />
           </div>
 
           {/* Manual pre-money */}
