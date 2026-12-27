@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 
-export type NoticeKind = "error" | "warning";
+export type NoticeKind = "error" | "warning" | "info";
 
 export interface Notice {
   /** One notice per key: notifying again replaces it (and shows it again if it was closed). */
@@ -11,7 +11,7 @@ export interface Notice {
   text: string;
 }
 
-/** Closable warnings shown under the Save / Load buttons. */
+/** Closable notices shown under the Save / Open buttons. */
 export function useNotices() {
   const [notices, setNotices] = useState<Notice[]>([]);
 

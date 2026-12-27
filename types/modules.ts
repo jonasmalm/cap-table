@@ -222,13 +222,19 @@ export function defaultShareholderConfig(): ModuleLineItemsConfig {
     shareholders: [
       createLineItem("shares", "Founder A", 0, 450000),
       createLineItem("shares", "Founder B", 0, 450000),
+      createLineItem("shares", "Investor A", 0, 0),
     ],
-    esopPrograms: [createLineItem("esop", "Pre-Seed ESOP", 0, 100000)],
+    esopPrograms: [createLineItem("esop", "ESOP A", 0, 100000)],
   };
 }
 
 /** Fixed shareholder module id; this module cannot be moved or removed. */
 export const SHAREHOLDER_MODULE_ID = "mod-initial-shareholder";
+
+/** The starting cap table (fresh line-item ids on every call). */
+export function createInitialModules(): CanvasModule[] {
+  return [{ id: SHAREHOLDER_MODULE_ID, type: "shareholder", config: getDefaultConfig("shareholder") }];
+}
 
 /** Get default config when adding a new module of this type. */
 export function getDefaultConfig(type: ModuleTypeId): CanvasModule["config"] {

@@ -20,13 +20,15 @@ import type {
   UniqueIdentifier,
 } from "@dnd-kit/core";
 import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem, UpdateModuleOptions } from "@/types/modules";
-import { getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
+import { createInitialModules, getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { serializeModules } from "@/lib/serialization";
 import { FILE_ACCEPT, openWithPicker, readHandle, stripExtension, supportsFileSystemAccess } from "@/lib/fileAccess";
-import { decodeShareHash, encodeShareHash, MAX_SHARE_HASH_LENGTH } from "@/lib/shareUrl";
+import { decodeShareHash, encodeShareHash, HASH_PREFIX, MAX_SHARE_HASH_LENGTH } from "@/lib/shareUrl";
+import { claimTabId, loadHandle, readLastTable, readTabSession, writeSession } from "@/lib/sessionStore";
 import { useDocument } from "@/lib/useDocument";
 import { useNotices } from "@/lib/useNotices";
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FileDropOverlay } from "@/components/FileDropOverlay";
 import { ModulePalette, paletteKey } from "@/components/ModulePalette";
 import type { PaletteVariant } from "@/components/ModulePalette";
@@ -180,22 +182,12 @@ function moveModule(modules: CanvasModule[], id: string, toIndex: number): Canva
   return insertModule(without, toIndex > current ? toIndex - 1 : toIndex, mod);
 }
 
-const initialModules: CanvasModule[] = [
-  {
-    id: SHAREHOLDER_MODULE_ID,
-    type: "shareholder",
-    config: getDefaultConfig("shareholder"),
-  },
-];
-
-/** The empty starting table, minified: it gets no share hash, so the URL stays clean. */
-const INITIAL_SHARE_JSON = serializeModules(initialModules, { pretty: false });
+const initialModules = createInitialModules();
 const SHARED_FILE_NAME = "shared cap table";
 
-/** Current page URL with `hash` (or no hash), keeping Next's router state intact. */
-function replaceHash(hash: string) {
-  const url = location.pathname + location.search + hash;
-  if (url !== location.pathname + location.search + location.hash) history.replaceState(history.state, "", url);
+/** Removes an opened share link from the address bar, keeping Next's router state intact. */
+function stripHash() {
+  if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
 }
 
 export default function Home() {
@@ -518,74 +510,109 @@ export default function Home() {
     });
   }, [requestReplace, openDocument, openFailed]);
 
-  // ── Share link: the whole table lives in the URL hash ────────────────────────────────
-  // Until the hash from the address bar has been read, don't write one (it would erase it).
-  const [hashReady, setHashReady] = useState(false);
-  const lastHashRef = useRef<string | null>(null);
+  // ── Startup: a share link, else this tab's session, else the last edited table ─────────
+  // Nothing is persisted until startup has decided what to show (it would overwrite it).
+  const [ready, setReady] = useState(false);
+  const { restore } = doc;
 
-  useEffect(() => {
-    let cancelled = false;
-    async function readHash(isStartup: boolean) {
-      const hash = location.hash;
-      if (hash === lastHashRef.current) return;
-      try {
-        const json = await decodeShareHash(hash);
-        if (cancelled || json === null) return;
-        lastHashRef.current = hash;
-        if (isStartup) openDocument(json, SHARED_FILE_NAME);
-        else requestReplace(() => openDocument(json, SHARED_FILE_NAME));
-      } catch {
-        if (!cancelled) {
-          notify({
-            key: "link-invalid",
-            kind: "error",
-            text: "Couldn't read the cap table in this link. It may have been cut off when it was copied.",
-          });
-        }
-      }
+  const readLink = useCallback(async (): Promise<string | null> => {
+    if (!location.hash.startsWith(HASH_PREFIX)) return null;
+    try {
+      return await decodeShareHash(location.hash);
+    } catch {
+      notify({
+        key: "link-invalid",
+        kind: "error",
+        text: "Couldn't read the cap table in this link. It may have been cut off when it was copied.",
+      });
+      return null;
+    } finally {
+      stripHash();
     }
-    readHash(true).finally(() => {
-      if (!cancelled) setHashReady(true);
-    });
-    // A different link pasted into this tab's address bar.
-    const onHashChange = () => readHash(false);
-    window.addEventListener("hashchange", onHashChange);
-    return () => {
-      cancelled = true;
-      window.removeEventListener("hashchange", onHashChange);
-    };
-  }, [openDocument, requestReplace, notify]);
+  }, [notify]);
 
-  // Keep the address bar in sync (replaceState: edits never become Back-button entries).
-  // Past MAX_SHARE_HASH_LENGTH the hash is dropped rather than left stale, with a warning.
-  const linkTooLongRef = useRef(false);
+  const startedRef = useRef(false);
   useEffect(() => {
-    if (!hashReady) return;
-    let cancelled = false;
-    const t = setTimeout(async () => {
-      const json = serializeModules(modules, { pretty: false });
-      const encoded = json === INITIAL_SHARE_JSON ? "" : await encodeShareHash(json);
-      if (cancelled) return;
-      const tooLong = encoded.length > MAX_SHARE_HASH_LENGTH;
-      const hash = tooLong ? "" : encoded;
-      lastHashRef.current = hash;
-      replaceHash(hash);
-      if (tooLong && !linkTooLongRef.current) {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    (async () => {
+      const { duplicated } = await claimTabId();
+      const linked = await readLink();
+      const session = readTabSession();
+      const last = readLastTable();
+      if (linked !== null && openDocument(linked, SHARED_FILE_NAME)) {
+        // The link wins.
+      } else if (session) {
+        // A duplicated tab gets the table, but not the other tab's file.
+        const handle = duplicated ? null : await loadHandle();
+        restore({
+          json: session.json,
+          fileName: duplicated ? null : session.fileName,
+          snapshot: duplicated ? serializeModules(initialModules) : session.snapshot,
+          handle: handle && !duplicated && session.fileName !== null ? handle : null,
+        });
+      } else if (last) {
+        // A new tab: an untitled copy of the table edited most recently, in any tab.
+        restore({ json: last.json, fileName: null, snapshot: serializeModules(initialModules), handle: null });
+      }
+      setReady(true);
+    })();
+  }, [readLink, openDocument, restore]);
+
+  // A different link pasted into this tab's address bar.
+  useEffect(() => {
+    const onHashChange = async () => {
+      const json = await readLink();
+      if (json !== null) requestReplace(() => openDocument(json, SHARED_FILE_NAME));
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [readLink, requestReplace, openDocument]);
+
+  // Keep this tab's work (and the "last edited" table for new tabs) across refreshes.
+  const { fileNameRaw, snapshot } = doc;
+  /** The table as startup left it: only a change from there makes it the "last edited" one. */
+  const startJsonRef = useRef<string | null>(null);
+  const persist = useCallback(() => {
+    const json = serializeModules(getModules(), { pretty: false });
+    startJsonRef.current ??= json;
+    writeSession({ json, fileName: fileNameRaw, snapshot }, json !== startJsonRef.current);
+  }, [getModules, fileNameRaw, snapshot]);
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(persist, 300);
+    window.addEventListener("pagehide", persist);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("pagehide", persist);
+    };
+  }, [ready, modules, persist]);
+
+  // ── Copy link: the whole table in the URL hash ──────────────────────────────
+  const copyLink = useCallback(async () => {
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) active.blur();
+    try {
+      const hash = await encodeShareHash(serializeModules(getModules(), { pretty: false }));
+      if (hash.length > MAX_SHARE_HASH_LENGTH) {
         notify({
           key: "link-too-long",
           kind: "warning",
-          text: `This cap table is too large for a link (${encoded.length.toLocaleString("en-US")} of max ${MAX_SHARE_HASH_LENGTH.toLocaleString("en-US")} characters). The address bar no longer holds it: save to a file to keep your work and to share it.`,
+          text: `This cap table is too large for a link (${hash.length.toLocaleString("en-US")} of max ${MAX_SHARE_HASH_LENGTH.toLocaleString("en-US")} characters). Save it to a file and share that instead.`,
         });
-      } else if (!tooLong && linkTooLongRef.current) {
-        dismiss("link-too-long");
+        return;
       }
-      linkTooLongRef.current = tooLong;
-    }, 300);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
-  }, [modules, hashReady, notify, dismiss]);
+      await navigator.clipboard.writeText(location.origin + location.pathname + hash);
+      dismiss("link-too-long", "link-copy-failed");
+      notify({ key: "link-copied", kind: "info", text: "Link copied. Anyone who opens it gets a copy of this cap table." });
+      setTimeout(() => dismiss("link-copied"), 2500);
+    } catch (err) {
+      notify({ key: "link-copy-failed", kind: "error", text: `Couldn't copy the link: ${(err as Error).message}` });
+    }
+  }, [getModules, notify, dismiss]);
+
+  // ── New: back to the starting table, after asking ──────────────────────────────
+  const [confirmNew, setConfirmNew] = useState(false);
 
   // Installed app: cache the app shell so it also starts offline.
   useEffect(() => {
@@ -662,6 +689,8 @@ export default function Home() {
         <ModulePalette
           onSave={() => save()}
           onLoad={handleLoad}
+          onNew={() => setConfirmNew(true)}
+          onCopyLink={copyLink}
           fileName={doc.fileName}
           saveStatus={doc.status}
           canAutosave={doc.canSaveInPlace}
@@ -698,6 +727,19 @@ export default function Home() {
       />
       <FileDropOverlay onFile={openFile} />
       <UnsavedChangesDialog {...doc.dialog} />
+      <ConfirmDialog
+        open={confirmNew}
+        title="Start a new cap table?"
+        confirmLabel="New"
+        onConfirm={() => {
+          setConfirmNew(false);
+          doc.clear();
+        }}
+        onCancel={() => setConfirmNew(false)}
+      >
+        This replaces <span className="text-ink-text">{doc.fileName}</span> with the starting cap table. Changes that
+        haven&apos;t been saved will be lost.
+      </ConfirmDialog>
     </div>
   );
 }

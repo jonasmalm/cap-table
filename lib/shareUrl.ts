@@ -1,12 +1,12 @@
 /**
- * Cap table state in the URL hash: `#d=<base64url(deflate-raw(minified JSON))>`.
- *
- * The hash never reaches the server. The JSON is the same v1 file format as a saved file, so
+ * Share links (Save ▾ → Copy link) carry the table in the URL hash:
+ * `#d=<base64url(deflate-raw(minified JSON))>`. The app opens it and then strips it from the
+ * address bar; it is not kept in sync while editing. The hash never reaches the server. The JSON is the same v1 file format as a saved file, so
  * its `version` field lets the link format evolve along with it.
  */
 
 export const HASH_PREFIX = "#d=";
-/** Longer links get mangled by chat/email clients; we stop syncing the address bar past this. */
+/** Longer links get mangled by chat/email clients: Copy link refuses past this. */
 export const MAX_SHARE_HASH_LENGTH = 8000;
 
 async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {

@@ -32,6 +32,9 @@ export const paletteKey = (type: ModuleTypeId, variant: PaletteVariant) => `${va
 interface ModulePaletteProps {
   onSave: () => void;
   onLoad: () => void;
+  /** Start over from the starting table (asks first). */
+  onNew: () => void;
+  onCopyLink: () => void;
   /** Name of the open document and its save state. */
   fileName: string;
   saveStatus: SaveStatus;
@@ -152,6 +155,8 @@ const GITHUB_URL = "https://github.com/jonasmalm/cap-table";
 export function ModulePalette({
   onSave,
   onLoad,
+  onNew,
+  onCopyLink,
   onUndo,
   onRedo,
   canUndo,
@@ -229,34 +234,49 @@ export function ModulePalette({
 
       <div className="relative hidden flex-shrink-0 items-center gap-2 border-l border-ink-line px-4 md:flex">
         <SaveStatusLabel status={saveStatus} fileName={fileName} className="mr-1 w-[6.5ch] 2xl:w-[10.5ch]" />
-        {/* Save, plus (where files can be written in place) a menu with the Autosave switch. */}
+        <button type="button" onClick={onNew} title="Start over from the starting cap table" className="btn">
+          New
+        </button>
+        {/* Save, plus a menu with Copy link and (where files can be written in place) Autosave. */}
         <div ref={saveMenuRef} className="relative flex">
           <button type="button" onClick={onSave} title="Save (Ctrl+S)" className="btn btn-inv">
             Save
           </button>
-          {canAutosave && (
-            <>
+          <button
+            type="button"
+            onClick={() => setSaveMenuOpen((o) => !o)}
+            aria-expanded={saveMenuOpen}
+            aria-haspopup="true"
+            aria-label="Save options"
+            title={canAutosave ? (autosave ? "Share link, autosave (on)" : "Share link, autosave (off)") : "Share link"}
+            className="btn btn-inv save-menu-toggle relative w-6 justify-center px-0"
+          >
+            ▾
+            {autosave && <span aria-hidden className="save-menu-auto-dot" />}
+          </button>
+          {saveMenuOpen && (
+            <div className={`${popoverClass} right-0 w-52`}>
               <button
                 type="button"
-                onClick={() => setSaveMenuOpen((o) => !o)}
-                aria-expanded={saveMenuOpen}
-                aria-haspopup="true"
-                aria-label="Autosave"
-                title={autosave ? "Autosave is on" : "Autosave is off"}
-                className="btn btn-inv save-menu-toggle relative w-6 justify-center px-0"
+                onClick={() => {
+                  onCopyLink();
+                  setSaveMenuOpen(false);
+                }}
+                className="btn w-full"
               >
-                ▾
-                {autosave && <span aria-hidden className="save-menu-auto-dot" />}
+                Copy link
               </button>
-              {saveMenuOpen && (
-                <div className={`${popoverClass} right-0 w-52`}>
+              <p className="text-[10px] leading-snug text-ink-muted">A link that opens a copy of this cap table</p>
+              {canAutosave && (
+                <>
+                  <div aria-hidden className="border-t border-ink-line" />
                   <AutosaveSwitch on={autosave} onChange={onAutosaveChange} className="w-full" />
                   <p className="text-[10px] leading-snug text-ink-muted">
                     Autosave writes to the open file as you edit
                   </p>
-                </div>
+                </>
               )}
-            </>
+            </div>
           )}
         </div>
         <button type="button" onClick={onLoad} title="Open (Ctrl+O)" className="btn">
@@ -318,6 +338,26 @@ export function ModulePalette({
               className="btn w-full justify-center"
             >
               Open
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onNew();
+                setMoreOpen(false);
+              }}
+              className="btn w-full justify-center"
+            >
+              New
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onCopyLink();
+                setMoreOpen(false);
+              }}
+              className="btn w-full justify-center"
+            >
+              Copy link
             </button>
             {canAutosave && <AutosaveSwitch on={autosave} onChange={onAutosaveChange} className="w-full justify-center" />}
             <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="btn w-full justify-center">
