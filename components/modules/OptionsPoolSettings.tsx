@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { GuideText } from "@/components/guide/GuideText";
 import { Select } from "@/components/Select";
 import { useEditKeys } from "@/components/useEditKeys";
 import { parsePercent } from "@/lib/parseNumber";
+import { isPoolMisplaced } from "@/lib/poolPlacement";
 import type {
   CanvasModule,
   ModuleConfig,
@@ -12,6 +14,9 @@ import type {
   OptionsPoolAutoTarget,
 } from "@/types/modules";
 import { MODULE_LABELS } from "@/types/modules";
+
+const PLACEMENT_WARNING =
+  "Adding options here only dilutes the existing shareholders and not the convertible holders. \n\nIf the ESOP increase is part of the round and conversion happens at the cap or floor, it should usually dilute both. If so, move this module after the Conversion.\n\nCheck your agreement! [More in docs](/docs/options#before-or-after-a-conversion)";
 
 interface OptionsPoolSettingsProps {
   module: CanvasModule;
@@ -83,6 +88,7 @@ export function OptionsPoolSettings({
 }: OptionsPoolSettingsProps) {
   const mode = normalizeMode(module);
   const autoTargets = normalizeAutoTargets(module);
+  const isMisplaced = isPoolMisplaced(module, allModules);
 
   const esopPrograms: LineItem[] = Array.isArray(previousModule?.config?.esopPrograms)
     ? (previousModule!.config!.esopPrograms as LineItem[])
@@ -129,7 +135,7 @@ export function OptionsPoolSettings({
     "input-cell field w-20 text-right";
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 min-w-[250px]">
       <span className="sheet-label text-ink-text">ESOP settings</span>
 
       <div className="flex flex-col gap-3">
@@ -163,15 +169,18 @@ export function OptionsPoolSettings({
               );
 
               return (
-                <div key={i} className="sheet-row justify-start gap-2">
+                <div key={i} className="sheet-row gap-2">
                   {/* ESOP program dropdown */}
-                  <Select
-                    value={target.esopProgramId}
-                    onChange={(id) => patchTarget(i, { esopProgramId: id })}
-                    ariaLabel="ESOP program"
-                    align="left"
-                    options={esopPrograms.map((p) => ({ value: p.id, label: p.label, disabled: usedIds.has(p.id) }))}
-                  />
+                  {/* mr-auto: the rest is aligned right, so it lines up whatever the names' lengths */}
+                  <div className="mr-auto flex-shrink-0">
+                    <Select
+                      value={target.esopProgramId}
+                      onChange={(id) => patchTarget(i, { esopProgramId: id })}
+                      ariaLabel="ESOP program"
+                      align="left"
+                      options={esopPrograms.map((p) => ({ value: p.id, label: p.label, disabled: usedIds.has(p.id) }))}
+                    />
+                  </div>
 
                   {/* Target %fd */}
                   <PercentInput
@@ -241,6 +250,14 @@ export function OptionsPoolSettings({
           </div>
         )}
       </div>
+
+      {/* w-0 min-w-full: the text wraps to the settings' width instead of widening them */}
+      {isMisplaced && (
+        <p role="note" className="w-0 min-w-full whitespace-pre-line text-[11px] leading-snug text-ink-muted">
+          <strong className="font-semibold text-[color:var(--status-warn)]">Check the order.</strong>{" "}
+          <GuideText text={PLACEMENT_WARNING} />
+        </p>
+      )}
     </div>
   );
 }
