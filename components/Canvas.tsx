@@ -545,7 +545,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
     });
   }, [registerRevealHandler]);
 
-  const updateFrozenColumn = useCallback((scale = 1) => {
+  const updateFrozenColumn = useCallback((scale: number) => {
     if (!moduleCardRef.current || !canvasContainerRef.current || !overlayRef.current) return;
     const cardRect = moduleCardRef.current.getBoundingClientRect();
     const canvasRect = canvasContainerRef.current.getBoundingClientRect();
@@ -561,9 +561,15 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
     overlayRef.current.style.transform = `scale(${scale})`;
   }, [stopEditingColumn]);
 
+  // Panning and zooming aren't all that moves the real rows: they also move down when a module's
+  // settings get taller. Runs before the browser paints, and once at the start.
   useEffect(() => {
-    updateFrozenColumn();
-  }, [updateFrozenColumn]);
+    if (!modulesRowRef.current || !moduleCardRef.current) return;
+    const observer = new ResizeObserver(() => updateFrozenColumn(scaleRef.current));
+    observer.observe(modulesRowRef.current);
+    observer.observe(moduleCardRef.current);
+    return () => observer.disconnect();
+  }, [updateFrozenColumn, scaleRef]);
 
   // The frozen column sits outside the zoom wrapper, so hand it the wheel and background drags:
   // zooming and panning work the same over it as over the rest of the canvas.
