@@ -188,6 +188,14 @@ function moveModule(modules: CanvasModule[], id: string, toIndex: number): Canva
   return insertModule(without, toIndex > current ? toIndex - 1 : toIndex, mod);
 }
 
+/** Config for a module dropped at `index`. A priced round starts with the decimals of the one before it. */
+function newModuleConfig(modules: CanvasModule[], index: number, type: ModuleTypeId): CanvasModule["config"] {
+  const config = getDefaultConfig(type);
+  if (type !== "priced-round") return config;
+  const shareDecimals = modules.slice(0, index).findLast((m) => m.type === "priced-round")?.config?.shareDecimals;
+  return typeof shareDecimals === "number" ? { ...config, shareDecimals } : config;
+}
+
 const initialModules = createInitialModules();
 const SHARED_FILE_NAME = "shared cap table";
 
@@ -447,7 +455,9 @@ export default function Home() {
         const id = nextId();
         canvasApi.current?.snapshot();
         if (from) canvasApi.current?.land(id, from, { isNew: true });
-        setModules((prev) => insertModule(prev, slotIndex, { id, type: moduleType, config: getDefaultConfig(moduleType) }));
+        setModules((prev) =>
+          insertModule(prev, slotIndex, { id, type: moduleType, config: newModuleConfig(prev, slotIndex, moduleType) })
+        );
         finishDrag();
         return;
       }

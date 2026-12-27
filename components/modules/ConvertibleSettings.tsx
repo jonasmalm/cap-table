@@ -11,6 +11,7 @@ import type { UpdateModuleOptions,
   ConvertibleCalcResults,
 } from "@/types/modules";
 import { MODULE_LABELS } from "@/types/modules";
+import { getPriceDecimals, normalizeConversionConfig } from "./ConversionModule";
 import { normalizeConvertibleConfig } from "./ConvertibleModule";
 import { fmtMoney } from "./PricedRoundModule";
 
@@ -124,17 +125,14 @@ export function ConvertibleSettings({
     ? (connectedConversion.config.conversionResults as Record<string, ConvertibleCalcResults>)[module.id]
     : undefined;
 
-  // Resolve share decimals from the priced round connected via the conversion module.
-  const conversionConnectedRoundId = connectedConversion
-    ? (connectedConversion.config as Record<string, unknown>)?.connectedRoundId as string | null | undefined
-    : null;
-  const connectedRound = conversionConnectedRoundId
-    ? allModules.find((m) => m.id === conversionConnectedRoundId && m.type === "priced-round")
-    : null;
-  const convPriceDecimals: number =
-    typeof (connectedRound?.config as Record<string, unknown> | undefined)?.shareDecimals === "number"
-      ? (connectedRound!.config as Record<string, unknown>).shareDecimals as number
-      : 2;
+  // Show the price with the decimals it is rounded to, else with those of the round it converts in.
+  const conversionConfig = connectedConversion ? normalizeConversionConfig(connectedConversion) : null;
+  const connectedRound = conversionConfig?.conversionSource === "priced-round"
+    ? allModules.find((m) => m.id === conversionConfig.connectedRoundId && m.type === "priced-round")
+    : undefined;
+  const roundDecimals = connectedRound?.config?.shareDecimals;
+  const convPriceDecimals = (conversionConfig && getPriceDecimals(conversionConfig))
+    ?? Math.max(4, typeof roundDecimals === "number" ? roundDecimals : 0);
 
   const isThisConnecting =
     connectingState?.sourceModuleId === module.id &&

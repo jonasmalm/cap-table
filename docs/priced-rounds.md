@@ -66,7 +66,7 @@ Pro-rata lets existing owners invest in the round to keep their share of the com
 Investing exactly 1,000,000 is rarely possible:
 
 - **You can't buy part of a share.** The number of shares is rounded down.
-- **You can't pay 0.123123 per share.** The price is rounded, to two decimals by default. You can change this to 0–4 decimals in the settings.
+- **You can't pay 0.123123 per share.** The price is rounded, to two decimals by default. You can change this to 0–10 decimals in the settings.
 
 So the actual pre-money and investment end up slightly off target. In the 15% example, 1m becomes 999,995.22.
 

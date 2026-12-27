@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { NumberStepper } from "@/components/NumberStepper";
 import { Select } from "@/components/Select";
 import { useEditKeys } from "@/components/useEditKeys";
 import { parseMoney } from "@/lib/parseNumber";
@@ -9,7 +10,7 @@ import type { UpdateModuleOptions,
   ModuleConfig,
   ConversionSource,
 } from "@/types/modules";
-import { normalizeConversionConfig, getConnectedConvertibles, solveManualSharePrice } from "./ConversionModule";
+import { normalizeConversionConfig, getConnectedConvertibles, getPriceDecimals, solveManualSharePrice } from "./ConversionModule";
 import { normalizePrevConfig, fmtMoney } from "./PricedRoundModule";
 
 interface ConversionSettingsProps {
@@ -89,6 +90,7 @@ export function ConversionSettings({
       prevConfig.esopPrograms,
       cfg.manualPreMoney,
       getConnectedConvertibles(module.id, allModules),
+      getPriceDecimals(cfg),
     );
   }
 
@@ -152,7 +154,7 @@ export function ConversionSettings({
                 <div className={rowClass}>
                   <span className={labelClass}>Share price</span>
                   <span className="text-[11px] tabular-nums text-ink-text">
-                    {sharePrice > 0 ? `$${sharePrice.toFixed(2)}` : "—"}
+                    {sharePrice > 0 ? `$${sharePrice.toFixed(4)}` : "—"}
                   </span>
                 </div>
               </div>
@@ -189,6 +191,34 @@ export function ConversionSettings({
             </div>
           )}
 
+          {/* Conversion price rounding */}
+          <div className="flex flex-col">
+            <div className="sheet-row justify-start gap-2">
+              <input
+                type="checkbox"
+                id={`round-price-${module.id}`}
+                checked={cfg.roundConversionPrice}
+                onChange={(e) => patch({ roundConversionPrice: e.target.checked })}
+                onPointerDown={(e) => e.stopPropagation()}
+                className="check"
+              />
+              <label htmlFor={`round-price-${module.id}`} className={labelClass + " cursor-pointer"}>
+                Round the conversion price
+              </label>
+            </div>
+            {cfg.roundConversionPrice && <div className="flex flex-col pl-5">
+              <div className={rowClass}>
+                <span className={labelClass}>Decimals</span>
+                <NumberStepper
+                  value={cfg.conversionPriceDecimals}
+                  onChange={(v) => patch({ conversionPriceDecimals: v })}
+                  min={0}
+                  max={10}
+                  aria-label="Conversion price decimals"
+                />
+              </div>
+            </div>}
+          </div>
         </div>
       </div>
     </div>

@@ -13,6 +13,7 @@ import type { UpdateModuleOptions,
   CapType,
 } from "@/types/modules";
 import { defaultShareholderConfig } from "@/types/modules";
+import { roundTo, wholeShares } from "@/lib/shares";
 
 interface ConversionModuleProps {
   module: CanvasModule;
@@ -29,6 +30,8 @@ export function normalizeConversionConfig(module: CanvasModule): ConversionModul
     conversionSource: c.conversionSource ?? "manual",
     connectedRoundId: typeof c.connectedRoundId === "string" ? c.connectedRoundId : null,
     manualPreMoney: typeof c.manualPreMoney === "number" ? c.manualPreMoney : 10_000_000,
+    roundConversionPrice: c.roundConversionPrice === true,
+    conversionPriceDecimals: typeof c.conversionPriceDecimals === "number" ? c.conversionPriceDecimals : 4,
     conversionResults: (c.conversionResults as Record<string, ConvertibleCalcResults> | undefined) ?? {},
   };
 }
@@ -80,12 +83,10 @@ export function getConnectedConvertibles(
     });
 }
 
-function roundTo(value: number, decimals: number): number {
-  const factor = Math.pow(10, decimals);
-  return Math.round(value * factor) / factor;
+/** Decimals to round conversion prices to, or null to leave them unrounded. */
+export function getPriceDecimals(cfg: ConversionModuleConfig): number | null {
+  return cfg.roundConversionPrice ? cfg.conversionPriceDecimals : null;
 }
-
-const SHARE_DECIMALS = 4;
 
 export interface ConversionCalcResult {
   conversionResults: Record<string, ConvertibleCalcResults>;
@@ -99,8 +100,18 @@ export function computeConversion(
   preConvShareholders: LineItem[],
   preConvEsops: LineItem[],
   sharePrice: number,
-  convertibles: ConvCalcInput[]
+  allConvertibles: ConvCalcInput[],
+  priceDecimals: number | null
 ): ConversionCalcResult {
+  const roundPrice = (price: number) => (priceDecimals === null ? price : roundTo(price, priceDecimals));
+
+  // A deleted shareholder keeps their entry in the convertible (undo needs it), but doesn't convert.
+  const shareholderIds = new Set(preConvShareholders.map((sh) => sh.id));
+  const convertibles = allConvertibles.map((conv) => ({
+    ...conv,
+    investorConfigs: conv.investorConfigs.filter((ic) => shareholderIds.has(ic.id)),
+  }));
+
   const preConvCap = preConvShareholders.reduce((s, i) => s + i.outputTotal, 0)
     + preConvEsops.reduce((s, i) => s + i.outputTotal, 0);
   const preMoneyActual = sharePrice * preConvCap;
@@ -198,20 +209,20 @@ export function computeConversion(
     for (const conv of convertibles) {
       if (isAtCap.get(conv.moduleId)) continue;
 
-      const nonCapPrice = roundTo(Math.max(0, sharePrice * (1 - conv.discount)), SHARE_DECIMALS);
+      const nonCapPrice = roundPrice(Math.max(0, sharePrice * (1 - conv.discount)));
 
       let capPrice: number;
       if (conv.capType === "pre-money" && conv.capValue > 0 && preConvCap > 0) {
-        capPrice = roundTo(conv.capValue / preConvCap, SHARE_DECIMALS);
+        capPrice = roundPrice(conv.capValue / preConvCap);
       } else if (conv.capType === "post-money" && conv.capValue > 0 && postMoneyCap > 0) {
         // Not currently at cap; use previous postMoneyCap as approximation.
-        capPrice = roundTo(conv.capValue / postMoneyCap, SHARE_DECIMALS);
+        capPrice = roundPrice(conv.capValue / postMoneyCap);
       } else {
         capPrice = Infinity;
       }
 
       const floorPrice = conv.hasFloor && conv.floorValue > 0 && preConvCap > 0
-        ? roundTo(conv.floorValue / preConvCap, SHARE_DECIMALS)
+        ? roundPrice(conv.floorValue / preConvCap)
         : 0;
 
       const minCapNonCap = conv.capType === "uncapped" ? nonCapPrice : Math.min(nonCapPrice, isFinite(capPrice) ? capPrice : Infinity);
@@ -219,7 +230,7 @@ export function computeConversion(
 
       if (conversionPrice > 0 && isFinite(conversionPrice)) {
         const amounts = totalConvAmounts.get(conv.moduleId)!;
-        nonAtCapShares += amounts.reduce((s, amt) => s + (amt > 0 ? Math.floor(amt / conversionPrice) : 0), 0);
+        nonAtCapShares += amounts.reduce((s, amt) => s + (amt > 0 ? wholeShares(amt, conversionPrice) : 0), 0);
       }
     }
 
@@ -232,21 +243,21 @@ export function computeConversion(
 
     for (const conv of convertibles) {
       const amounts = totalConvAmounts.get(conv.moduleId)!;
-      const nonCapPrice = roundTo(Math.max(0, sharePrice * (1 - conv.discount)), SHARE_DECIMALS);
+      const nonCapPrice = roundPrice(Math.max(0, sharePrice * (1 - conv.discount)));
       nonCapPriceMap.set(conv.moduleId, nonCapPrice);
 
       let capPrice: number;
       if (conv.capType === "pre-money" && conv.capValue > 0 && preConvCap > 0) {
-        capPrice = roundTo(conv.capValue / preConvCap, SHARE_DECIMALS);
+        capPrice = roundPrice(conv.capValue / preConvCap);
       } else if (conv.capType === "post-money" && conv.capValue > 0 && newPostMoneyCap > 0) {
-        capPrice = roundTo(conv.capValue / newPostMoneyCap, SHARE_DECIMALS);
+        capPrice = roundPrice(conv.capValue / newPostMoneyCap);
       } else {
         capPrice = Infinity;
       }
       capPriceMap.set(conv.moduleId, capPrice);
 
       const floorPrice = conv.hasFloor && conv.floorValue > 0 && preConvCap > 0
-        ? roundTo(conv.floorValue / preConvCap, SHARE_DECIMALS)
+        ? roundPrice(conv.floorValue / preConvCap)
         : 0;
       floorPriceMap.set(conv.moduleId, floorPrice);
 
@@ -262,7 +273,7 @@ export function computeConversion(
       }
 
       conversionPriceMap.set(conv.moduleId, conversionPrice);
-      const investorShares = amounts.map((amt) => amt > 0 ? Math.floor(amt / conversionPrice) : 0);
+      const investorShares = amounts.map((amt) => amt > 0 ? wholeShares(amt, conversionPrice) : 0);
       newSharesMap.set(conv.moduleId, investorShares);
 
       // A post-money SAFE is at cap when its cap price is the binding constraint.
@@ -335,7 +346,7 @@ export function computeConversion(
         ? "Conversion price could not be determined"
         : globalError;
     } else if (conversionType === "non-cap" && nonCapPrice > 0 && sharePrice > 0) {
-      const expected = roundTo(sharePrice * (1 - conv.discount), SHARE_DECIMALS);
+      const expected = roundPrice(sharePrice * (1 - conv.discount));
       if (Math.abs(conversionPrice - expected) > conversionPrice * 0.005 + 0.001) {
         status = "error";
         statusMessage = "Non-cap discount mismatch";
@@ -385,7 +396,8 @@ export function solveManualSharePrice(
   preConvShareholders: LineItem[],
   preConvEsops: LineItem[],
   preMoney: number,
-  convertibles: ConvCalcInput[]
+  convertibles: ConvCalcInput[],
+  priceDecimals: number | null
 ): number {
   const preConvCap = preConvShareholders.reduce((s, i) => s + i.outputTotal, 0)
     + preConvEsops.reduce((s, i) => s + i.outputTotal, 0);
@@ -395,7 +407,7 @@ export function solveManualSharePrice(
   if (convertibles.length === 0) return upper;
 
   const fdValue = (price: number) => {
-    const { newSharesPerShareholder } = computeConversion(preConvShareholders, preConvEsops, price, convertibles);
+    const { newSharesPerShareholder } = computeConversion(preConvShareholders, preConvEsops, price, convertibles, priceDecimals);
     let converted = 0;
     for (const n of newSharesPerShareholder.values()) converted += n;
     return price * (preConvCap + converted);
@@ -438,6 +450,7 @@ export function ConversionModule({
     + prevConfig.esopPrograms.reduce((s, i) => s + i.outputTotal, 0);
 
   const connectedConvertibles = getConnectedConvertibles(module.id, allModules);
+  const priceDecimals = getPriceDecimals(cfg);
 
   let sharePrice = 0;
   if (cfg.conversionSource === "priced-round" && connectedRound) {
@@ -445,10 +458,10 @@ export function ConversionModule({
       ? connectedRound.config.computedSharePrice
       : 0;
   } else if (cfg.conversionSource === "manual" && preConvCap > 0) {
-    sharePrice = solveManualSharePrice(prevConfig.shareholders, prevConfig.esopPrograms, cfg.manualPreMoney, connectedConvertibles);
+    sharePrice = solveManualSharePrice(prevConfig.shareholders, prevConfig.esopPrograms, cfg.manualPreMoney, connectedConvertibles, priceDecimals);
   }
 
-  const calc = computeConversion(prevConfig.shareholders, prevConfig.esopPrograms, sharePrice, connectedConvertibles);
+  const calc = computeConversion(prevConfig.shareholders, prevConfig.esopPrograms, sharePrice, connectedConvertibles, priceDecimals);
 
   // Persist updated line items downstream
   const lastWrittenRef = useRef("");

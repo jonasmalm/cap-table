@@ -61,7 +61,7 @@ export interface PricedRoundConfig extends ModuleLineItemsConfig {
   targetPreMoney: number;
   /** Dilution fraction 0–1 (e.g. 0.20 = 20%). Used when valuationMode is "target-dilution". */
   targetDilution: number;
-  /** Decimal places for share price (0–4). Default 2. */
+  /** Decimal places for share price (0–10). Default 2. */
   shareDecimals: number;
   proRataBase: ProRataBase;
   /** When false, pro-rata and lead flags are ignored and every row is entered manually. */
@@ -164,6 +164,10 @@ export interface ConversionModuleConfig extends ModuleLineItemsConfig {
    * Share price P solves P × (preConversionCap + convertedShares(P)) = manualPreMoney.
    */
   manualPreMoney: number;
+  /** Off by default: conversion prices are used unrounded. */
+  roundConversionPrice: boolean;
+  /** Decimal places for conversion prices (0–10). Used when roundConversionPrice is on. */
+  conversionPriceDecimals: number;
   /** Computed per-convertible results, keyed by convertible module id. Written by this module. */
   conversionResults?: Record<string, ConvertibleCalcResults>;
 }
@@ -290,6 +294,8 @@ export function getDefaultConfig(type: ModuleTypeId): CanvasModule["config"] {
         conversionSource: "manual" as ConversionSource,
         connectedRoundId: null,
         manualPreMoney: 10_000_000,
+        roundConversionPrice: false,
+        conversionPriceDecimals: 4,
         conversionResults: {},
       } as CanvasModule["config"];
     default:
