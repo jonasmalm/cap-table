@@ -147,6 +147,7 @@ function ModuleColumn({
       }}
       data-module-col={module.id}
       data-module-type={module.type}
+      data-connect-target={connectingHighlight ? "" : undefined}
       onClick={connectClick}
       className={`module-col relative flex flex-col flex-shrink-0 ${isHole ? "is-hole" : ""} ${
         connectingHighlight ? "outline outline-2 -outline-offset-2 outline-ink-text cursor-pointer z-10" : ""
@@ -704,6 +705,26 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
       },
       land(moduleId, fromRect, options) {
         landingRef.current = { id: moduleId, rect: fromRect, ...options };
+      },
+      fit(align) {
+        const wrapper = transformRef.current;
+        const row = modulesRowRef.current;
+        const container = canvasContainerRef.current;
+        if (!wrapper || !row || !container) return;
+        const PADDING = 24;
+        const MIN_SCALE = 0.5;
+        const rowRect = row.getBoundingClientRect();
+        const box = container.getBoundingClientRect();
+        const { positionX, positionY, scale } = wrapper.instance.transformState;
+        const contentX = (rowRect.left - box.left - positionX) / scale;
+        const contentY = (rowRect.top - box.top - positionY) / scale;
+        const next = Math.min(
+          1,
+          Math.max(MIN_SCALE, Math.min((box.width - PADDING * 2) / row.offsetWidth, (box.height - PADDING * 2) / row.offsetHeight))
+        );
+        const overflow = Math.max(0, row.offsetWidth * next - (box.width - PADDING * 2));
+        const x = PADDING - contentX * next - (align === "end" ? overflow : 0);
+        wrapper.setTransform(x, PADDING - contentY * next, next, prefersReducedMotion() ? 0 : 350, "easeOut");
       },
     };
     return () => {

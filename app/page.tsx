@@ -35,6 +35,12 @@ import type { PaletteVariant } from "@/components/ModulePalette";
 import { Canvas, DELETE_ZONE_ID } from "@/components/Canvas";
 import { GridNavigationProvider } from "@/contexts/GridNavigationContext";
 import { useUndoableState } from "@/lib/useUndoableState";
+import { recordVisit, shouldShowGuide } from "@/lib/lastVisit";
+import { createExampleModules, fillTour, TOUR_STEPS } from "@/lib/exampleTour";
+import { HelpButton } from "@/components/guide/HelpButton";
+import { QuickstartDialog } from "@/components/guide/QuickstartDialog";
+import { TourOverlay } from "@/components/guide/TourOverlay";
+import { GUIDE_LABELS } from "@/content/guide";
 import { DragLayer, cloneColumn } from "@/components/DragLayer";
 import type { PickupInfo } from "@/components/DragLayer";
 import { DragFeelContext } from "@/contexts/DragFeelContext";
@@ -192,16 +198,17 @@ function stripHash() {
 
 export default function Home() {
   // Undo/redo history is kept in memory only; it is never part of the JSON export.
-  const {
-    state: modules,
-    get: getModules,
-    update: setModules,
-    undo,
-    redo,
-    reset: resetModules,
-    canUndo,
-    canRedo,
-  } = useUndoableState<CanvasModule[]>(initialModules, 50);
+  const main = useUndoableState<CanvasModule[]>(initialModules, 50);
+  const { state: mainModules, get: getModules, reset: resetModules } = main;
+  // The quickstart example has its own table, shown instead of the user's while it runs. Saving,
+  // autosave and session storage only ever see `main`, so the user's work isn't touched.
+  const example = useUndoableState<CanvasModule[]>(initialModules, 50);
+  const { get: getExample, update: updateExample, reset: resetExample } = example;
+  /** Current step of the example, null when it isn't running. */
+  const [tourStep, setTourStep] = useState<number | null>(null);
+  const tourStepRef = useRef<number | null>(null);
+  const touring = tourStep !== null;
+  const { state: modules, undo, redo, canUndo, canRedo } = touring ? example : main;
   // Bumped whenever the view should be re-fitted to the content (e.g. after a load).
   const [viewResetToken, setViewResetToken] = useState(0);
 
@@ -222,6 +229,59 @@ export default function Home() {
   useEffect(() => {
     installMotionVars();
   }, []);
+
+  // ── Quickstart example ──────────────────────────────────────────────────────────────────
+  const fitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const goToStep = useCallback((step: number | null) => {
+    tourStepRef.current = step;
+    setTourStep(step);
+    if (fitTimer.current) clearTimeout(fitTimer.current);
+    if (!step) return;
+    // Once the drop animation has settled, bring the whole table into view (unless the user is
+    // already carrying the next module).
+    fitTimer.current = setTimeout(() => {
+      if (document.querySelector(".drag-overlay")) return;
+      // Where it doesn't all fit (phones): the convertible until it is linked, then the round.
+      canvasApi.current?.fit(step <= 2 ? "start" : "end");
+    }, 800);
+  }, []);
+
+  const startTour = useCallback(() => {
+    // A field mid-edit commits on blur: let it, while its own table is still the active one.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    resetExample(createExampleModules());
+    goToStep(0);
+  }, [resetExample, goToStep]);
+
+  const endTour = useCallback(() => {
+    if (tourStepRef.current !== null) goToStep(null);
+  }, [goToStep]);
+
+  /** Edits to the example. A change that completes the step also fills in the step's numbers. */
+  const updateTour = useCallback<typeof updateExample>(
+    (updater, options) => {
+      const step = tourStepRef.current;
+      let done = false;
+      updateExample((prev) => {
+        const next = updater(prev);
+        done = step !== null && !!TOUR_STEPS[step].isDone?.(prev, next);
+        return done ? fillTour(next, step!) : next;
+      }, options);
+      if (done) goToStep(step! + 1);
+    },
+    [updateExample, goToStep]
+  );
+
+  const doTourStep = useCallback(() => {
+    const step = tourStepRef.current;
+    if (step === null) return;
+    canvasApi.current?.snapshot();
+    updateExample((prev) => fillTour(prev, step));
+    goToStep(step + 1);
+  }, [updateExample, goToStep]);
+
+  const setModules = touring ? updateTour : main.update;
 
   const handleDragPending = useCallback(({ id, offset }: DragPendingEvent) => {
     const key = String(id);
@@ -440,7 +500,7 @@ export default function Home() {
     [setModules]
   );
 
-  const shareholderMod = modules[0];
+  const shareholderMod = mainModules[0];
   const allShLabels = [
     ...((shareholderMod?.config?.shareholders as LineItem[] | undefined) ?? []),
     ...((shareholderMod?.config?.esopPrograms as LineItem[] | undefined) ?? []),
@@ -451,10 +511,10 @@ export default function Home() {
   const fitView = useCallback(() => setViewResetToken((t) => t + 1), []);
   const { notices, notify, dismiss } = useNotices();
   const doc = useDocument({
-    modules,
+    modules: mainModules,
     getModules,
     resetModules,
-    hasHistory: canUndo || canRedo,
+    hasHistory: main.canUndo || main.canRedo,
     saveBlocked: hasDuplicateNames,
     onOpened: fitView,
     notify,
@@ -470,7 +530,16 @@ export default function Home() {
     (err: unknown) => notify({ key: "open-failed", kind: "error", text: `Couldn't open the file: ${(err as Error).message}` }),
     [notify]
   );
-  const { save, open: openDocument, requestReplace } = doc;
+  const { save, open: openDocument, requestReplace: requestReplaceMain } = doc;
+  /** Replaces the user's table, which also ends the example. Cancelling keeps the example open. */
+  const requestReplace = useCallback(
+    (action: () => void) =>
+      requestReplaceMain(() => {
+        endTour();
+        action();
+      }),
+    [requestReplaceMain, endTour]
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const openFile = useCallback(
@@ -514,6 +583,7 @@ export default function Home() {
   // Nothing is persisted until startup has decided what to show (it would overwrite it).
   const [ready, setReady] = useState(false);
   const { restore } = doc;
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const readLink = useCallback(async (): Promise<string | null> => {
     if (!location.hash.startsWith(HASH_PREFIX)) return null;
@@ -556,8 +626,32 @@ export default function Home() {
         restore({ json: last.json, fileName: null, snapshot: serializeModules(initialModules), handle: null });
       }
       setReady(true);
+      if (shouldShowGuide()) setGuideOpen(true);
+      recordVisit();
     })();
   }, [readLink, openDocument, restore]);
+
+  // Coming back to a tab that was left open counts as a visit too.
+  useEffect(() => {
+    if (!ready) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") recordVisit();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [ready]);
+
+  /** The example becomes the user's table: untitled and unsaved. */
+  const keepExample = useCallback(() => {
+    requestReplace(() =>
+      restore({
+        json: serializeModules(getExample()),
+        fileName: null,
+        snapshot: serializeModules(initialModules),
+        handle: null,
+      })
+    );
+  }, [requestReplace, restore, getExample]);
 
   // A different link pasted into this tab's address bar.
   useEffect(() => {
@@ -586,7 +680,7 @@ export default function Home() {
       clearTimeout(t);
       window.removeEventListener("pagehide", persist);
     };
-  }, [ready, modules, persist]);
+  }, [ready, mainModules, persist]);
 
   // ── Copy link: the whole table in the URL hash ──────────────────────────────
   const copyLink = useCallback(async () => {
@@ -630,12 +724,12 @@ export default function Home() {
       // Save page / Open file.
       if (key === "s") {
         e.preventDefault();
-        if (!e.repeat) save();
+        if (!e.repeat && !touring) save();
         return;
       }
       if (key === "o" && !e.shiftKey) {
         e.preventDefault();
-        if (!e.repeat) handleLoad();
+        if (!e.repeat && !touring) handleLoad();
         return;
       }
       const active = document.activeElement;
@@ -656,7 +750,7 @@ export default function Home() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [animatedUndo, animatedRedo, save, handleLoad]);
+  }, [animatedUndo, animatedRedo, save, handleLoad, touring]);
 
   const sensors = useSensors(
     useSensor(TearOffPointerSensor, {
@@ -691,8 +785,9 @@ export default function Home() {
           onLoad={handleLoad}
           onNew={() => setConfirmNew(true)}
           onCopyLink={copyLink}
-          fileName={doc.fileName}
-          saveStatus={doc.status}
+          fileName={touring ? GUIDE_LABELS.example : doc.fileName}
+          saveStatus={touring ? "new" : doc.status}
+          fileActionsDisabled={touring}
           canAutosave={doc.canSaveInPlace}
           autosave={doc.autosave}
           onAutosaveChange={doc.setAutosave}
@@ -703,7 +798,8 @@ export default function Home() {
           canUndo={canUndo}
           canRedo={canRedo}
         />
-        <GridNavigationProvider>
+        {/* Keyed per table, so selection, linking and view position don't carry over. */}
+        <GridNavigationProvider key={touring ? "example" : "main"}>
           <Canvas
             modules={modules}
             onUpdateModule={handleUpdateModule}
@@ -723,6 +819,19 @@ export default function Home() {
           const file = e.target.files?.[0];
           if (file) openFile(file, null);
           e.target.value = "";
+        }}
+      />
+      <HelpButton onQuickstart={() => setGuideOpen(true)} />
+      {tourStep !== null && (
+        <TourOverlay step={tourStep} hidden={carried !== null} onDoIt={doTourStep} onExit={endTour} onKeep={keepExample} />
+      )}
+      <QuickstartDialog
+        open={guideOpen}
+        hasOwnTable={guideOpen && serializeModules(mainModules) !== serializeModules(initialModules)}
+        onClose={() => setGuideOpen(false)}
+        onTryExample={() => {
+          setGuideOpen(false);
+          startTour();
         }}
       />
       <FileDropOverlay onFile={openFile} />

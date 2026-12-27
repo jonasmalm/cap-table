@@ -677,3 +677,23 @@ body {
   background: var(--status-ok);
   box-shadow: 0 0 0 1px var(--ink-text);
 }
+
+/* ── Quickstart example (TourOverlay.tsx) ─────────────────────────────────── */
+.tour-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+  pointer-events: none;
+  border: 2px solid var(--ink-input);
+  animation: tour-pulse 1.4s ease-in-out infinite;
+}
+@keyframes tour-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ink-input) 45%, transparent); }
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--ink-input) 12%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-ring {
+    animation: none;
+  }
+}

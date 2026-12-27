@@ -295,6 +295,7 @@ export function ConvertibleSettings({
                   : "chip-missing"
                 }`}
               aria-label="Connect to Conversion module"
+              data-guide="convertible-link"
             >
               <span aria-hidden className={`chip-dot ${isThisConnecting || connectedConversion ? "chip-dot-on" : ""}`} />
             </button>
