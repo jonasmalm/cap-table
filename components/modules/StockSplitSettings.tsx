@@ -1,12 +1,12 @@
 "use client";
 
-import type { UpdateModuleOptions, CanvasModule, ModuleConfig } from "@/types/modules";
+import type { CanvasModule, ModuleConfig } from "@/types/modules";
 import { NumberStepper } from "@/components/NumberStepper";
 import { normalizeStockSplitConfig } from "./StockSplitModule";
 
 interface StockSplitSettingsProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig) => void;
 }
 
 export function StockSplitSettings({ module, onUpdate }: StockSplitSettingsProps) {

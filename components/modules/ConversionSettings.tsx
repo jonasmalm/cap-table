@@ -5,7 +5,7 @@ import { NumberStepper } from "@/components/NumberStepper";
 import { Select } from "@/components/Select";
 import { useEditKeys } from "@/components/useEditKeys";
 import { parseMoney } from "@/lib/parseNumber";
-import type { UpdateModuleOptions,
+import type {
   CanvasModule,
   ModuleConfig,
   ConversionSource,
@@ -15,7 +15,7 @@ import { normalizePrevConfig, fmtMoney } from "./PricedRoundModule";
 
 interface ConversionSettingsProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
   onStartConnecting: (sourceModuleId: string, autoTargetIndex: number, sourceType?: "options-pool" | "convertible" | "conversion") => void;

@@ -2,17 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+const identity = <T,>(value: T) => value;
+
 /**
  * State with an in-memory undo/redo history (not persisted anywhere).
  *
- * Only human edits are recorded. Pass `{ record: false }` for values the app derives itself
- * (recalculations): they change the current state but never touch the undo/redo stacks.
+ * `normalize` runs on every new state (not on `initial`), to fill in values the app derives itself.
+ * They are stored together with the edit that caused them, so undo and redo restore both. It must be
+ * a stable function, and return its own output unchanged.
  *
  * One undo step is one user action: updates made synchronously in the same event (e.g. a
  * Delete that clears cells in several modules) fold into one step, and so do all updates made
  * while the same input element stays focused (typing a name is one step).
  */
-export function useUndoableState<T>(initial: T, limit = 50) {
+export function useUndoableState<T>(initial: T, limit = 50, normalize: (state: T) => T = identity) {
   const [state, setState] = useState<T>(initial);
   const stateRef = useRef<T>(initial);
   const pastRef = useRef<T[]>([]);
@@ -40,16 +43,13 @@ export function useUndoableState<T>(initial: T, limit = 50) {
   }, []);
 
   const update = useCallback(
-    (updater: (prev: T) => T, options?: { record?: boolean }) => {
+    (updater: (prev: T) => T) => {
       const prev = stateRef.current;
-      const next = updater(prev);
+      const updated = updater(prev);
+      if (updated === prev) return;
+      const next = normalize(updated);
       // Inputs often re-submit an unchanged value on blur: don't let that become an undo step
-      if (next === prev || JSON.stringify(next) === JSON.stringify(prev)) return;
-
-      if (options?.record === false) {
-        commit(next);
-        return;
-      }
+      if (JSON.stringify(next) === JSON.stringify(prev)) return;
 
       const active = typeof document !== "undefined" ? document.activeElement : null;
       const focusedInput =
@@ -68,7 +68,7 @@ export function useUndoableState<T>(initial: T, limit = 50) {
       }
       commit(next);
     },
-    [limit, commit, syncHistory]
+    [limit, normalize, commit, syncHistory]
   );
 
   const undo = useCallback(() => {
@@ -93,9 +93,9 @@ export function useUndoableState<T>(initial: T, limit = 50) {
     pastRef.current = [];
     futureRef.current = [];
     lastRecordElRef.current = null;
-    commit(next);
+    commit(normalize(next));
     syncHistory();
-  }, [commit, syncHistory]);
+  }, [normalize, commit, syncHistory]);
 
   /** Latest state, including updates made earlier in the same event (before React re-renders). */
   const get = useCallback(() => stateRef.current, []);

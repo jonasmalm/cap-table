@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Select } from "@/components/Select";
 import { useEditKeys } from "@/components/useEditKeys";
 import { parseMoney, parsePercent } from "@/lib/parseNumber";
-import type { UpdateModuleOptions,
+import type {
   CanvasModule,
   ModuleConfig,
   CapType,
@@ -17,7 +17,7 @@ import { fmtMoney } from "./PricedRoundModule";
 
 interface ConvertibleSettingsProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig) => void;
   allModules: CanvasModule[];
   onStartConnecting: (sourceModuleId: string, autoTargetIndex: number, sourceType?: "options-pool" | "convertible") => void;
   connectingState: { sourceModuleId: string; sourceType: string; autoTargetIndex: number } | null;

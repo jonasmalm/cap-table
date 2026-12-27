@@ -4,7 +4,7 @@ import { useState, useCallback } from "react";
 import { Select } from "@/components/Select";
 import { useEditKeys } from "@/components/useEditKeys";
 import { parsePercent } from "@/lib/parseNumber";
-import type { UpdateModuleOptions,
+import type {
   CanvasModule,
   ModuleConfig,
   LineItem,
@@ -15,7 +15,7 @@ import { MODULE_LABELS } from "@/types/modules";
 
 interface OptionsPoolSettingsProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
   allModules: CanvasModule[];
   onStartConnecting: (sourceModuleId: string, autoTargetIndex: number, sourceType?: "options-pool" | "convertible") => void;

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
-import type { UpdateModuleOptions,
+import { useState, useEffect, useEffectEvent } from "react";
+import type {
   CanvasModule,
   LineItem,
   ModuleLineItemsConfig,
@@ -18,7 +18,7 @@ import { roundTo, wholeShares } from "@/lib/shares";
 
 interface PricedRoundModuleProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
   columnOffset?: number;
@@ -54,6 +54,7 @@ export function normalizePricedConfig(module: CanvasModule): PricedRoundConfig {
     targetRoundSize: c.targetRoundSize ?? 1_000_000,
     rowConfigs,
     computedSharePrice: typeof c.computedSharePrice === "number" ? c.computedSharePrice : undefined,
+    unsolved: c.unsolved === true ? true : undefined,
   };
 }
 
@@ -282,6 +283,9 @@ function CurrencyInput({
   );
 }
 
+const UNSOLVED_MESSAGE =
+  "No share price works for this round. The convertibles and option pools take up too much of the valuation.";
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function PricedRoundModule({ module, onUpdate, previousModule, allModules, columnOffset = 0 }: PricedRoundModuleProps) {
@@ -289,43 +293,20 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
   const cfg = normalizePricedConfig(module);
   const calc = computePricedRound(prevConfig.shareholders, prevConfig.esopPrograms, cfg);
 
-  const lastWrittenRef = useRef("");
-  useEffect(() => {
-    if (!previousModule) return;
-    const shareholders: LineItem[] = calc.rows.map((r) => ({
-      id: r.id, type: "shares" as const, label: r.label,
-      inputTotal: r.inputTotal, change: r.newShares, outputTotal: r.outputTotal,
-    }));
-    const esopPrograms: LineItem[] = calc.esopRows.map((r) => ({
-      id: r.id, type: "esop" as const, label: r.label,
-      inputTotal: r.inputTotal, change: 0, outputTotal: r.outputTotal,
-    }));
-    const computedSharePrice = calc.sharePrice;
-    const payload = JSON.stringify({ shareholders, esopPrograms, computedSharePrice });
-    if (payload === lastWrittenRef.current) return;
-    lastWrittenRef.current = payload;
-    onUpdate(module.id, { ...cfg, shareholders, esopPrograms, computedSharePrice }, { derived: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previousModule?.config, module.config, module.id, onUpdate]);
-
-  const updateRowConfig = useCallback(
-    (id: string, patch: Partial<PricedRoundRowConfig>) => {
-      const existing = cfg.rowConfigs.find((r) => r.id === id) ?? defaultRowConfig(id);
-      const updated = { ...existing, ...patch };
-      const next = cfg.rowConfigs.some((r) => r.id === id)
-        ? cfg.rowConfigs.map((r) => (r.id === id ? updated : r))
-        : [...cfg.rowConfigs, updated];
-      onUpdate(module.id, { ...cfg, rowConfigs: next });
-    },
-    [module.id, cfg, onUpdate]
-  );
+  const updateRowConfig = (id: string, patch: Partial<PricedRoundRowConfig>) => {
+    const existing = cfg.rowConfigs.find((r) => r.id === id) ?? defaultRowConfig(id);
+    const updated = { ...existing, ...patch };
+    const next = cfg.rowConfigs.some((r) => r.id === id)
+      ? cfg.rowConfigs.map((r) => (r.id === id ? updated : r))
+      : [...cfg.rowConfigs, updated];
+    onUpdate(module.id, { ...cfg, rowConfigs: next });
+  };
 
   const totalNewSharesNfd = calc.rows.reduce((s, r) => s + r.newShares, 0);
   const totalActualNfd = calc.rows.reduce((s, r) => s + r.actualInvestment, 0);
 
   const { registerPasteHandler, registerClearHandler } = useGridNavigation();
-  const pasteHandlerFnRef = useRef<PasteHandler>(() => {});
-  pasteHandlerFnRef.current = (paste) => {
+  const onPaste = useEffectEvent<PasteHandler>((paste) => {
     const pastedCol = columnOffset - paste.col;
     const targets = pasteTargets(paste, calc.rows.length).filter(
       (t) => t.kind === "shares" && t.line[pastedCol] !== undefined
@@ -349,15 +330,14 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
     if (shareholderModule && baseShareholders.length > baseCount) {
       onUpdate(SHAREHOLDER_MODULE_ID, { ...shareholderModule.config, shareholders: baseShareholders });
     }
-    // Only the edited field: the line items may have a newer derived update waiting
+    // Only the edited field: adding base rows above has just recalculated the rest
     onUpdate(module.id, { rowConfigs: newRowConfigs });
-  };
+  });
   useEffect(() => {
-    return registerPasteHandler((paste) => pasteHandlerFnRef.current(paste));
+    return registerPasteHandler((paste) => onPaste(paste));
   }, [registerPasteHandler]);
 
-  const clearHandlerFnRef = useRef<ClearHandler>(() => {});
-  clearHandlerFnRef.current = (cells) => {
+  const onClear = useEffectEvent<ClearHandler>((cells) => {
     const clearIds = new Set<string>();
     for (const { col, row } of cells) {
       if (col !== columnOffset) continue;
@@ -367,9 +347,9 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
     if (clearIds.size === 0) return;
     const next = cfg.rowConfigs.map((rc) => (clearIds.has(rc.id) ? { ...rc, targetInvestment: 0 } : rc));
     onUpdate(module.id, { ...cfg, rowConfigs: next });
-  };
+  });
   useEffect(() => {
-    return registerClearHandler((cells) => clearHandlerFnRef.current(cells));
+    return registerClearHandler((cells) => onClear(cells));
   }, [registerClearHandler]);
 
   const inputCellClass =
@@ -380,7 +360,7 @@ export function PricedRoundModule({ module, onUpdate, previousModule, allModules
   const checkboxCols = (showProRataCol ? 1 : 0) + (showLeadCol ? 1 : 0);
   // With no checkbox columns, Target investment is the first column and needs the left inset.
   const firstColPad = checkboxCols === 0 ? "pl-4" : "";
-  const banner = calc.proRataError ?? calc.proRataWarning;
+  const banner = calc.proRataError ?? (cfg.unsolved ? UNSOLVED_MESSAGE : calc.proRataWarning);
   const checkboxClass = "check";
 
   return (

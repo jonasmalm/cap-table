@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { UpdateModuleOptions,
+import { useEffect, useEffectEvent, useState } from "react";
+import type {
   CanvasModule,
   LineItem,
   ModuleLineItemsConfig,
@@ -17,7 +17,7 @@ import { parseShares } from "@/lib/parseNumber";
 
 interface OptionsPoolModuleProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
+  onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
   columnOffset?: number;
@@ -33,7 +33,7 @@ function normalizeConfig(module: CanvasModule | null | undefined): ModuleLineIte
 }
 
 /** Pass-through: inputTotal = prev.outputTotal, change = 0, outputTotal = inputTotal. */
-function passThroughLineItems(items: LineItem[]): LineItem[] {
+export function passThroughLineItems(items: LineItem[]): LineItem[] {
   return items.map((item) => {
     const inputTotal = item.outputTotal;
     const change = 0;
@@ -43,7 +43,7 @@ function passThroughLineItems(items: LineItem[]): LineItem[] {
 }
 
 /** Merge previous ESOPs with our stored config: we only modify change; inputTotal = prev.outputTotal, outputTotal = inputTotal + change. */
-function mergeEsopLineItems(
+export function mergeEsopLineItems(
   previousEsops: LineItem[],
   ourEsopConfig: LineItem[]
 ): LineItem[] {
@@ -60,7 +60,7 @@ function mergeEsopLineItems(
  * Resolve the data source for a module: if it's a Totals module (which doesn't
  * persist line items), walk back to find the last non-Totals module upstream.
  */
-function resolveDataSource(moduleId: string, allModules: CanvasModule[]): CanvasModule | null {
+export function resolveDataSource(moduleId: string, allModules: CanvasModule[]): CanvasModule | null {
   const idx = allModules.findIndex((m) => m.id === moduleId);
   if (idx === -1) return null;
   if (allModules[idx].type !== "totals") return allModules[idx];
@@ -105,7 +105,7 @@ function splitProductBetween(
  *
  * rawChange = round(E_new / splitProduct) - inputTotal
  */
-function computeRawAutoChange(
+export function computeRawAutoChange(
   target: OptionsPoolAutoTarget,
   esopPrograms: LineItem[],
   allModules: CanvasModule[],
@@ -198,61 +198,22 @@ export function OptionsPoolModule({
   const sumChangeNfd = shareholders.reduce((s, i) => s + i.change, 0);
   const sumChangeFd = sumChangeNfd + esopPrograms.reduce((s, i) => s + i.change, 0);
 
-  const updateEsopChange = useCallback(
-    (index: number, change: number) => {
-      const item = esopPrograms[index];
-      if (!item) return;
-      const updated: LineItem = {
-        ...item,
-        change,
-        outputTotal: item.inputTotal + change,
-      };
-      const next = esopPrograms.map((e, i) => (i === index ? updated : e));
-      onUpdate(module.id, { shareholders, esopPrograms: next });
-    },
-    [module.id, shareholders, esopPrograms, onUpdate]
-  );
-
-  /** Persist full derived state so downstream modules (e.g. Totals) can read shareholders + esopPrograms.
-   *  Sync when we have derived data and the effect runs (initial load or when previous module's config changed). */
-  useEffect(() => {
-    if (!previousModule) return;
-    const hasDerivedData = shareholders.length > 0 || esopPrograms.length > 0;
-    if (hasDerivedData) {
-      onUpdate(module.id, { shareholders, esopPrograms }, { derived: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previousModule?.id, previousModule?.config, module.id, onUpdate]);
-
-  /** Automatic mode: recalculate ESOP changes when connected module's state changes. */
-  useEffect(() => {
-    if (mode !== "automatic" || autoTargets.length === 0 || allModules.length === 0) return;
-
-    let changed = false;
-    const nextEsops = esopPrograms.map((row) => {
-      const target = autoTargets.find((t) => t.esopProgramId === row.id);
-      if (!target) return row;
-      const rawChange = computeRawAutoChange(target, esopPrograms, allModules, module.id);
-      if (rawChange === null) return row;
-      // Clamp to 0 — we can't remove previously issued shares
-      const clampedChange = Math.max(0, rawChange);
-      if (clampedChange === row.change) return row;
-      changed = true;
-      return { ...row, change: clampedChange, outputTotal: row.inputTotal + clampedChange };
-    });
-
-    if (changed) {
-      onUpdate(module.id, { shareholders, esopPrograms: nextEsops }, { derived: true });
-    }
-    // Re-run when allModules changes (connected module outputs update)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, allModules, module.id]);
+  const updateEsopChange = (index: number, change: number) => {
+    const item = esopPrograms[index];
+    if (!item) return;
+    const updated: LineItem = {
+      ...item,
+      change,
+      outputTotal: item.inputTotal + change,
+    };
+    const next = esopPrograms.map((e, i) => (i === index ? updated : e));
+    onUpdate(module.id, { shareholders, esopPrograms: next });
+  };
 
   const isAutomatic = mode === "automatic";
 
   const { registerPasteHandler, registerClearHandler } = useGridNavigation();
-  const pasteHandlerFnRef = useRef<PasteHandler>(() => {});
-  pasteHandlerFnRef.current = (paste) => {
+  const onPaste = useEffectEvent<PasteHandler>((paste) => {
     const pastedCol = columnOffset - paste.col;
     const targets = pasteTargets(paste, shareholders.length).filter(
       (t) => t.kind === "esop" && t.line[pastedCol] !== undefined
@@ -277,15 +238,14 @@ export function OptionsPoolModule({
     if (shareholderModule && baseEsops.length > baseCount) {
       onUpdate(SHAREHOLDER_MODULE_ID, { ...shareholderModule.config, esopPrograms: baseEsops });
     }
-    // Not the shareholders: they may have a newer derived update waiting
+    // Only the edited field: adding base rows above has just recalculated the rest
     onUpdate(module.id, { esopPrograms: newOurEsops });
-  };
+  });
   useEffect(() => {
-    return registerPasteHandler((paste) => pasteHandlerFnRef.current(paste));
+    return registerPasteHandler((paste) => onPaste(paste));
   }, [registerPasteHandler]);
 
-  const clearHandlerFnRef = useRef<ClearHandler>(() => {});
-  clearHandlerFnRef.current = (cells) => {
+  const onClear = useEffectEvent<ClearHandler>((cells) => {
     const next = [...esopPrograms];
     let changed = false;
     for (const { col, row } of cells) {
@@ -296,9 +256,9 @@ export function OptionsPoolModule({
       changed = true;
     }
     if (changed) onUpdate(module.id, { shareholders, esopPrograms: next });
-  };
+  });
   useEffect(() => {
-    return registerClearHandler((cells) => clearHandlerFnRef.current(cells));
+    return registerClearHandler((cells) => onClear(cells));
   }, [registerClearHandler]);
 
   return (

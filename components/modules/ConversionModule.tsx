@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import type { UpdateModuleOptions,
+import type {
   CanvasModule,
   LineItem,
-  ModuleConfig,
   ConversionModuleConfig,
   ConvertibleConfig,
   ConvertibleInvestorConfig,
@@ -17,7 +15,6 @@ import { roundTo, wholeShares } from "@/lib/shares";
 
 interface ConversionModuleProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
 }
@@ -434,7 +431,6 @@ function pct(value: number, total: number): string {
 
 export function ConversionModule({
   module,
-  onUpdate,
   previousModule,
   allModules = [],
 }: ConversionModuleProps) {
@@ -462,29 +458,6 @@ export function ConversionModule({
   }
 
   const calc = computeConversion(prevConfig.shareholders, prevConfig.esopPrograms, sharePrice, connectedConvertibles, priceDecimals);
-
-  // Persist updated line items downstream
-  const lastWrittenRef = useRef("");
-  useEffect(() => {
-    if (!previousModule) return;
-    const shareholders: LineItem[] = prevConfig.shareholders.map((sh) => {
-      const convNew = calc.newSharesPerShareholder.get(sh.id) ?? 0;
-      return {
-        id: sh.id, type: "shares" as const, label: sh.label,
-        inputTotal: sh.outputTotal, change: convNew, outputTotal: sh.outputTotal + convNew,
-      };
-    });
-    const esopPrograms: LineItem[] = prevConfig.esopPrograms.map((ep) => ({
-      id: ep.id, type: "esop" as const, label: ep.label,
-      inputTotal: ep.outputTotal, change: 0, outputTotal: ep.outputTotal,
-    }));
-    const conversionResults = calc.conversionResults;
-    const payload = JSON.stringify({ shareholders, esopPrograms, conversionResults });
-    if (payload === lastWrittenRef.current) return;
-    lastWrittenRef.current = payload;
-    onUpdate(module.id, { ...cfg, shareholders, esopPrograms, conversionResults }, { derived: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previousModule?.config, module.config, allModules, module.id, onUpdate]);
 
   // Display totals including conversion
   const rows = prevConfig.shareholders.map((sh) => {

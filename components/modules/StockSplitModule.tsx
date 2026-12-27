@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import type { UpdateModuleOptions, CanvasModule, LineItem, ModuleLineItemsConfig, ModuleConfig, StockSplitConfig } from "@/types/modules";
+import type { CanvasModule, LineItem, ModuleLineItemsConfig, StockSplitConfig } from "@/types/modules";
 import { defaultShareholderConfig } from "@/types/modules";
 
 interface StockSplitModuleProps {
   module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig, options?: UpdateModuleOptions) => void;
   previousModule?: CanvasModule | null;
 }
 
@@ -28,7 +26,7 @@ export function normalizeStockSplitConfig(module: CanvasModule): StockSplitConfi
   };
 }
 
-function applySplit(items: LineItem[], ratio: number): LineItem[] {
+export function applySplit(items: LineItem[], ratio: number): LineItem[] {
   return items.map((item) => {
     const inputTotal = item.outputTotal;
     const change = inputTotal * (ratio - 1);
@@ -36,7 +34,7 @@ function applySplit(items: LineItem[], ratio: number): LineItem[] {
   });
 }
 
-export function StockSplitModule({ module, onUpdate, previousModule }: StockSplitModuleProps) {
+export function StockSplitModule({ module, previousModule }: StockSplitModuleProps) {
   const prevConfig = normalizePrevConfig(previousModule ?? null);
   const cfg = normalizeStockSplitConfig(module);
 
@@ -50,17 +48,6 @@ export function StockSplitModule({ module, onUpdate, previousModule }: StockSpli
   const esopBefore = prevConfig.esopPrograms.reduce((s, i) => s + i.outputTotal, 0);
   const esopChange = esopPrograms.reduce((s, i) => s + i.change, 0);
   const esopAfter = esopPrograms.reduce((s, i) => s + i.outputTotal, 0);
-
-  // Persist derived line items downstream
-  const lastWrittenRef = useRef("");
-  useEffect(() => {
-    if (!previousModule) return;
-    const payload = JSON.stringify({ shareholders, esopPrograms });
-    if (payload === lastWrittenRef.current) return;
-    lastWrittenRef.current = payload;
-    onUpdate(module.id, { ...cfg, shareholders, esopPrograms }, { derived: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previousModule?.config, module.config, module.id, onUpdate]);
 
   return (
     <div className="border-0 bg-transparent p-0 min-w-[320px]">
