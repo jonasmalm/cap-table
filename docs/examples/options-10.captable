@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "type": "shareholder",
+      "inputs": {
+        "shares": {
+          "Founders": 900000,
+          "VC": 0
+        },
+        "options": {
+          "ESOP": 100000
+        }
+      }
+    },
+    {
+      "type": "options-pool",
+      "settings": {
+        "mode": "automatic",
+        "autoTargets": [
+          {
+            "esopLabel": "ESOP",
+            "targetFdPct": 0.1,
+            "connectedModuleIndex": 2
+          }
+        ]
+      }
+    },
+    {
+      "type": "priced-round",
+      "settings": {
+        "valuationMode": "target-pre-money",
+        "targetPreMoney": 5000000,
+        "targetDilution": 0.2,
+        "shareDecimals": 2,
+        "proRataBase": "non-fully-diluted",
+        "proRataEnabled": false,
+        "proRataMode": "target-size",
+        "targetRoundSize": 1000000
+      },
+      "inputs": {
+        "rows": {
+          "VC": {
+            "proRata": false,
+            "lead": false,
+            "targetInvestment": 1000000
+          }
+        }
+      }
+    },
+    {
+      "type": "totals"
+    }
+  ]
+}

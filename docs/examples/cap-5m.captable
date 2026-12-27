@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "type": "shareholder",
+      "inputs": {
+        "shares": {
+          "Founders": 900000,
+          "Angel": 0,
+          "VC": 0
+        },
+        "options": {
+          "ESOP": 100000
+        }
+      }
+    },
+    {
+      "type": "convertible",
+      "settings": {
+        "capType": "post-money",
+        "capValue": 5000000,
+        "discount": 0.2,
+        "hasInterest": false,
+        "interestRate": 0.05,
+        "daysToConversion": 365,
+        "hasFloor": false,
+        "floorValue": 0,
+        "connectedConversionIndex": 2
+      },
+      "inputs": {
+        "investors": {
+          "Angel": 1000000
+        }
+      }
+    },
+    {
+      "type": "conversion",
+      "settings": {
+        "conversionSource": "priced-round",
+        "connectedRoundIndex": 3,
+        "manualPreMoney": 8000000
+      }
+    },
+    {
+      "type": "priced-round",
+      "settings": {
+        "valuationMode": "target-pre-money",
+        "targetPreMoney": 8000000,
+        "targetDilution": 0.2,
+        "shareDecimals": 2,
+        "proRataBase": "non-fully-diluted",
+        "proRataEnabled": false,
+        "proRataMode": "target-size",
+        "targetRoundSize": 1000000
+      },
+      "inputs": {
+        "rows": {
+          "VC": {
+            "proRata": false,
+            "lead": false,
+            "targetInvestment": 2000000
+          }
+        }
+      }
+    },
+    {
+      "type": "totals"
+    }
+  ]
+}

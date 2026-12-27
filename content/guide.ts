@@ -1,7 +1,7 @@
 /**
  * All text in the quickstart guide and the example. Edit freely: no layout code here.
  *
- * Formatting: **bold**, [link text](https://url) and {mod} (shown as Ctrl, or ⌘ on a Mac).
+ * Formatting: **bold**, [link text](url) and {mod} (shown as Ctrl, or ⌘ on a Mac).
  */
 
 /** `only` limits a line to computers or to touch devices (phones and tablets). */
@@ -63,7 +63,7 @@ export const GUIDE_PAGES: GuidePage[] = [
       ["Edit / Stop editing", "Enter / Esc"],
       ["Clear cells", "Delete"],
     ],
-    footer: "How the calculations work will be covered in the docs. Coming soon.",
+    footer: "How the calculations work is explained in the [docs](/docs).",
   },
 ];
 
@@ -86,7 +86,6 @@ export const GUIDE_LABELS = {
   help: "Help",
   quickstart: "Quickstart",
   docs: "Docs",
-  docsSoon: "Soon",
   back: "Back",
   next: "Next",
   skip: "Skip",

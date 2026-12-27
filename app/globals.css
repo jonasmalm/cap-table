@@ -57,6 +57,16 @@
   --mod-pool-text: var(--mod-pool);
   --mod-split-text: var(--mod-split);
   --mod-error-text: var(--mod-error);
+
+  /* Terms in the docs' calculations (components/Formula.tsx) */
+  --term-blue: #4fb3d9;
+  --term-lime: #d9ed92;
+  --term-amber: #f2b84b;
+  --term-teal: #52b69a;
+  --term-coral: #f08a80;
+  --term-violet: #b9a2f5;
+  --term-pink: #f09ac6;
+  --term-plain: var(--ink-input);
 }
 
 [data-theme="light"] {
@@ -78,6 +88,14 @@
   --ink-on-text: #ffffff;
 
   --shadow-k: 0.3;
+
+  --term-blue: #126f8b;
+  --term-lime: #5f6d14;
+  --term-amber: #965700;
+  --term-teal: #1f7560;
+  --term-coral: #b8433a;
+  --term-violet: #6a4bc4;
+  --term-pink: #a83a78;
 
   /* The light accents are darkened when used as text so they stay readable on white. */
   --mod-convertible-text: color-mix(in srgb, var(--mod-convertible) 50%, #000);
@@ -712,5 +730,141 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .tour-ring {
     animation: none;
+  }
+}
+
+/* ── Docs (app/docs) ───────────────────────────────────────────────────────
+   Styles the HTML rendered from docs/*.md. */
+.docs {
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--ink-text);
+}
+.docs > * + * {
+  margin-top: 14px;
+}
+.docs h1,
+.docs h2,
+.docs h3 {
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink-input);
+  scroll-margin-top: 20px;
+}
+.docs h1 {
+  font-size: 28px;
+}
+.docs h2 {
+  margin-top: 44px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ink-line);
+  font-size: 20px;
+}
+.docs h3 {
+  margin-top: 30px;
+  font-size: 16px;
+}
+.docs strong {
+  font-weight: 650;
+  color: var(--ink-input);
+}
+.docs a {
+  color: var(--ink-input);
+  text-decoration: underline;
+  text-decoration-color: var(--ink-muted);
+  text-underline-offset: 3px;
+}
+.docs a:hover {
+  text-decoration-color: currentColor;
+}
+.docs ul,
+.docs ol {
+  padding-left: 20px;
+  list-style: disc;
+}
+.docs ol {
+  list-style: decimal;
+}
+.docs li + li,
+.docs li > ul {
+  margin-top: 5px;
+}
+.docs li::marker {
+  color: var(--ink-muted);
+}
+.docs blockquote {
+  padding-left: 14px;
+  border-left: 2px solid var(--ink-dim);
+}
+.docs code {
+  font-family: var(--font-azeret), ui-monospace, monospace;
+  font-size: 0.86em;
+}
+.docs pre {
+  padding: 14px 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--ink-raise);
+  border: 1px solid var(--ink-line);
+}
+/* Calculations (components/Formula.tsx). Wrapped lines are indented under the first. */
+.docs .formula {
+  margin-block: 20px;
+  border-left: 3px solid var(--mod-pool);
+  line-height: 1.9;
+}
+.formula-line {
+  display: block;
+  padding-left: 2em;
+  text-indent: -2em;
+}
+.formula-step {
+  padding-left: 4em;
+}
+/* A new calculation after a worked-out one. */
+.formula-step + .formula-line:not(.formula-step) {
+  margin-top: 10px;
+}
+.formula-name,
+.formula-num {
+  color: var(--ink-input);
+}
+.formula-result,
+.formula-fn {
+  font-weight: 700;
+  color: var(--ink-input);
+}
+.formula-op {
+  color: var(--ink-soft);
+}
+.formula-punct,
+.formula-comment {
+  color: var(--ink-muted);
+}
+.docs-table {
+  overflow-x: auto;
+}
+.docs-table table {
+  width: 100%;
+  border-top: 2px solid var(--ink-text);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.docs-table th,
+.docs-table td {
+  padding: 7px 16px 7px 0;
+  border-bottom: 1px solid var(--ink-line);
+  text-align: left;
+  vertical-align: top;
+}
+.docs-table th {
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+@media (min-width: 640px) {
+  .docs-table td:first-child {
+    white-space: nowrap;
   }
 }

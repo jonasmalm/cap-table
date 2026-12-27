@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "type": "shareholder",
+      "inputs": {
+        "shares": {
+          "Founders": 900000,
+          "Investor 1": 0,
+          "Investor 2": 0,
+          "VC": 0
+        },
+        "options": {
+          "ESOP": 100000
+        }
+      }
+    },
+    {
+      "type": "convertible",
+      "settings": {
+        "capType": "pre-money",
+        "capValue": 5000000,
+        "discount": 0,
+        "hasInterest": false,
+        "interestRate": 0.05,
+        "daysToConversion": 365,
+        "hasFloor": false,
+        "floorValue": 0,
+        "connectedConversionIndex": 3
+      },
+      "inputs": {
+        "investors": {
+          "Investor 1": 250000
+        }
+      }
+    },
+    {
+      "type": "convertible",
+      "settings": {
+        "capType": "pre-money",
+        "capValue": 5000000,
+        "discount": 0,
+        "hasInterest": false,
+        "interestRate": 0.05,
+        "daysToConversion": 365,
+        "hasFloor": false,
+        "floorValue": 0,
+        "connectedConversionIndex": 3
+      },
+      "inputs": {
+        "investors": {
+          "Investor 2": 250000
+        }
+      }
+    },
+    {
+      "type": "conversion",
+      "settings": {
+        "conversionSource": "priced-round",
+        "connectedRoundIndex": 4,
+        "manualPreMoney": 8000000
+      }
+    },
+    {
+      "type": "priced-round",
+      "settings": {
+        "valuationMode": "target-pre-money",
+        "targetPreMoney": 8000000,
+        "targetDilution": 0.2,
+        "shareDecimals": 2,
+        "proRataBase": "non-fully-diluted",
+        "proRataEnabled": false,
+        "proRataMode": "target-size",
+        "targetRoundSize": 1000000
+      },
+      "inputs": {
+        "rows": {
+          "VC": {
+            "proRata": false,
+            "lead": false,
+            "targetInvestment": 2000000
+          }
+        }
+      }
+    },
+    {
+      "type": "totals"
+    }
+  ]
+}
