@@ -55,7 +55,7 @@ The docs explain the modules and the calculations. They are the markdown files i
 
 ## Agent skill
 
-Agents can make and edit cap tables with a skill: `npx skills add captable.malm.foo`. They find it through `/llms.txt` and `/.well-known/agent-skills/index.json`.
+Agents can make and edit cap tables with a skill: `npx skills add captable.malm.foo`. For apps where you upload a skill, such as Claude Desktop, there is a zip at `/.well-known/agent-skills/cap-table.zip`. Agents find the skill through `/llms.txt` and `/.well-known/agent-skills/index.json`.
 
 `npm run build:skill` builds it into `public/` (not committed). `npm run dev` and `npm run build` do this first.
 

@@ -12,6 +12,8 @@ Install the skill:
 npx skills add captable.malm.foo
 ```
 
+In Claude Desktop or on claude.ai, the user can upload [cap-table.zip](.well-known/agent-skills/cap-table.zip) under Customize → Skills. Code execution must be on.
+
 Or use it without installing: read SKILL.md, then download the script into a new folder and run it.
 
 ```bash
@@ -30,6 +32,7 @@ A link holds the whole table after `#d=`. Give it only to the user, and don't fe
 - [captable.mjs](.well-known/agent-skills/cap-table/scripts/captable.mjs): The script
 - [schema.json](.well-known/agent-skills/cap-table/references/schema.json): JSON Schema of the .captable format
 - [cap-table.tar.gz](.well-known/agent-skills/cap-table.tar.gz): The whole skill
+- [cap-table.zip](.well-known/agent-skills/cap-table.zip): The whole skill, for uploading by hand
 
 ## Docs
 
