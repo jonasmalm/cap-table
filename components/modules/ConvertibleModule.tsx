@@ -15,6 +15,7 @@ import { fmtMoney } from "./PricedRoundModule";
 import { GridCell } from "@/components/GridCell";
 import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
 import { findOrAddBaseRow, pasteTargets } from "@/lib/gridPaste";
+import { NOT_CONNECTED_MESSAGE } from "@/lib/messages";
 import { normalizeSafeConfig } from "@/lib/safe";
 import { parseMoney } from "@/lib/parseNumber";
 
@@ -191,7 +192,7 @@ export function ConvertibleModule({
     ? (calcResults.statusMessage ?? "Conversion error")
     : null;
   const overlayPending = !connectedConversionId
-    ? "Not connected to a Conversion module"
+    ? NOT_CONNECTED_MESSAGE
     : (!calcResults || calcResults.status === "pending")
     ? "Conversion pending"
     : null;

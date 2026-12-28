@@ -13,6 +13,7 @@ import { defaultShareholderConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules
 import { GridCell } from "@/components/GridCell";
 import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
 import { findOrAddBaseRow, pasteTargets } from "@/lib/gridPaste";
+import { TARGET_EXCEEDED_WARNING } from "@/lib/messages";
 import { parseShares } from "@/lib/parseNumber";
 import { splitProduct } from "@/lib/splits";
 
@@ -322,7 +323,7 @@ export function OptionsPoolModule({
                       <span className="flex items-center justify-end gap-1 w-full h-7">
                         {isInfeasible && (
                           <span
-                            title="Target % fd is already exceeded — cannot reduce existing shares"
+                            title={TARGET_EXCEEDED_WARNING}
                             className="text-mod-error-text text-xs leading-none cursor-default"
                           >
                             ⚠

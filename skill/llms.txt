@@ -1,0 +1,44 @@
+# Cap Table Simulator
+
+> A free web app for startup cap tables: who owns what, and how it changes with priced rounds, SAFEs, convertible notes, option pools, pro-rata and stock splits. Tables stay in the browser and are shared as links or .captable files. Agents can make and read both.
+
+Base URL: https://captable.malm.foo/
+
+The app is interactive, so there is nothing to read on the home page. To make a cap table for someone, use the agent skill. Its script checks a table, calculates it exactly as the app does, and makes a link that opens it. The script runs locally with Node.js 20.12 or later, has no dependencies and makes no network requests.
+
+Install the skill:
+
+```bash
+npx skills add captable.malm.foo
+```
+
+Or use it without installing: read SKILL.md, then download the script into a new folder and run it.
+
+```bash
+curl -sO https://captable.malm.foo/.well-known/agent-skills/cap-table/scripts/captable.mjs
+node captable.mjs encode table.captable
+node captable.mjs decode "<link>" -o table.captable
+```
+
+If you can't run code, write a .captable file and ask the user to drop it on the page. Don't write a link by hand.
+
+A link holds the whole table after `#d=`. Give it only to the user, and don't fetch it: the server never sees that part.
+
+## Skill
+
+- [SKILL.md](.well-known/agent-skills/cap-table/SKILL.md): How to make and change cap tables. Start here
+- [captable.mjs](.well-known/agent-skills/cap-table/scripts/captable.mjs): The script
+- [schema.json](.well-known/agent-skills/cap-table/references/schema.json): JSON Schema of the .captable format
+- [cap-table.tar.gz](.well-known/agent-skills/cap-table.tar.gz): The whole skill
+
+## Docs
+
+- [Overview](docs/index.md): The modules and key terms
+- [Convertibles and SAFEs](docs/convertibles.md): Caps, discounts and how the conversion price is set
+- [Priced rounds](docs/priced-rounds.md): Share price, pro-rata, and why target and actual differ
+- [Options](docs/options.md): Option pools, and whether they go before or after a conversion
+
+## Optional
+
+- [Example: SAFE with pro-rata in a round](docs/examples/yc-side-letter.captable): A complete .captable file
+- [Example: option pool of 10% after a round](docs/examples/options-10.captable): A complete .captable file

@@ -5,13 +5,11 @@ import { GuideText } from "@/components/guide/GuideText";
 import { Select } from "@/components/Select";
 import { useEditKeys } from "@/components/useEditKeys";
 import { parseMoney, parsePercent } from "@/lib/parseNumber";
+import { SIDE_LETTER_WARNING } from "@/lib/messages";
 import { getSideLetterShares } from "@/lib/sideLetter";
 import type { CanvasModule, ModuleConfig, PricedRoundConfig, ValuationMode, ProRataBase, ProRataMode } from "@/types/modules";
 import { NumberStepper } from "@/components/NumberStepper";
-import { normalizePrevConfig, normalizePricedConfig, computePricedRound, getProRataBase, sumTargetInvestments, fmtMoney, MONEY_DECIMALS } from "./PricedRoundModule";
-
-const SIDE_LETTER_WARNING =
-  "The YC side letter only covers shares from YC SAFE modules with a post-money cap that convert in this round. [More in docs](/docs/priced-rounds#yc-safe-pro-rata-side-letter)";
+import { normalizePrevConfig, normalizePricedConfig, computePricedRound, getProRataBase, getUncoveredProRata, sumTargetInvestments, fmtMoney, MONEY_DECIMALS } from "./PricedRoundModule";
 
 interface PricedRoundSettingsProps {
   module: CanvasModule;
@@ -123,10 +121,7 @@ export function PricedRoundSettings({ module, onUpdate, previousModule, allModul
   const sideLetter = getSideLetterShares(module.id, allModules);
   const calc = computePricedRound(prevConfig.shareholders, prevConfig.esopPrograms, cfg, sideLetter);
   const proRataBase = getProRataBase(cfg, sideLetter);
-  // Without a share price nothing converts, and the round shows its own error
-  const withoutProRata = proRataBase === "yc-side-letter" && calc.sharePrice > 0
-    ? calc.rows.filter((r) => r.proRata && !sideLetter.safeShares.has(r.id)).map((r) => r.label)
-    : [];
+  const withoutProRata = getUncoveredProRata(calc, cfg, sideLetter);
 
   const updateConfig = useCallback(
     (patch: Partial<PricedRoundConfig>) => {

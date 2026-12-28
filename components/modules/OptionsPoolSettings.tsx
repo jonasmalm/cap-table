@@ -5,6 +5,7 @@ import { GuideText } from "@/components/guide/GuideText";
 import { Select } from "@/components/Select";
 import { useEditKeys } from "@/components/useEditKeys";
 import { parsePercent } from "@/lib/parseNumber";
+import { PLACEMENT_WARNING } from "@/lib/messages";
 import { isPoolMisplaced } from "@/lib/poolPlacement";
 import type {
   CanvasModule,
@@ -15,9 +16,6 @@ import type {
   OptionsPoolAutoTarget,
 } from "@/types/modules";
 import { MODULE_LABELS } from "@/types/modules";
-
-const PLACEMENT_WARNING =
-  "Adding options here only dilutes the existing shareholders and not the convertible holders. \n\nIf the ESOP increase is part of the round and conversion happens at the cap or floor, it should usually dilute both. If so, move this module after the Conversion.\n\nCheck your agreement! [More in docs](/docs/options#before-or-after-a-conversion)";
 
 interface OptionsPoolSettingsProps {
   module: CanvasModule;

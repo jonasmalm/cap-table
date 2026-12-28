@@ -2,10 +2,11 @@
  * Service worker: lets the installed app start offline.
  * - Pages: network first, falling back to the last cached copy of the app shell.
  *   Docs pages (/docs) are kept under their own address, so they never replace the shell.
+ *   Other addresses, such as /llms.txt and /docs/index.md, are files and not kept.
  * - Build assets (/_next/static, hashed and immutable) and icons: cache first.
  * Bump CACHE_VERSION to drop old caches.
  */
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 const CACHE = `cap-table-${CACHE_VERSION}`;
 const SHELL = "/";
 
@@ -29,7 +30,9 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    const key = /^\/docs(\/|$)/.test(url.pathname) ? url.pathname : SHELL;
+    const isDocs = /^\/docs(\/[\w-]+)?\/?$/.test(url.pathname);
+    if (!isDocs && url.pathname !== SHELL) return;
+    const key = isDocs ? url.pathname : SHELL;
     event.respondWith(
       fetch(request)
         .then((response) => {

@@ -35,6 +35,8 @@ export default function RootLayout({
     // data-theme may be changed by the init script before hydration, hence suppressHydrationWarning.
     <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
+        {/* The app itself has little to read, so this points agents to what they can do with it */}
+        <link rel="describedby" type="text/markdown" href="/llms.txt" />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className={`${archivo.variable} ${azeretMono.variable} font-mono antialiased min-h-screen overflow-hidden`}>
