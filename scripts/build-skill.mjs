@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { zipSync } from "fflate";
 import { rolldown } from "rolldown";
 import * as tar from "tar";
 
@@ -71,6 +72,17 @@ async function checkScript() {
   }
 }
 
+/** For uploading by hand, such as in Claude Desktop, which wants the skill's folder at the top of the zip. */
+async function zipSkill() {
+  const entries = await readdir(SKILL, { recursive: true, withFileTypes: true });
+  const files = entries.filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name)).sort();
+  const contents = await Promise.all(
+    files.map(async (file) => [path.relative(SKILLS, file).split(path.sep).join("/"), await readFile(file)]),
+  );
+  // A fixed time, the first one a zip can hold, and normal file permissions (rw-r--r--)
+  return zipSync(Object.fromEntries(contents), { mtime: new Date(1980, 0, 1), os: 3, attrs: (0o100644 << 16) >>> 0 });
+}
+
 const started = Date.now();
 await Promise.all([SKILLS, path.join(PUBLIC, "docs")].map((dir) => rm(dir, { recursive: true, force: true })));
 await Promise.all(["scripts", "references"].map((dir) => mkdir(path.join(SKILL, dir), { recursive: true })));
@@ -95,6 +107,7 @@ await checkScript();
 const archive = path.join(SKILLS, `${NAME}.tar.gz`);
 // Fixed times: the same content always gives the same digest
 await tar.create({ gzip: true, file: archive, cwd: SKILL, portable: true, mtime: new Date(0) }, ["SKILL.md", "scripts", "references"]);
+await writeFile(path.join(SKILLS, `${NAME}.zip`), await zipSkill());
 if (frontmatter(markdown, "name") !== NAME) throw new Error(`The skill must be named ${NAME}, like its folder`);
 const index = {
   $schema: "https://schemas.agentskills.io/discovery/0.2.0/schema.json",

@@ -49,7 +49,7 @@ export function QuickstartDialog({ open, hasOwnTable, onClose, onTryExample }: Q
 function Pages({ hasOwnTable, onClose, onTryExample }: Omit<QuickstartDialogProps, "open">) {
   const [index, setIndex] = useState(0);
   const touch = useSyncExternalStore(noopSubscribe, isTouch, () => false);
-  const pages = GUIDE_PAGES.filter((p) => !(touch && p.shortcuts));
+  const pages = GUIDE_PAGES.filter((p) => !(touch && p.only === "desktop"));
   const page = pages[index];
   const isLast = index === pages.length - 1;
   const shown = (line: GuideLine) => typeof line === "string" || line.only === (touch ? "touch" : "desktop");
