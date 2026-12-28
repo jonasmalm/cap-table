@@ -15,6 +15,7 @@ import { GridCell } from "@/components/GridCell";
 import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
 import { findOrAddBaseRow, pasteTargets } from "@/lib/gridPaste";
 import { parseMoney } from "@/lib/parseNumber";
+import { UNSOLVED_MESSAGE } from "@/lib/messages";
 import { fmtWholeDollars } from "@/lib/money";
 import { roundTo, wholeShares } from "@/lib/shares";
 import { getSideLetterShares, type SideLetterShares } from "@/lib/sideLetter";
@@ -122,6 +123,13 @@ export interface PricedRoundCalc {
 /** The user's choice, else the YC side letter if a SAFE that it covers converts in the round. */
 export function getProRataBase(cfg: PricedRoundConfig, sideLetter: SideLetterShares): ProRataBase {
   return cfg.proRataBase ?? (sideLetter.coversSafe ? "yc-side-letter" : "non-fully-diluted");
+}
+
+/** Names of pro-rata holders who get nothing, as the YC side letter doesn't cover their shares. */
+export function getUncoveredProRata(calc: PricedRoundCalc, cfg: PricedRoundConfig, sideLetter: SideLetterShares): string[] {
+  // Without a share price nothing converts, and the round shows its own error
+  if (getProRataBase(cfg, sideLetter) !== "yc-side-letter" || calc.sharePrice <= 0) return [];
+  return calc.rows.filter((r) => r.proRata && !sideLetter.safeShares.has(r.id)).map((r) => r.label);
 }
 
 // ── Main computation ──────────────────────────────────────────────────────────
@@ -333,9 +341,6 @@ function CurrencyInput({
     />
   );
 }
-
-const UNSOLVED_MESSAGE =
-  "No share price works for this round. Use more decimals, a higher pre-money or smaller option pools.";
 
 // ── Component ─────────────────────────────────────────────────────────────────
 

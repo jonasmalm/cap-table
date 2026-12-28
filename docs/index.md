@@ -63,3 +63,15 @@ ownership = invested amount / post-money
 - **Autosave:** Chrome and Edge on a computer can keep writing to the same file. Turn it on in the menu next to Save.
 - **Link:** Copy sharable link puts the whole table in a link. Anyone with the link can see the table. They get their own copy, so their changes don't reach you.
 - **App:** in Chrome and Edge, click Install in the address bar. The app works offline and opens `.captable` files.
+
+## Use with an AI agent
+
+An agent such as Claude Code can make a cap table for you and give you a link, or change one that you share with it. Install the skill:
+
+```bash
+npx skills add captable.malm.foo
+```
+
+Then ask for what you need, such as "model a 2m seed round at 8m pre-money with a 10% option pool". To change a table, paste its link.
+
+The skill runs on your computer and uses the same calculations as the app. What you tell the agent, including links, goes to the agent's provider.

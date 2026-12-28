@@ -52,3 +52,15 @@ The docs explain the modules and the calculations. They are the markdown files i
 - **Link to an example** – save a table from the app into `docs/examples/` and link to it: `[Open in the app](examples/name.captable)`. The build turns it into a share link that opens the table.
 - **Write a calculation** – use a ``` block without a language. Each term gets its own colour, and so do the numbers on the lines below it, matched by position (`components/Formula.tsx`).
 - A link to a missing file fails the build.
+
+## Agent skill
+
+Agents can make and edit cap tables with a skill: `npx skills add captable.malm.foo`. They find it through `/llms.txt` and `/.well-known/agent-skills/index.json`.
+
+`npm run build:skill` builds it into `public/` (not committed). `npm run dev` and `npm run build` do this first.
+
+- **Instructions** – `skill/skill.src.md` becomes `SKILL.md`, and `skill/llms.txt` is copied. The source has another name so that installing from the repo can't give a skill without its script.
+- **Script** – `skill/cli.ts` is bundled with the app's own calculations into one file without dependencies. The build runs it on every file in `docs/examples/`.
+- **File format** – `lib/captableSchema.ts` checks files strictly and gives `references/schema.json`. **Update it when `lib/serialization.ts` changes;** `npm test` fails if the fields differ, and the build if a setting has other choices.
+- **Warnings** – `lib/diagnostics.ts` lists what the modules show in the app.
+- **Docs** – `docs/` is included in the skill and served as markdown, such as `/docs/options.md`.

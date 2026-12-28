@@ -14,6 +14,11 @@ out/
 build
 dist
 
+# agent skill and docs for agents (npm run build:skill)
+/public/.well-known/
+/public/docs/
+/public/llms.txt
+
 # misc
 .DS_Store
 *.pem
