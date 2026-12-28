@@ -18,6 +18,7 @@ This is not legal advice. Your agreements may work differently from the app. Alw
 - [Options](options.md)
   - [Before or after a conversion](options.md#before-or-after-a-conversion)
   - [Promised options](options.md#promised-options-term-specific-to-yc-safes)
+- [Use with an AI agent](#use-with-an-ai-agent)
 
 ## How to use the app
 
@@ -66,7 +67,10 @@ ownership = invested amount / post-money
 
 ## Use with an AI agent
 
-An agent such as Claude Code can make a cap table for you and give you a link, or change one that you share with it. Install the skill:
+An AI agent can make a cap table for you and give you a link, or change one that you share with it. Install the skill:
+
+- **Claude Desktop and other apps:** [download the skill](https://captable.malm.foo/.well-known/agent-skills/cap-table.zip) and upload it in the app's settings for skills.
+- **Claude Code, Codex and other CLI agents:** run this command.
 
 ```bash
 npx skills add captable.malm.foo
@@ -74,4 +78,4 @@ npx skills add captable.malm.foo
 
 Then ask for what you need, such as "model a 2m seed round at 8m pre-money with a 10% option pool". To change a table, paste its link.
 
-The skill runs on your computer and uses the same calculations as the app. What you tell the agent, including links, goes to the agent's provider.
+The skill uses the same calculations as the app. What you tell the agent, including links, goes to the agent's provider.

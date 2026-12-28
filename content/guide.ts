@@ -1,7 +1,7 @@
 /**
  * All text in the quickstart guide and the example. Edit freely: no layout code here.
  *
- * Formatting: **bold**, [link text](url) and {mod} (shown as Ctrl, or ⌘ on a Mac).
+ * Formatting: **bold**, `code`, [link text](url) and {mod} (shown as Ctrl, or ⌘ on a Mac).
  */
 
 /** `only` limits a line to computers or to touch devices (phones and tablets). */
@@ -9,8 +9,10 @@ export type GuideLine = string | { text: string; only: "desktop" | "touch" };
 
 export interface GuidePage {
   title: string;
+  /** Leaves the page out on touch devices. */
+  only?: "desktop";
   lines?: GuideLine[];
-  /** Pairs of [what it does, keys]. A page with shortcuts is left out on touch devices. */
+  /** Pairs of [what it does, keys]. */
   shortcuts?: [string, string][];
   footer?: string;
 }
@@ -54,7 +56,18 @@ export const GUIDE_PAGES: GuidePage[] = [
     ],
   },
   {
+    title: "Use with AI",
+    only: "desktop",
+    lines: [
+      "Let an AI agent make and edit cap tables for you.",
+      "**Claude Desktop and other apps:** [download the skill](/.well-known/agent-skills/cap-table.zip) and upload it in the app's settings for skills.",
+      "**Claude Code, Codex and other CLI agents:** run `npx skills add captable.malm.foo`",
+    ],
+    footer: "Read more in the [docs](/docs#use-with-an-ai-agent).",
+  },
+  {
     title: "Shortcuts",
+    only: "desktop",
     shortcuts: [
       ["Save / Open", "{mod}+S / {mod}+O"],
       ["Undo / Redo", "{mod}+Z / {mod}+Shift+Z"],
