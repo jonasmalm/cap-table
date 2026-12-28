@@ -1,6 +1,6 @@
 "use client";
 
-import type { CanvasModule, ModuleConfig } from "@/types/modules";
+import type { CanvasModule, ConnectionSourceType, ModuleConfig } from "@/types/modules";
 import { ShareholderModule } from "./ShareholderModule";
 import { PricedRoundModule } from "./PricedRoundModule";
 import { PricedRoundSettings } from "./PricedRoundSettings";
@@ -11,14 +11,15 @@ import { StockSplitModule } from "./StockSplitModule";
 import { StockSplitSettings } from "./StockSplitSettings";
 import { ConvertibleModule } from "./ConvertibleModule";
 import { ConvertibleSettings } from "./ConvertibleSettings";
+import { SafeSettings } from "./SafeSettings";
 import { ConversionModule } from "./ConversionModule";
 import { ConversionSettings } from "./ConversionSettings";
 
 export interface ConnectingState {
   /** ID of the module initiating the connection. */
   sourceModuleId: string;
-  sourceType: "options-pool" | "convertible" | "conversion";
-  /** For options-pool: index into autoTargets. For convertible/conversion: always 0. */
+  sourceType: ConnectionSourceType;
+  /** For options-pool: index into autoTargets. For the others: always 0. */
   autoTargetIndex: number;
 }
 
@@ -37,7 +38,7 @@ interface ModuleSettingsRendererProps {
   onUpdate?: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
-  onStartConnecting?: (sourceModuleId: string, autoTargetIndex: number, sourceType?: "options-pool" | "convertible" | "conversion") => void;
+  onStartConnecting?: (sourceModuleId: string, autoTargetIndex: number, sourceType?: ConnectionSourceType) => void;
   connectingState?: ConnectingState | null;
 }
 
@@ -83,6 +84,17 @@ export function ModuleSettingsRenderer({
   if (module.type === "convertible") {
     return (
       <ConvertibleSettings
+        module={module}
+        onUpdate={onUpdate ?? (() => {})}
+        allModules={allModules}
+        onStartConnecting={onStartConnecting ?? (() => {})}
+        connectingState={connectingState ?? null}
+      />
+    );
+  }
+  if (module.type === "safe") {
+    return (
+      <SafeSettings
         module={module}
         onUpdate={onUpdate ?? (() => {})}
         allModules={allModules}
@@ -151,6 +163,7 @@ export function ModuleRenderer({
         />
       );
     case "convertible":
+    case "safe":
       return (
         <ConvertibleModule
           module={module}

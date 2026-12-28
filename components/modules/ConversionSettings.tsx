@@ -7,6 +7,7 @@ import { useEditKeys } from "@/components/useEditKeys";
 import { parseMoney } from "@/lib/parseNumber";
 import type {
   CanvasModule,
+  ConnectionSourceType,
   ModuleConfig,
   ConversionSource,
 } from "@/types/modules";
@@ -18,7 +19,7 @@ interface ConversionSettingsProps {
   onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
   allModules?: CanvasModule[];
-  onStartConnecting: (sourceModuleId: string, autoTargetIndex: number, sourceType?: "options-pool" | "convertible" | "conversion") => void;
+  onStartConnecting: (sourceModuleId: string, autoTargetIndex: number, sourceType?: ConnectionSourceType) => void;
   connectingState: { sourceModuleId: string; sourceType: string; autoTargetIndex: number } | null;
 }
 

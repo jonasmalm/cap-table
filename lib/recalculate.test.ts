@@ -34,6 +34,9 @@ const convertible = (investor: string, investment: number, config: ModuleConfig,
     ...config,
   });
 
+const safe = (investor: string, investment: number, config: ModuleConfig, id = `safe-${investor}`) =>
+  mod("safe", id, { investorConfigs: [{ id: investor, investment }], connectedConversionId: "conversion", ...config });
+
 const conversion = (id = "conversion", roundId = "round") =>
   mod("conversion", id, { conversionSource: "priced-round", connectedRoundId: roundId });
 
@@ -302,6 +305,23 @@ describe("impossible rounds", () => {
   });
 });
 
+describe("a manual valuation", () => {
+  it.each([[[1_000_000]], [[500_000, 300_000, 200_000]]])("gives an exact price, also when shares are rounded down: %j", (amounts) => {
+    const investorConfigs = amounts.map((investment, i) => ({ id: ["A", "B", "C"][i], investment }));
+    const result = solve([
+      base(),
+      mod("safe", "safe", { safeType: "discount", discount: 0.2, connectedConversionId: "conversion", investorConfigs }),
+      mod("conversion", "conversion", { conversionSource: "manual", manualPreMoney: 10_000_000 }),
+    ]);
+    const { roundSharePrice, conversionPrice, impliedPreMoney } =
+      (get(result, "conversion").config!.conversionResults as Record<string, ConvertibleCalcResults>).safe;
+    // $1m at 20% discount is worth $1.25m, which leaves $8.75m for 10m shares
+    expect(roundSharePrice).toBeCloseTo(0.875, 10);
+    expect(conversionPrice).toBeCloseTo(0.7, 10);
+    expect(impliedPreMoney).toBeCloseTo(7_000_000, 3);
+  });
+});
+
 describe("share price rounding", () => {
   // 10m shares and options
   const table = (preMoney: number, decimals: number) => solve([base(), round(preMoney, 1_000_000, decimals)]);
@@ -443,15 +463,124 @@ describe("New Options", () => {
   });
 });
 
+describe("YC SAFE", () => {
+  const seriesA = () => round(15_000_000, 5_000_000, 4);
+  const results = (modules: CanvasModule[]) =>
+    Object.values(get(modules, "conversion").config!.conversionResults as Record<string, ConvertibleCalcResults>)[0];
+
+  it.each<[string, ModuleConfig, ModuleConfig]>([
+    ["post-money", { postMoneyCap: 8_000_000 }, { capType: "post-money", capValue: 8_000_000, discount: 0 }],
+    ["discount", { discount: 0.15 }, { capType: "uncapped", discount: 0.15 }],
+    ["mfn", {}, { capType: "uncapped", discount: 0 }],
+    ["post-money-discount", { postMoneyCap: 8_000_000, discount: 0.15 }, { capType: "post-money", capValue: 8_000_000, discount: 0.15 }],
+    ["pre-money", { preMoneyCap: 8_000_000 }, { capType: "pre-money", capValue: 8_000_000, discount: 0 }],
+    ["pre-money", { preMoneyCap: 20_000_000, preMoneyDiscount: 0.15 }, { capType: "pre-money", capValue: 20_000_000, discount: 0.15 }],
+  ])("converts like the matching convertible: %s", (safeType, config, terms) => {
+    // Options before the Conversion, so that the pre-money cap counts them in both
+    const table = (instrument: CanvasModule) => solve([base(), instrument, typedPool(500_000), conversion(), seriesA()]);
+    const result = table(safe("A", 800_000, { safeType, ...config }));
+    expect(statuses(result)).toEqual(["ok"]);
+    expect(shares(result, "conversion", "A")).toBeGreaterThan(0);
+    expect(rows(result, "round")).toEqual(rows(table(convertible("A", 800_000, terms)), "round"));
+  });
+
+  it("with a cap and a discount converts at the lower of the two prices", () => {
+    const both = (preMoney: number) =>
+      results(solve([
+        base(),
+        safe("A", 800_000, { safeType: "post-money-discount", postMoneyCap: 8_000_000, discount: 0.2 }),
+        conversion(),
+        round(preMoney, 1_000_000, 4),
+      ]));
+    // The cap decides when the round's pre-money is above 8m / 0.8 = 10m
+    expect(both(11_000_000)).toMatchObject({ status: "ok", conversionType: "cap" });
+    const atDiscount = both(9_000_000);
+    expect(atDiscount).toMatchObject({ status: "ok", conversionType: "non-cap" });
+    expect(atDiscount.actualDiscount).toBeCloseTo(0.2, 10);
+  });
+
+  describe("with a pre-money cap", () => {
+    const legacy = (cap = 8_000_000) => safe("A", 800_000, { safeType: "pre-money", preMoneyCap: cap });
+
+    it("counts new options on either side of the Conversion, unlike a Convertible", () => {
+      const converted = (instrument: CanvasModule, order: CanvasModule[]) =>
+        shares(solve([base(), instrument, ...order, seriesA()]), "conversion", "A");
+      const before = [typedPool(2_000_000), conversion()];
+      const after = [conversion(), typedPool(2_000_000)];
+      // 12m shares and options at 8m
+      expect(converted(legacy(), before)).toBe(1_200_000);
+      expect(converted(legacy(), after)).toBe(1_200_000);
+      const note = convertible("A", 800_000, { capType: "pre-money", capValue: 8_000_000, discount: 0 });
+      expect(converted(note, before)).toBe(1_200_000);
+      expect(converted(note, after)).toBe(1_000_000);
+    });
+
+    it("uses its own discount, and none by default", () => {
+      const at = (config: ModuleConfig) =>
+        results(solve([
+          base(),
+          safe("A", 800_000, { safeType: "pre-money", preMoneyCap: 12_000_000, discount: 0.5, ...config }),
+          conversion(), typedPool(2_000_000), seriesA(),
+        ]));
+      expect(at({})).toMatchObject({ status: "ok", conversionType: "cap" });
+      expect(at({ preMoneyDiscount: 0.1 })).toMatchObject({ status: "ok", conversionType: "cap" });
+      const atDiscount = at({ preMoneyDiscount: 0.3 });
+      expect(atDiscount).toMatchObject({ status: "ok", conversionType: "non-cap" });
+      expect(atDiscount.actualDiscount).toBeCloseTo(0.3, 10);
+    });
+
+    it("reports the cap as its pre-money", () => {
+      const result = solve([base(), legacy(), conversion(), typedPool(2_000_000), seriesA()]);
+      expect(results(result).conversionType).toBe("cap");
+      expect(results(result).impliedPreMoney).toBeCloseTo(8_000_000, 4);
+    });
+
+    it("counts options after a stock split as they were before it", () => {
+      const result = solve([base(), legacy(), conversion(), split(10), typedPool(20_000_000), seriesA()]);
+      expect(shares(result, "conversion", "A")).toBe(1_200_000);
+    });
+
+    it("leaves out options that are not between the Conversion and its round", () => {
+      const result = solve([base(), legacy(), conversion(), seriesA(), typedPool(2_000_000)]);
+      expect(shares(result, "conversion", "A")).toBe(1_000_000);
+      const manual = edit([conversion()], "conversion", { conversionSource: "manual", manualPreMoney: 15_000_000 });
+      expect(shares(solve([base(), legacy(), ...manual, typedPool(2_000_000)]), "conversion", "A")).toBe(1_000_000);
+    });
+
+    it("settles with an automatic pool after the Conversion", () => {
+      const result = solve([base(), legacy(), conversion(), pool({ Unissued: 0.2 }), seriesA()]);
+      expect(fraction(result, "round", "Unissued")).toBeCloseTo(0.2, 6);
+      const capitalization = 10_000_000 + added(result, "Unissued");
+      expect(shares(result, "conversion", "A")).toBe(Math.floor((capitalization * 800_000) / 8_000_000));
+    });
+
+    it("can make a round impossible together with a pool", () => {
+      // The pool is worth 0.5 × 4m = 2m of the 3m pre-money, and the SAFE gets at least a part of that
+      const table = (cap: number) => [base(), legacy(cap), conversion(), pool({ Unissued: 0.5 }), round(3_000_000, 1_000_000, 6)];
+      const impossible = solve(table(1_600_000));
+      expect(messages(impossible).error).toContain("$3,000,000 of the $3,000,000 pre-money");
+      const possible = solve(table(1_700_000));
+      expect(messages(possible).error).toBeUndefined();
+      expect(get(possible, "round").config!.unsolved).toBeUndefined();
+      expect(fraction(possible, "round", "Unissued")).toBeCloseTo(0.5, 4);
+    });
+  });
+
+  it.each(["post-money", "discount", "mfn", "post-money-discount", "pre-money"])("is saved: %s", (safeType) => {
+    const config = { safeType, postMoneyCap: 7_000_000, preMoneyCap: 6_000_000, preMoneyDiscount: 0.15, discount: 0.1 };
+    const table = solve([base(), safe("A", 800_000, config), conversion(), pool({ Unissued: 0.1 }), seriesA()]);
+    const reopened = solve(deserializeModules(serializeModules(table)));
+    expect(reopened[1].config).toMatchObject({ ...config, connectedConversionId: reopened[2].id });
+    expect(shares(reopened, reopened[2].id, "A")).toBe(shares(table, "conversion", "A"));
+    expect(serializeModules(reopened)).toBe(serializeModules(table));
+  });
+});
+
 describe("pro-rata by the YC side letter", () => {
-  const cap = (investor: string, id = `convertible-${investor}`): CanvasModule => ({
-    ...convertible(investor, 800_000, { capType: "post-money", capValue: 8_000_000, discount: 0 }),
-    id,
-  });
-  const uncapped = (investor: string): CanvasModule => ({
-    ...convertible(investor, 500_000, { capType: "uncapped", discount: 0 }),
-    id: `uncapped-${investor}`,
-  });
+  const cap = (investor: string, id?: string) =>
+    safe(investor, 800_000, { safeType: "post-money", postMoneyCap: 8_000_000 }, id);
+  const without = (investor: string, safeType: string) =>
+    safe(investor, 500_000, { safeType }, `${safeType}-${investor}`);
   const sideLetterRound = (proRata: string[], config: ModuleConfig = {}) =>
     edit([round(15_000_000, 5_000_000, 4, "round", proRata)], "round", { proRataBase: "yc-side-letter", ...config })[0];
   /** What the shareholder invests, as a share of the whole round. */
@@ -470,10 +599,26 @@ describe("pro-rata by the YC side letter", () => {
   });
 
   it("only counts SAFEs with a post-money cap, but all shares in the capitalization", () => {
-    const result = solve([base(), cap("A"), uncapped("A"), uncapped("B"), conversion(), sideLetterRound(["A", "B", "Founders"])]);
+    const result = solve([base(), cap("A"), without("A", "mfn"), without("B", "mfn"), without("B", "discount"), without("B", "pre-money"), conversion(), sideLetterRound(["A", "B", "Founders"])]);
     expect(partOfRound(result, "A")).toBeCloseTo(0.1, 6);
     expect(partOfRound(result, "B")).toBe(0);
     expect(partOfRound(result, "Founders")).toBe(0);
+  });
+
+  it("leaves out Convertibles, also with a post-money cap", () => {
+    const note = convertible("A", 800_000, { capType: "post-money", capValue: 8_000_000, discount: 0 });
+    expect(partOfRound(solve([base(), note, conversion(), sideLetterRound(["A"])]), "A")).toBe(0);
+  });
+
+  it("counts a SAFE with both a post-money cap and a discount, and is then the default", () => {
+    const both = safe("A", 800_000, { safeType: "post-money-discount", postMoneyCap: 8_000_000, discount: 0.2 });
+    for (const proRataBase of ["yc-side-letter", null]) {
+      const at = (config: ModuleConfig) =>
+        partOfRound(solve([base(), both, conversion(), typedPool(2_000_000), sideLetterRound(["A"], { proRataBase, ...config })]), "A");
+      expect(at({})).toBeCloseTo(0.1, 6);
+      // The discount decides, and gives more shares than the cap
+      expect(at({ targetPreMoney: 6_000_000 })).toBeGreaterThan(0.11);
+    }
   });
 
   it("adds up several SAFEs, and leaves out other shares of the investor", () => {
@@ -508,6 +653,39 @@ describe("pro-rata by the YC side letter", () => {
     const result = solve([base(), cap("A"), conversion(), sideLetterRound(["A"]), later]);
     expect(partOfRound(result, "A")).toBeCloseTo(0.1, 6);
     expect(get(result, "round2").config!.shareholders!.find((s) => s.label === "A")!.change).toBe(0);
+  });
+
+  describe("while no other base is picked", () => {
+    const open = (config: ModuleConfig = {}) => sideLetterRound(["A"], { proRataBase: null, ...config });
+    const note = () => convertible("A", 800_000, { capType: "post-money", capValue: 8_000_000, discount: 0 });
+    // With the pool after the Conversion: 10% by the side letter, more without options
+    const part = (instruments: CanvasModule[], config?: ModuleConfig) =>
+      partOfRound(solve([base(), ...instruments, conversion(), typedPool(2_000_000), open(config)]), "A");
+
+    it("is used if a SAFE with a post-money cap converts in the round, also next to others", () => {
+      expect(part([cap("A")])).toBeCloseTo(0.1, 6);
+      expect(part([cap("A"), without("B", "mfn"), convertible("C", 100_000, {})])).toBeCloseTo(0.1, 6);
+    });
+
+    it("is not used otherwise", () => {
+      for (const instruments of [[note()], [without("A", "mfn")], [without("A", "pre-money")]]) {
+        const explicit = part(instruments, { proRataBase: "non-fully-diluted" });
+        expect(explicit).toBeGreaterThan(0);
+        expect(part(instruments)).toBe(explicit);
+      }
+    });
+
+    it("does not replace a picked base", () => {
+      expect(part([cap("A")], { proRataBase: "non-fully-diluted" })).toBeGreaterThan(0.1001);
+    });
+
+    it("stays open when saved, while older files keep their base", () => {
+      const json = serializeModules(solve([base(), cap("A"), conversion(), open()]));
+      expect(solve(deserializeModules(json)).at(-1)!.config!.proRataBase).toBeNull();
+      const old = JSON.parse(json);
+      delete old.modules.at(-1).settings.proRataBase;
+      expect(solve(deserializeModules(JSON.stringify(old))).at(-1)!.config!.proRataBase).toBe("non-fully-diluted");
+    });
   });
 
   it("is saved", () => {

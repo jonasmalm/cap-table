@@ -19,6 +19,7 @@ import {
 } from "@/components/modules/OptionsPoolModule";
 import { computePricedRound, normalizePrevConfig, normalizePricedConfig } from "@/components/modules/PricedRoundModule";
 import { applySplit, normalizeStockSplitConfig } from "@/components/modules/StockSplitModule";
+import { normalizeSafeConfig } from "@/lib/safe";
 import { getSideLetterShares } from "@/lib/sideLetter";
 import { findImpossibleRounds, isTargetAtRound } from "@/lib/feasibility";
 
@@ -56,6 +57,8 @@ function normalizeModule(module: CanvasModule): CanvasModule {
       return { ...module, config: { ...module.config, ...normalizeStockSplitConfig(module) } };
     case "convertible":
       return { ...module, config: { ...module.config, ...normalizeConvertibleConfig(module) } };
+    case "safe":
+      return { ...module, config: { ...module.config, ...normalizeSafeConfig(module) } };
     case "conversion":
       return { ...module, config: { ...module.config, ...normalizeConversionConfig(module) } };
     default:
@@ -74,21 +77,39 @@ function findActiveTargets(modules: CanvasModule[], impossibleRoundIds: string[]
 }
 
 /**
+ * The modules with the options that this pass adds filled in, so that a conversion can count those
+ * to its right. Typed numbers stay as they are.
+ */
+function fillPools(modules: CanvasModule[], targets: ActiveTarget[], used: Carried): CanvasModule[] {
+  const programs = modules[0]?.config?.esopPrograms ?? [];
+  return modules.map((m) => {
+    if (m.type !== "options-pool") return m;
+    const own = Array.isArray(m.config?.esopPrograms) ? m.config.esopPrograms : [];
+    const esopPrograms = mergeEsopLineItems(programs, own).map((row) => {
+      const i = targets.findIndex((t) => t.poolId === m.id && t.target.esopProgramId === row.id);
+      return i === -1 ? row : { ...row, change: used.additions[i] };
+    });
+    return { ...m, config: { ...m.config, esopPrograms } };
+  });
+}
+
+/**
  * The module's config with its calculated fields filled in, given the line items to its left.
- * `calculatedLeft` is the modules to its left as calculated in this pass, `modules` is the input.
+ * `calculatedLeft` is the modules to its left as calculated in this pass, `modules` is the input
+ * with this pass's options filled in.
  */
 function calculateModule(
   module: CanvasModule,
   prev: ModuleLineItemsConfig,
   modules: CanvasModule[],
   calculatedLeft: CanvasModule[],
-  targets: ActiveTarget[],
   used: Carried
 ): CanvasModule {
   const fill = (calculated: Record<string, unknown>) => ({ ...module, config: { ...module.config, ...calculated } });
 
   switch (module.type) {
     case "convertible":
+    case "safe":
       return fill({
         shareholders: passThroughLineItems(prev.shareholders),
         esopPrograms: passThroughLineItems(prev.esopPrograms),
@@ -102,19 +123,11 @@ function calculateModule(
       });
     }
 
-    case "options-pool": {
-      const own = Array.isArray(module.config?.esopPrograms) ? module.config.esopPrograms : [];
+    case "options-pool":
       return fill({
         shareholders: passThroughLineItems(prev.shareholders),
-        esopPrograms: mergeEsopLineItems(prev.esopPrograms, own).map((row) => {
-          const i = targets.findIndex((t) => t.poolId === module.id && t.target.esopProgramId === row.id);
-          // Not sized automatically: the change is what the user typed
-          if (i === -1) return row;
-          const change = used.additions[i];
-          return { ...row, change, outputTotal: row.inputTotal + change };
-        }),
+        esopPrograms: mergeEsopLineItems(prev.esopPrograms, module.config?.esopPrograms ?? []),
       });
-    }
 
     case "conversion": {
       const calc = calculateConversion(module, prev, modules, (roundId) => used.prices[roundId] ?? 0);
@@ -145,13 +158,14 @@ function calculateModule(
   }
 }
 
-function runPass(modules: CanvasModule[], targets: ActiveTarget[], used: Carried): CanvasModule[] {
+function runPass(input: CanvasModule[], targets: ActiveTarget[], used: Carried): CanvasModule[] {
+  const modules = fillPools(input, targets, used);
   // Totals only display, so they are skipped as a source
   let source: CanvasModule | null = null;
   const result: CanvasModule[] = [];
   for (const m of modules) {
     const calculated: CanvasModule = source
-      ? calculateModule(m, normalizePrevConfig(source), modules, result, targets, used)
+      ? calculateModule(m, normalizePrevConfig(source), modules, result, used)
       : m;
     if (m.type !== "totals") source = calculated;
     result.push(calculated);

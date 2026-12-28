@@ -31,7 +31,7 @@ export const GUIDE_PAGES: GuidePage[] = [
       "To add shareholders or an option program, hover between two rows and click **+**.",
       "You can also copy columns from Excel or Google Sheets, just select a cell and paste.",
       "To add modules, click **+ Add module** and drag in a module. The table is calculated from left to right.",
-      "Some modules need links to other modules, e.g. the convertible. Click the **round dot** in the module, then click the module to link to.",
+      "Some modules need links to other modules, e.g. Convertible and YC SAFE. Click the **round dot** in the module, then click the module to link to.",
       "To change order of a module or remove it, drag on the module header."
     ],
   },
@@ -69,9 +69,9 @@ export const GUIDE_PAGES: GuidePage[] = [
 
 /** The example, one text per step. The steps themselves are in lib/exampleTour.ts. */
 export const EXAMPLE_TEXT = {
-  convertible: "An angel invests 100k in a SAFE note with a 2m post-money cap. Drag **Convertible** onto the canvas.",
+  safe: "An angel invests 100k in a SAFE with a 2m post-money cap. Drag **YC SAFE** onto the canvas.",
   conversion:
-    "The red bar means a link is missing. A convertible needs a Conversion module. Drag **Conversion** in after it.",
+    "The red bar means a link is missing. A SAFE needs a Conversion module. Drag **Conversion** in after it.",
   link: 'Link them. Click the **dot** next to "Converted in", then click the Conversion module.',
   round: "The angel now owns 5% fully diluted. Next, a VC invests 2m at 8m pre-money. Drag in **Priced round**.",
   options:

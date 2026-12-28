@@ -251,7 +251,7 @@ export default function Home() {
     // already carrying the next module).
     fitTimer.current = setTimeout(() => {
       if (document.querySelector(".drag-overlay")) return;
-      // Where it doesn't all fit (phones): the convertible until it is linked, then the round.
+      // Where it doesn't all fit (phones): the SAFE until it is linked, then the round.
       canvasApi.current?.fit(step <= 2 ? "start" : "end");
     }, 800);
   }, []);

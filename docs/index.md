@@ -7,6 +7,7 @@ This is not legal advice. Your agreements may work differently from the app. Alw
 ## Contents
 
 - [Convertibles and SAFEs](convertibles.md)
+  - [YC SAFE](convertibles.md#yc-safe)
   - [How the price is set](convertibles.md#how-the-price-is-set)
   - [Pre-money and post-money caps](convertibles.md#pre-money-and-post-money-caps)
   - [Examples](convertibles.md#examples)
@@ -27,7 +28,8 @@ Drag modules in from the top bar. Drag a module by its header to move or remove 
 | Module | What it does | Link it to |
 |---|---|---|
 | Convertible | Money invested now that becomes shares later | A Conversion |
-| Conversion | Turns convertibles into shares | A Priced round, or enter a valuation |
+| YC SAFE | YC's standard SAFEs: post-money cap, discount, both, MFN or the old pre-money cap | A Conversion |
+| Conversion | Turns convertibles and SAFEs into shares | A Priced round, or enter a valuation |
 | Priced round | Sells new shares at a set price | – |
 | New Options | Adds options to an option program | In automatic mode: the module where the target % should hold |
 | Stock split | Multiplies all shares and options | – |

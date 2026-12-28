@@ -5,6 +5,9 @@
  * investors. If the options are part of the round, they usually should, and New Options goes after
  * the Conversion. Options from before the convertible are part of the existing pool.
  *
+ * YC's old SAFE with a pre-money cap counts the round's options wherever they are, so for that one the
+ * order makes no difference.
+ *
  * Without a cap or floor the order makes no difference, as the price follows the round's. This looks
  * at the terms, not at what decides the price right now, so the answer doesn't come and go as
  * valuations are edited.
@@ -26,7 +29,7 @@ export function isPoolMisplaced(pool: CanvasModule, modules: CanvasModule[]): bo
     .some(
       (c) =>
         earlierIds.has(c.moduleId) &&
-        ((c.capType !== "uncapped" && c.capValue > 0) || (c.hasFloor && c.floorValue > 0)) &&
+        ((c.capType !== "uncapped" && c.capValue > 0 && !c.capIncludesNewOptions) || (c.hasFloor && c.floorValue > 0)) &&
         c.investorConfigs.some((ic) => ic.investment > 0 && shareholderIds.has(ic.id))
     );
 }

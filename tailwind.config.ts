@@ -8,7 +8,7 @@ const token = (name: string) =>
   `color-mix(in srgb, var(--${name}) calc(<alpha-value> * 100%), transparent)`;
 
 const ink = ["bg", "raise", "hair", "line", "dim", "input", "text", "soft", "muted", "on-text"];
-const mods = ["priced", "convertible", "conversion", "pool", "split", "error"];
+const mods = ["priced", "convertible", "safe", "conversion", "pool", "split", "error"];
 
 export default {
   content: [

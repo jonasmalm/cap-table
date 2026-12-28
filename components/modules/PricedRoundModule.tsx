@@ -8,6 +8,7 @@ import type {
   ModuleConfig,
   PricedRoundConfig,
   PricedRoundRowConfig,
+  ProRataBase,
 } from "@/types/modules";
 import { defaultShareholderConfig, defaultRowConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { GridCell } from "@/components/GridCell";
@@ -50,7 +51,8 @@ export function normalizePricedConfig(module: CanvasModule): PricedRoundConfig {
     targetPreMoney: c.targetPreMoney ?? 5_000_000,
     targetDilution: c.targetDilution ?? 0.20,
     shareDecimals: c.shareDecimals ?? 2,
-    proRataBase: c.proRataBase ?? "non-fully-diluted",
+    // Null is a choice left open. Configs from before that was possible have no value at all.
+    proRataBase: c.proRataBase === undefined ? "non-fully-diluted" : c.proRataBase,
     proRataEnabled: legacyProRata ? true : (c.proRataEnabled ?? false),
     proRataMode: legacyProRata ? "on-top" : (c.proRataMode ?? "target-size"),
     targetRoundSize: c.targetRoundSize ?? 1_000_000,
@@ -98,6 +100,11 @@ export interface PricedRoundCalc {
   warning?: string;
 }
 
+/** The user's choice, else the YC side letter if a SAFE that it covers converts in the round. */
+export function getProRataBase(cfg: PricedRoundConfig, sideLetter: SideLetterShares): ProRataBase {
+  return cfg.proRataBase ?? (sideLetter.coversSafe ? "yc-side-letter" : "non-fully-diluted");
+}
+
 // ── Main computation ──────────────────────────────────────────────────────────
 
 export function computePricedRound(
@@ -108,10 +115,11 @@ export function computePricedRound(
 ): PricedRoundCalc {
   const totalNfd = prevShareholders.reduce((s, i) => s + i.outputTotal, 0);
   const totalFd = totalNfd + prevEsops.reduce((s, i) => s + i.outputTotal, 0);
-  const isSideLetter = cfg.proRataBase === "yc-side-letter";
+  const basedOn = getProRataBase(cfg, sideLetter);
+  const isSideLetter = basedOn === "yc-side-letter";
   const proRataBase = isSideLetter
     ? totalFd - sideLetter.newOptions
-    : cfg.proRataBase === "fully-diluted" ? totalFd : totalNfd;
+    : basedOn === "fully-diluted" ? totalFd : totalNfd;
 
   const targetSizeMode = cfg.proRataEnabled && cfg.proRataMode === "target-size";
 

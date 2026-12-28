@@ -8,10 +8,10 @@ import { parseMoney, parsePercent } from "@/lib/parseNumber";
 import { getSideLetterShares } from "@/lib/sideLetter";
 import type { CanvasModule, ModuleConfig, PricedRoundConfig, ValuationMode, ProRataBase, ProRataMode } from "@/types/modules";
 import { NumberStepper } from "@/components/NumberStepper";
-import { normalizePrevConfig, normalizePricedConfig, computePricedRound, fmtMoney, MONEY_DECIMALS } from "./PricedRoundModule";
+import { normalizePrevConfig, normalizePricedConfig, computePricedRound, getProRataBase, fmtMoney, MONEY_DECIMALS } from "./PricedRoundModule";
 
 const SIDE_LETTER_WARNING =
-  "The YC side letter only covers shares from SAFEs with a post-money cap that convert in this round. [More in docs](/docs/priced-rounds#yc-safe-pro-rata-side-letter)";
+  "The YC side letter only covers shares from YC SAFE modules with a post-money cap that convert in this round. [More in docs](/docs/priced-rounds#yc-safe-pro-rata-side-letter)";
 
 interface PricedRoundSettingsProps {
   module: CanvasModule;
@@ -122,8 +122,9 @@ export function PricedRoundSettings({ module, onUpdate, previousModule, allModul
   const cfg = useMemo(() => normalizePricedConfig(module), [module]);
   const sideLetter = getSideLetterShares(module.id, allModules);
   const calc = computePricedRound(prevConfig.shareholders, prevConfig.esopPrograms, cfg, sideLetter);
+  const proRataBase = getProRataBase(cfg, sideLetter);
   // Without a share price nothing converts, and the round shows its own error
-  const withoutProRata = cfg.proRataBase === "yc-side-letter" && calc.sharePrice > 0
+  const withoutProRata = proRataBase === "yc-side-letter" && calc.sharePrice > 0
     ? calc.rows.filter((r) => r.proRata && !sideLetter.safeShares.has(r.id)).map((r) => r.label)
     : [];
 
@@ -224,7 +225,7 @@ export function PricedRoundSettings({ module, onUpdate, previousModule, allModul
                 <div className="sheet-row">
                   <span className="sheet-row-label">Pro-rata based on</span>
                   <Select<ProRataBase>
-                    value={cfg.proRataBase}
+                    value={proRataBase}
                     onChange={(v) => updateConfig({ proRataBase: v })}
                     ariaLabel="Pro-rata based on"
                     options={[

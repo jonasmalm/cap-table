@@ -8,6 +8,7 @@ import { parsePercent } from "@/lib/parseNumber";
 import { isPoolMisplaced } from "@/lib/poolPlacement";
 import type {
   CanvasModule,
+  ConnectionSourceType,
   ModuleConfig,
   LineItem,
   OptionsPoolMode,
@@ -23,7 +24,7 @@ interface OptionsPoolSettingsProps {
   onUpdate: (moduleId: string, config: ModuleConfig) => void;
   previousModule?: CanvasModule | null;
   allModules: CanvasModule[];
-  onStartConnecting: (sourceModuleId: string, autoTargetIndex: number, sourceType?: "options-pool" | "convertible") => void;
+  onStartConnecting: (sourceModuleId: string, autoTargetIndex: number, sourceType?: ConnectionSourceType) => void;
   connectingState: { sourceModuleId: string; sourceType: string; autoTargetIndex: number } | null;
 }
 

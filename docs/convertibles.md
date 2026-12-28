@@ -16,16 +16,31 @@ interest = invested amount × interest rate × days / 365
 
 Some also have a maturity date, when they convert at a set price - and in some cases the company could even repay them. SAFEs do not. The main thing is that the conversion is modelled in the same way.
 
-The YC standard SAFE has three flavors, and none of them has interest or a floor:
-- **Valuation cap:** Post-money cap, no discount
-- **Discount:** Discount, no cap
-- **MFN:** No cap, no discount - but with a Most Favored Nation (MFN) clause, investors can switch to the terms of a SAFE raised later if they are better
+## YC SAFE
+
+YC's SAFEs are standardized, so they have their own module: **YC SAFE**. None of them has interest or a floor.
+
+- **Post-money cap:** a cap, no discount.
+- **Discount:** a discount, no cap. YC's form states what the investor pays instead: a "Discount Rate" of 80% is a 20% discount here.
+- **MFN:** no cap, no discount. But with a Most Favored Nation (MFN) clause, investors can switch to the terms of a SAFE raised later if they are better. If they do, change the type to match.
+- **Post-money cap & discount:** both, and the investor gets the lower of the two prices. YC no longer recommends this form, but it is still around.
+- **Pre-money cap (legacy):** YC's form from before 2018. A cap, and some also have a discount. Leave it at 0% if yours doesn't. If yours has only a discount or MFN, use those types.
+
+Use **Convertible** for everything else.
+
+### The old pre-money cap
+
+In YC's old SAFE, the cap price also counts the options added as part of the round. This gives a lower price, so the new options don't dilute the SAFE investors.
+
+```
+cap price = cap / (capitalization before conversion + new options)
+```
 
 ## Check your own terms
 
 The app is a simplified model. Two agreements with the same cap could still work differently.
 
-One example is new options. YC's post-money SAFE counts the existing option pool when calculating the conversion price, but usually not options added as part of the round. [See how to model that](options.md#before-or-after-a-conversion).
+One example is new options. YC's post-money SAFE counts the existing option pool when calculating the conversion price, but not options added as part of the round. [See how to model that](options.md#before-or-after-a-conversion).
 
 ## Convertible debt or SAFE
 
