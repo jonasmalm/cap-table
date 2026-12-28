@@ -6,7 +6,7 @@
  * - Build assets (/_next/static, hashed and immutable) and icons: cache first.
  * Bump CACHE_VERSION to drop old caches.
  */
-const CACHE_VERSION = "v3";
+const CACHE_VERSION = "v4";
 const CACHE = `cap-table-${CACHE_VERSION}`;
 const SHELL = "/";
 

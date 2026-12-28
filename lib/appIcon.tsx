@@ -2,16 +2,52 @@ import { ImageResponse } from "next/og";
 
 /** App colours (dark theme), shared by the icons and the web app manifest. */
 export const APP_BG = "#0a0a0a";
-const BARS = ["#1e6091", "#168aad", "#52b69a", "#99d98c", "#d9ed92"];
+
+const FOUNDERS = "#168aad";
+const EARLIER = "#99d98c";
+const NEWEST = "#d9ed92";
 
 /**
- * The app icon: rising bars in the module colours, like columns of a cap table.
- * `safeZone` shrinks the artwork into the centre 80% for maskable (adaptive) icons.
+ * The mark: a cap table over three rounds. Founders (blue) shrink as investors stack on top.
+ * Block heights are in units of a 14 × 14 grid, listed top to bottom: columns are 4 wide and all
+ * gaps are 1. With a 1-unit margin that is a 16 × 16 grid, so the favicon lands on whole pixels.
  */
-export function appIcon(size: number, { safeZone = false, rounded = false } = {}) {
-  const inner = size * (safeZone ? 0.56 : 0.7);
-  const gap = inner * 0.05;
-  const barWidth = (inner - gap * (BARS.length - 1)) / BARS.length;
+const MARK_UNITS = 14;
+const ROUNDS: { color: string; units: number }[][] = [
+  [{ color: FOUNDERS, units: 14 }],
+  [
+    { color: EARLIER, units: 4 },
+    { color: FOUNDERS, units: 9 },
+  ],
+  [
+    { color: NEWEST, units: 4 },
+    { color: EARLIER, units: 3 },
+    { color: FOUNDERS, units: 5 },
+  ],
+];
+
+/** The mark at roughly `target` px, rounded to a whole number of pixels per unit so edges stay sharp. */
+function Mark({ target }: { target: number }) {
+  const unit = Math.max(1, Math.round(target / MARK_UNITS));
+  return (
+    <div style={{ display: "flex", gap: unit }}>
+      {ROUNDS.map((blocks, i) => (
+        <div key={i} style={{ display: "flex", flexDirection: "column", gap: unit }}>
+          {blocks.map(({ color, units }, j) => (
+            <div key={j} style={{ width: unit * 4, height: unit * units, background: color }} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The app icon. `safeZone` shrinks the mark into the centre 80% for maskable (adaptive) icons;
+ * `favicon` rounds the tile and lets the mark fill it, so it reads at 16 px.
+ */
+export function appIcon(size: number, { safeZone = false, favicon = false } = {}) {
+  const target = size * (favicon ? MARK_UNITS / 16 : safeZone ? 0.56 : 0.68);
   return new ImageResponse(
     (
       <div
@@ -22,14 +58,10 @@ export function appIcon(size: number, { safeZone = false, rounded = false } = {}
           alignItems: "center",
           justifyContent: "center",
           background: APP_BG,
-          borderRadius: rounded ? size * 0.2 : 0,
+          borderRadius: favicon ? size * 0.2 : 0,
         }}
       >
-        <div style={{ display: "flex", alignItems: "flex-end", width: inner, height: inner, gap }}>
-          {BARS.map((color, i) => (
-            <div key={color} style={{ width: barWidth, height: inner * (0.3 + (0.7 * i) / (BARS.length - 1)), background: color }} />
-          ))}
-        </div>
+        <Mark target={target} />
       </div>
     ),
     { width: size, height: size }
@@ -38,15 +70,12 @@ export function appIcon(size: number, { safeZone = false, rounded = false } = {}
 
 /**
  * Icon for .captable files in the OS file manager: a page with a folded corner and the app's
- * bars. Transparent around the page, like the OS's own document icons.
+ * mark. Transparent around the page, like the OS's own document icons.
  */
 export function fileIcon(size: number) {
   const pageW = size * 0.72;
   const pageH = size * 0.9;
   const fold = pageW * 0.28;
-  const inner = pageW * 0.62;
-  const gap = inner * 0.06;
-  const barWidth = (inner - gap * (BARS.length - 1)) / BARS.length;
   const radius = size * 0.04;
   return new ImageResponse(
     (
@@ -62,7 +91,8 @@ export function fileIcon(size: number) {
             paddingBottom: pageH * 0.14,
             background: APP_BG,
             borderRadius: radius,
-            clipPath: `polygon(0 0, ${pageW - fold}px 0, 100% ${fold}px, 100% 100%, 0 100%)`,
+            // In px: ImageResponse resolves % here against the whole image, not the page.
+            clipPath: `polygon(0px 0px, ${pageW - fold}px 0px, ${pageW}px ${fold}px, ${pageW}px ${pageH}px, 0px ${pageH}px)`,
           }}
         >
           {/* folded corner */}
@@ -76,11 +106,7 @@ export function fileIcon(size: number) {
               background: "linear-gradient(to bottom left, transparent 50%, #3a3a3a 50%)",
             }}
           />
-          <div style={{ display: "flex", alignItems: "flex-end", width: inner, height: inner, gap }}>
-            {BARS.map((color, i) => (
-              <div key={color} style={{ width: barWidth, height: inner * (0.3 + (0.7 * i) / (BARS.length - 1)), background: color }} />
-            ))}
-          </div>
+          <Mark target={pageW * 0.62} />
         </div>
       </div>
     ),
