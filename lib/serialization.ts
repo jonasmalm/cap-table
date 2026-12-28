@@ -121,6 +121,7 @@ export function serializeModules(modules: CanvasModule[], { pretty = true }: { p
           settings: {
             valuationMode: cfg?.valuationMode ?? "target-pre-money",
             targetPreMoney: cfg?.targetPreMoney ?? 5_000_000,
+            targetPostMoney: cfg?.targetPostMoney ?? 6_000_000,
             targetDilution: cfg?.targetDilution ?? 0.2,
             shareDecimals: cfg?.shareDecimals ?? 2,
             proRataBase: cfg?.proRataBase === undefined ? "non-fully-diluted" : cfg.proRataBase,
@@ -319,6 +320,7 @@ export function deserializeModules(json: string): CanvasModule[] {
             ...base,
             valuationMode: str(settings.valuationMode, "target-pre-money"),
             targetPreMoney: num(settings.targetPreMoney, 5_000_000),
+            targetPostMoney: num(settings.targetPostMoney, 6_000_000),
             targetDilution: num(settings.targetDilution, 0.2),
             shareDecimals: num(settings.shareDecimals, 2),
             // Null: not picked yet. Older files without a value had another default.

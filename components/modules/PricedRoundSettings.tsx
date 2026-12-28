@@ -8,7 +8,7 @@ import { parseMoney, parsePercent } from "@/lib/parseNumber";
 import { getSideLetterShares } from "@/lib/sideLetter";
 import type { CanvasModule, ModuleConfig, PricedRoundConfig, ValuationMode, ProRataBase, ProRataMode } from "@/types/modules";
 import { NumberStepper } from "@/components/NumberStepper";
-import { normalizePrevConfig, normalizePricedConfig, computePricedRound, getProRataBase, fmtMoney, MONEY_DECIMALS } from "./PricedRoundModule";
+import { normalizePrevConfig, normalizePricedConfig, computePricedRound, getProRataBase, sumTargetInvestments, fmtMoney, MONEY_DECIMALS } from "./PricedRoundModule";
 
 const SIDE_LETTER_WARNING =
   "The YC side letter only covers shares from YC SAFE modules with a post-money cap that convert in this round. [More in docs](/docs/priced-rounds#yc-safe-pro-rata-side-letter)";
@@ -135,6 +135,12 @@ export function PricedRoundSettings({ module, onUpdate, previousModule, allModul
     [module.id, cfg, onUpdate]
   );
 
+  /** Turning pro-rata on keeps the round as large as the investments typed in so far. */
+  const toggleProRata = (enabled: boolean) => {
+    const typed = enabled ? sumTargetInvestments(cfg, prevConfig.shareholders) : 0;
+    updateConfig({ proRataEnabled: enabled, ...(typed > 0 ? { targetRoundSize: typed } : {}) });
+  };
+
   const inputCellClass =
     "input-cell field w-32 text-right";
 
@@ -158,6 +164,7 @@ export function PricedRoundSettings({ module, onUpdate, previousModule, allModul
                   ariaLabel="Valuation method"
                   options={[
                     { value: "target-pre-money", label: "Pre-money" },
+                    { value: "target-post-money", label: "Post-money" },
                     { value: "target-dilution", label: "Dilution" },
                   ]}
                 />
@@ -167,6 +174,13 @@ export function PricedRoundSettings({ module, onUpdate, previousModule, allModul
                     onChange={(v) => updateConfig({ targetPreMoney: v })}
                     className={inputCellClass}
                     ariaLabel="Target pre-money valuation"
+                  />
+                ) : cfg.valuationMode === "target-post-money" ? (
+                  <CurrencyInput
+                    value={cfg.targetPostMoney}
+                    onChange={(v) => updateConfig({ targetPostMoney: v })}
+                    className={inputCellClass}
+                    ariaLabel="Target post-money valuation"
                   />
                 ) : (
                   <PercentInput
@@ -199,7 +213,7 @@ export function PricedRoundSettings({ module, onUpdate, previousModule, allModul
                 id={`${module.id}-pro-rata`}
                 type="checkbox"
                 checked={cfg.proRataEnabled}
-                onChange={(e) => updateConfig({ proRataEnabled: e.target.checked })}
+                onChange={(e) => toggleProRata(e.target.checked)}
                 onPointerDown={(e) => e.stopPropagation()}
                 className="check"
               />

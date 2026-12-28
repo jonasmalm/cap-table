@@ -25,7 +25,7 @@ export interface ModuleLineItemsConfig {
   esopPrograms: LineItem[];
 }
 
-export type ValuationMode = "target-pre-money" | "target-dilution";
+export type ValuationMode = "target-pre-money" | "target-post-money" | "target-dilution";
 /** What a pro-rata holder's ownership is counted from. "yc-side-letter": see lib/sideLetter.ts. */
 export type ProRataBase = "fully-diluted" | "non-fully-diluted" | "yc-side-letter";
 /**
@@ -58,6 +58,8 @@ export interface PricedRoundConfig extends ModuleLineItemsConfig {
   valuationMode: ValuationMode;
   /** Pre-money valuation in currency units. Used when valuationMode is "target-pre-money". */
   targetPreMoney: number;
+  /** Post-money valuation in currency units. Used when valuationMode is "target-post-money". */
+  targetPostMoney: number;
   /** Dilution fraction 0–1 (e.g. 0.20 = 20%). Used when valuationMode is "target-dilution". */
   targetDilution: number;
   /** Decimal places for share price (0–10). Default 2. */
@@ -285,6 +287,7 @@ export function getDefaultConfig(type: ModuleTypeId): CanvasModule["config"] {
         esopPrograms: [],
         valuationMode: "target-pre-money" as ValuationMode,
         targetPreMoney: 5_000_000,
+        targetPostMoney: 6_000_000,
         targetDilution: 0.20,
         shareDecimals: 2,
         proRataBase: null,

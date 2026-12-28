@@ -13,6 +13,11 @@ import { ModuleSkeleton } from "./ModuleSkeleton";
 export interface PickupInfo {
   /** Pointer position inside the drag source's on-screen rect (screen px). */
   grab: { x: number; y: number };
+  /**
+   * Top-left of the drag source on screen at pickup, which dnd-kit keeps placing the overlay from.
+   * Its `activeNodeRect` isn't that: it can be measured again after the canvas has panned.
+   */
+  start: { x: number; y: number };
   /** Static DOM copy of the lifted column (module drags only). */
   clone: HTMLElement | null;
   /**
@@ -61,6 +66,8 @@ export function DragLayer({ modules, pickup }: DragLayerProps) {
   const offset = pickup ? { x: pickup.grab.x - cardGrab.x, y: pickup.grab.y - cardGrab.y } : { x: 0, y: 0 };
   const origin = `${cardGrab.x}px ${cardGrab.y}px`;
   const { x: offsetX, y: offsetY } = offset;
+  const startX = pickup?.start.x ?? 0;
+  const startY = pickup?.start.y ?? 0;
 
   const sourceIndex = active?.kind === "module" ? modules.findIndex((m) => m.id === active.id) : -1;
 
@@ -69,8 +76,8 @@ export function DragLayer({ modules, pickup }: DragLayerProps) {
    * only — dnd-kit's hit testing uses the pointer, which is untouched.
    */
   const magnet = useMemo<Modifier>(
-    () => ({ transform, over: target, activeNodeRect }) => {
-      if (!target || !activeNodeRect || target.data.current?.type !== "slot") return transform;
+    () => ({ transform, over: target }) => {
+      if (!target || target.data.current?.type !== "slot") return transform;
       if (prefersReducedMotion()) return transform;
       const src = sourceIndex;
       const slot = target.data.current.index as number;
@@ -79,15 +86,15 @@ export function DragLayer({ modules, pickup }: DragLayerProps) {
       if (src >= 1 && (slot === src || slot === src + 1)) {
         rect = droppableRects.get(`slot-${src}`) ?? rect;
       }
-      const cardLeft = activeNodeRect.left + transform.x + offsetX;
-      const cardTop = activeNodeRect.top + transform.y + offsetY;
+      const cardLeft = startX + transform.x + offsetX;
+      const cardTop = startY + transform.y + offsetY;
       const dx = rect.left - cardLeft;
       const dy = rect.top - cardTop;
       const reach = Math.max(cardW * 0.6, 80);
       const f = 0.32 * Math.max(0, 1 - Math.hypot(dx, dy) / reach);
       return { ...transform, x: transform.x + dx * f, y: transform.y + dy * f };
     },
-    [sourceIndex, droppableRects, offsetX, offsetY, cardW]
+    [sourceIndex, droppableRects, offsetX, offsetY, startX, startY, cardW]
   );
 
   const shareholder = modules[0];
