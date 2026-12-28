@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CanvasModule, ConvertibleCalcResults, LineItem, ModuleConfig, ModuleTypeId, OptionsPoolAutoTarget } from "@/types/modules";
 import { getDefaultConfig, SHAREHOLDER_MODULE_ID } from "@/types/modules";
 import { computeRawAutoChange } from "@/components/modules/OptionsPoolModule";
-import { computePricedRound, normalizePricedConfig } from "@/components/modules/PricedRoundModule";
+import { computePricedRound, normalizePricedConfig, sumTargetInvestments } from "@/components/modules/PricedRoundModule";
 import { recalculate } from "@/lib/recalculate";
 import { getSideLetterShares } from "@/lib/sideLetter";
 import { deserializeModules, serializeModules } from "@/lib/serialization";
@@ -319,6 +319,72 @@ describe("a manual valuation", () => {
     expect(roundSharePrice).toBeCloseTo(0.875, 10);
     expect(conversionPrice).toBeCloseTo(0.7, 10);
     expect(impliedPreMoney).toBeCloseTo(7_000_000, 3);
+  });
+});
+
+describe("a post-money valuation", () => {
+  const post = (targetPostMoney: number): ModuleConfig => ({ valuationMode: "target-post-money", targetPostMoney });
+  const typed: ModuleConfig = {
+    proRataEnabled: false,
+    rowConfigs: [{ id: "A", lead: false, proRata: false, targetInvestment: 1_000_000 }],
+  };
+  const onTop: ModuleConfig = {
+    proRataMode: "on-top",
+    proRataBase: "fully-diluted",
+    rowConfigs: [
+      { id: "Founders", lead: false, proRata: true, targetInvestment: 0 },
+      { id: "A", lead: false, proRata: false, targetInvestment: 10_000 },
+    ],
+  };
+
+  it.each([
+    { name: "typed amounts", config: typed, invested: 1_000_000 },
+    { name: "a target size", config: {}, invested: 1_000_000 },
+    // Founders own 99%, so they put in 99 times what A does
+    { name: "pro-rata on top", config: onTop, invested: 1_000_000 },
+  ])("is the pre-money plus the investment, with $name", ({ config, invested }) => {
+    const table = (valuation: ModuleConfig) =>
+      solve([base(), edit([round(5_000_000, 1_000_000, 4)], "round", { ...config, ...valuation })[0]]);
+    const result = table(post(5_000_000 + invested));
+    expect(price(result)).toBe(0.5);
+    expect(rows(result, "round")).toEqual(rows(table({}), "round"));
+  });
+
+  it("settles with a conversion and an automatic pool", () => {
+    const result = solve(edit(reported(4), "round", post(5_700_000)));
+    expect(rows(result, "round")).toEqual(rows(solve(reported(4)), "round"));
+  });
+
+  it("is an error unless higher than the investment", () => {
+    for (const value of [2_000_000, 1_500_000]) {
+      const result = solve(edit(reported(4), "round", post(value)));
+      expect(messages(result).error).toBe("The post-money must be higher than the amount invested.");
+      expect(shares(result, "round", "C")).toBe(0);
+    }
+  });
+
+  it("can be too low for the convertibles and the pool", () => {
+    expect(get(solve(edit(reported(4), "round", post(3_300_000))), "round").config!.impossible).toBeDefined();
+  });
+
+  it("is saved, and older files get the default", () => {
+    const json = serializeModules([base(), edit([round(5_000_000, 1_000_000, 2)], "round", post(7_000_000))[0]]);
+    expect(deserializeModules(json)[1].config).toMatchObject(post(7_000_000));
+    const old = json.replace(/"targetPostMoney": \d+,\s*/, "");
+    expect(old).not.toBe(json);
+    expect(deserializeModules(old)[1].config!.targetPostMoney).toBe(6_000_000);
+  });
+});
+
+describe("the sum of typed investments", () => {
+  it("leaves out removed shareholders", () => {
+    const cfg = normalizePricedConfig(mod("priced-round", "round", {
+      rowConfigs: [["A", 500_000], ["B", 250_000], ["Removed", 100_000]].map(([id, targetInvestment]) => ({
+        id, targetInvestment, lead: false, proRata: false,
+      })),
+    }));
+    expect(sumTargetInvestments(cfg, base().config!.shareholders!)).toBe(750_000);
+    expect(sumTargetInvestments({ ...cfg, rowConfigs: [] }, base().config!.shareholders!)).toBe(0);
   });
 });
 

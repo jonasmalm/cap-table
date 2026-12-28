@@ -14,7 +14,7 @@ import {
   normalizeConversionConfig,
 } from "@/components/modules/ConversionModule";
 import { getActiveTargets } from "@/components/modules/OptionsPoolModule";
-import { normalizePricedConfig } from "@/components/modules/PricedRoundModule";
+import { getTargetPreMoney, normalizePricedConfig } from "@/components/modules/PricedRoundModule";
 
 /** Modules that leave everyone's ownership as it is. */
 const KEEPS_OWNERSHIP: CanvasModule["type"][] = ["totals", "stock-split", "convertible", "safe"];
@@ -45,10 +45,13 @@ function getRoundAmounts(cfg: PricedRoundConfig, shareholderIds: Set<string>) {
   const invested = targetSizeMode && rows.some((r) => r.lead) ? targetSize : typed;
 
   if (cfg.valuationMode === "target-pre-money") return { preMoney: cfg.targetPreMoney, invested };
-  // On-top pro-rata grows the round, and with it the pre-money, by calculated ownership
+  // On-top pro-rata grows the round, which the pre-money then follows from, by calculated ownership
   if (!targetSizeMode && rows.some((r) => r.proRata)) return null;
   const total = targetSizeMode ? targetSize : typed;
-  return { preMoney: total / Math.max(0.001, cfg.targetDilution) - total, invested };
+  const preMoney = getTargetPreMoney(cfg, total);
+  // Has its own error
+  if (cfg.valuationMode === "target-post-money" && preMoney <= 0) return null;
+  return { preMoney, invested };
 }
 
 function checkRound(roundIndex: number, modules: CanvasModule[], shareholderIds: Set<string>): ImpossibleValuation | null {

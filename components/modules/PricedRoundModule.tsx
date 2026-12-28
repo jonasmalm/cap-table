@@ -49,6 +49,7 @@ export function normalizePricedConfig(module: CanvasModule): PricedRoundConfig {
     esopPrograms: Array.isArray(c.esopPrograms) ? c.esopPrograms : [],
     valuationMode: c.valuationMode ?? "target-pre-money",
     targetPreMoney: c.targetPreMoney ?? 5_000_000,
+    targetPostMoney: c.targetPostMoney ?? 6_000_000,
     targetDilution: c.targetDilution ?? 0.20,
     shareDecimals: c.shareDecimals ?? 2,
     // Null is a choice left open. Configs from before that was possible have no value at all.
@@ -61,6 +62,24 @@ export function normalizePricedConfig(module: CanvasModule): PricedRoundConfig {
     unsolved: c.unsolved === true ? true : undefined,
     impossible: c.impossible,
   };
+}
+
+/** Sum of the investments typed in for these shareholders. Rows of removed shareholders don't count. */
+export function sumTargetInvestments(cfg: PricedRoundConfig, shareholders: LineItem[]): number {
+  const ids = new Set(shareholders.map((s) => s.id));
+  return cfg.rowConfigs.reduce((s, r) => s + (ids.has(r.id) ? r.targetInvestment : 0), 0);
+}
+
+/** The pre-money that follows from the valuation method when `invested` is the round's target investment. */
+export function getTargetPreMoney(cfg: PricedRoundConfig, invested: number): number {
+  switch (cfg.valuationMode) {
+    case "target-post-money":
+      return cfg.targetPostMoney - invested;
+    case "target-dilution":
+      return invested / Math.max(0.001, cfg.targetDilution) - invested;
+    default:
+      return cfg.targetPreMoney;
+  }
 }
 
 // ── Calculation engine ────────────────────────────────────────────────────────
@@ -225,8 +244,10 @@ export function computePricedRound(
 
   // Share price — always derived from totalFd (fully-diluted pre-money cap).
   // proRataBase only controls the denominator for pro-rata allocation, not the valuation.
-  const dilutionFrac = Math.max(0.001, cfg.targetDilution);
-  const preMoney = cfg.valuationMode === "target-pre-money" ? cfg.targetPreMoney : totalTarget / dilutionFrac - totalTarget;
+  const preMoney = getTargetPreMoney(cfg, totalTarget);
+  if (cfg.valuationMode === "target-post-money" && totalTarget > 0 && preMoney <= 0) {
+    return errorResult("The post-money must be higher than the amount invested.");
+  }
   const exactPrice = totalFd > 0 ? preMoney / totalFd : 0;
   const sharePrice = roundTo(exactPrice, cfg.shareDecimals);
   if (exactPrice > 0 && sharePrice === 0) return errorResult("Share price rounds to 0. Use more decimals.");

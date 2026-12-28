@@ -337,6 +337,7 @@ export default function Home() {
       const type = el.dataset.moduleType as ModuleTypeId;
       setPickup({
         grab: { x: pointer.clientX - rect.left, y: pointer.clientY - rect.top },
+        start: { x: rect.left, y: rect.top },
         clone: cloneColumn(el),
         // Start the ghost where the stretched column was, so the pop snaps it to the hand.
         popFrom: pending
@@ -356,6 +357,7 @@ export default function Home() {
       const chipRect = chip?.getBoundingClientRect();
       setPickup({
         grab: chipRect ? { x: pointer.clientX - chipRect.left, y: pointer.clientY - chipRect.top } : { x: 0, y: 0 },
+        start: chipRect ? { x: chipRect.left, y: chipRect.top } : { x: pointer.clientX, y: pointer.clientY },
         clone: null,
         popFrom: null,
         scale: scaleRef.current,

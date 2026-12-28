@@ -18,6 +18,7 @@ import { MODULE_THEME, MODULE_HEADER_LABELS, NEUTRAL_ACCENT, accentOf, bandStyle
 import { useDragFeel } from "@/contexts/DragFeelContext";
 import { animate, prefersReducedMotion, springs } from "@/lib/motion";
 import type { SpringPreset } from "@/lib/motion";
+import { armEdges, edgePanStep, NO_EDGES } from "@/lib/edgePan";
 
 export const DELETE_ZONE_ID = "delete-zone";
 
@@ -470,7 +471,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
   // Current zoom scale (shared with the drag overlay) so measurements can be converted from
   // viewport → local content space.
   const { active: carried, deleting, scaleRef, canvasApi } = useDragFeel();
-  const { over } = useDndContext();
+  const { over, activatorEvent, measureDroppableContainers } = useDndContext();
   // Connector lines are hidden while columns are moving under them, then re-measured.
   const [linesSettling, setLinesSettling] = useState(false);
   const transformRef = useRef<ReactZoomPanPinchRef>(null);
@@ -591,6 +592,55 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
       overlay.removeEventListener("mousedown", forward);
     };
   }, []);
+
+  // Carrying a module to the edge of the canvas pans it, also while the pointer is held still.
+  const carriedKind = carried?.kind ?? null;
+  useEffect(() => {
+    if (!carriedKind || !(activatorEvent instanceof MouseEvent)) return;
+    const start = { x: activatorEvent.clientX, y: activatorEvent.clientY };
+    let pointer = start;
+    let armed = NO_EDGES;
+    let lastFrame = performance.now();
+    let lastMeasure = 0;
+    let stale = false;
+    let raf = 0;
+
+    const onMove = (e: PointerEvent) => {
+      pointer = { x: e.clientX, y: e.clientY };
+    };
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const elapsed = now - lastFrame;
+      lastFrame = now;
+      const wrapper = transformRef.current;
+      const row = modulesRowRef.current;
+      const container = canvasContainerRef.current;
+      if (!wrapper || !row || !container) return;
+
+      const canvas = container.getBoundingClientRect();
+      armed = armEdges(armed, pointer, start, canvas);
+      // The remove bin is at the top edge, so a placed module doesn't pan up
+      const edges = carriedKind === "module" ? { ...armed, top: false } : armed;
+      const { dx, dy } = edgePanStep(pointer, canvas, row.getBoundingClientRect(), edges, elapsed);
+      if (dx !== 0 || dy !== 0) {
+        const { positionX, positionY, scale } = wrapper.instance.transformState;
+        wrapper.setTransform(positionX + dx, positionY + dy, scale, 0);
+        stale = true;
+      }
+      // dnd-kit only measures the gaps again when the pointer moves
+      if (stale && now - lastMeasure > 50) {
+        measureDroppableContainers([]);
+        lastMeasure = now;
+        stale = false;
+      }
+    };
+    window.addEventListener("pointermove", onMove);
+    raf = requestAnimationFrame(tick);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      cancelAnimationFrame(raf);
+    };
+  }, [carriedKind, activatorEvent, measureDroppableContainers]);
 
   // Escape key cancels connecting mode
   useEffect(() => {

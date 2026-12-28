@@ -11,6 +11,7 @@ Capitalization is all shares and options before the round, including converted c
 ## Valuation method
 
 - **Pre-money:** you set the pre-money. Ownership follows from how much is invested.
+- **Post-money:** you set the pre-money plus the invested amount. The pre-money follows from how much is invested.
 - **Dilution:** you set how much of the company the round should sell. The pre-money follows from how much is invested.
 
 ### Example: 1m at 5m pre-money
@@ -29,6 +30,19 @@ ownership = invested amount / post-money
 ```
 
 [Open in the app](examples/round-1m-at-5m.captable)
+
+### Example: 1m at 6m post-money
+
+There are 1m shares and options before the round.
+
+```
+pre-money = post-money − invested amount
+  = 6m − 1m = 5m
+share price = pre-money / capitalization
+  = 5m / 1m = 5.00
+```
+
+The post-money stays at 6m if more is invested, so more money means a lower pre-money. It must be higher than the invested amount.
 
 ### Example: 15% dilution
 
@@ -67,7 +81,7 @@ That is more than the 1m pre-money. The app shows an error and doesn't calculate
 
 ## Pro-rata
 
-Pro-rata lets existing owners invest in the round to keep their share of the company. Turn it on in the round's settings and tick who takes part.
+Pro-rata lets existing owners invest in the round to keep their share of the company. Turn it on in the round's settings and tick who takes part. The target round size starts as the sum of the investments you have already entered.
 
 - **Target size:** the round has a fixed size. Pro-rata investors get their share of it. Investors marked **Lead** split what is left.
 - **On top:** pro-rata investors invest on top of the other money. The round grows until they keep their ownership.
