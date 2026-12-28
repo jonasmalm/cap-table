@@ -91,7 +91,8 @@ export function fileIcon(size: number) {
             paddingBottom: pageH * 0.14,
             background: APP_BG,
             borderRadius: radius,
-            clipPath: `polygon(0 0, ${pageW - fold}px 0, 100% ${fold}px, 100% 100%, 0 100%)`,
+            // In px: ImageResponse resolves % here against the whole image, not the page.
+            clipPath: `polygon(0px 0px, ${pageW - fold}px 0px, ${pageW}px ${fold}px, ${pageW}px ${pageH}px, 0px ${pageH}px)`,
           }}
         >
           {/* folded corner */}
