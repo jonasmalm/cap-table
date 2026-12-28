@@ -10,6 +10,7 @@ export const MODULE_THEME: Record<ModuleTypeId, { accent: string | null; on: str
   shareholder: { accent: null, on: null },
   "priced-round": { accent: "var(--mod-priced)", on: "var(--mod-priced-on)" },
   convertible: { accent: "var(--mod-convertible)", on: "var(--mod-convertible-on)" },
+  safe: { accent: "var(--mod-safe)", on: "var(--mod-safe-on)" },
   "options-pool": { accent: "var(--mod-pool)", on: "var(--mod-pool-on)" },
   conversion: { accent: "var(--mod-conversion)", on: "var(--mod-conversion-on)" },
   "stock-split": { accent: "var(--mod-split)", on: "var(--mod-split-on)" },
@@ -40,6 +41,7 @@ export const MODULE_HEADER_LABELS: Record<ModuleTypeId, string> = {
   "options-pool": "New Options",
   "stock-split": "Stock split",
   convertible: "Convertible",
+  safe: "YC SAFE",
   conversion: "Conversion",
   totals: "Totals",
 };
@@ -49,6 +51,7 @@ export const MODULE_SKELETON: Record<ModuleTypeId, { settingsRows: number }> = {
   shareholder: { settingsRows: 0 },
   "priced-round": { settingsRows: 6 },
   convertible: { settingsRows: 6 },
+  safe: { settingsRows: 3 },
   conversion: { settingsRows: 4 },
   "options-pool": { settingsRows: 4 },
   "stock-split": { settingsRows: 1 },

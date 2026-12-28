@@ -55,6 +55,19 @@ describe.each([
     expect(check(floor, conversion(), pool, round())).toBe(false);
   });
 
+  it("is misplaced between a YC SAFE and its Conversion only with a post-money cap", () => {
+    const safe = (safeType: string) =>
+      mod("safe", "safe", { safeType, connectedConversionId: "conversion", investorConfigs: [{ id: "A", investment: 100_000 }] });
+    for (const safeType of ["post-money", "post-money-discount"]) {
+      expect(check(safe(safeType), pool, conversion(), round())).toBe(true);
+      expect(check(safe(safeType), conversion(), pool, round())).toBe(false);
+    }
+    for (const safeType of ["discount", "mfn", "pre-money"]) {
+      expect(check(safe(safeType), pool, conversion(), round())).toBe(false);
+      expect(check(safe(safeType), conversion(), pool, round())).toBe(false);
+    }
+  });
+
   it("can be anywhere without a cap or floor", () => {
     expect(check(note("uncapped"), pool, conversion(), round())).toBe(false);
     expect(check(note("uncapped"), conversion(), pool, round())).toBe(false);

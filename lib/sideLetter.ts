@@ -14,6 +14,8 @@ export interface SideLetterShares {
   safeShares: Map<string, number>;
   /** Options added as part of the round: those after the Conversion, so not counted by the SAFEs' cap. */
   newOptions: number;
+  /** Whether any SAFE with a post-money cap converts in this round. */
+  coversSafe: boolean;
 }
 
 /** Counted in shares right before the round, so after any splits on the way. */
@@ -37,9 +39,9 @@ export function getSideLetterShares(roundId: string, modules: CanvasModule[]): S
       m.config.connectedRoundId === roundId
     ) {
       const results = (m.config.conversionResults ?? {}) as Record<string, ConvertibleCalcResults>;
-      for (const { moduleId, capType, capValue } of getConnectedConvertibles(m.id, modules)) {
+      for (const { moduleId, isSafe, capType, capValue } of getConnectedConvertibles(m.id, modules)) {
         // Having the cap is enough: it also counts when the round price is lower and decides
-        if (capType !== "post-money" || capValue <= 0) continue;
+        if (!isSafe || capType !== "post-money" || capValue <= 0) continue;
         hasConverted = true;
         for (const { id, newShares } of results[moduleId]?.investors ?? []) {
           if (newShares > 0) safeShares.set(id, (safeShares.get(id) ?? 0) + newShares);
@@ -47,5 +49,5 @@ export function getSideLetterShares(roundId: string, modules: CanvasModule[]): S
       }
     }
   }
-  return { safeShares, newOptions };
+  return { safeShares, newOptions, coversSafe: hasConverted };
 }

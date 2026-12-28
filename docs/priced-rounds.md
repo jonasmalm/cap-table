@@ -72,7 +72,7 @@ Pro-rata lets existing owners invest in the round to keep their share of the com
 - **Target size:** the round has a fixed size. Pro-rata investors get their share of it. Investors marked **Lead** split what is left.
 - **On top:** pro-rata investors invest on top of the other money. The round grows until they keep their ownership.
 
-**Pro-rata based on** decides how ownership is counted: with options (fully diluted) or without, or by the [YC SAFE side letter](#yc-safe-pro-rata-side-letter).
+**Pro-rata based on** decides how ownership is counted: with options (fully diluted) or without, or by the [YC SAFE side letter](#yc-safe-pro-rata-side-letter). The side letter is the default when a YC SAFE with a post-money cap converts in the round.
 
 ## Why target and actual differ
 
@@ -101,10 +101,10 @@ pro-rata = shares from the investor's post-money cap SAFEs / Company Capitalizat
 
 **Company Capitalization** is all shares and options right before the round, including all converted convertibles, but without the options added as part of the round.
 
-Only shares from SAFEs with a post-money cap that convert in this round give pro-rata:
+Only shares from YC SAFE modules with a post-money cap that convert in this round give pro-rata:
 
-- **Counts:** a SAFE with a post-money cap, even if it converts at the round price because that is lower.
-- **Doesn't count:** shares from uncapped SAFEs, MFN SAFEs and pre-money caps, and any other shares the investor has. They are still part of the Company Capitalization.
+- **Counts:** a SAFE with a post-money cap, with or without a discount. This is also true if the cap doesn't decide the price.
+- **Doesn't count:** shares from discount and MFN SAFEs, pre-money caps and Convertible modules, and any other shares the investor has. They are still part of the Company Capitalization.
 
 If you tick someone without such a SAFE, they get no pro-rata and the app shows a warning.
 
@@ -133,6 +133,7 @@ The investor owns 9.3% after the round and not 10%, as the new options still dil
 
 ### Good to know
 
+- **YC's old SAFE with a pre-money cap** had a pro-rata right of its own, but for the round **after** the one it converts in.
 - **Place New Options after the Conversion** if the options are part of the round. Options before the Conversion count as existing. [See how to place them](options.md#where-to-place-it).
 - **Promised options** that the existing pool has no room for should be added before the Conversion, so that they count. [See promised options](options.md#promised-options-term-specific-to-yc-safes).
 - **Other pro-rata rights in the same round,** for example from an earlier priced round, are counted differently. Leave those investors unticked and enter their amounts by hand.

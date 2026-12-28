@@ -32,6 +32,7 @@
   /* Module palette */
   --mod-pool: #52b69a;
   --mod-convertible: #d9ed92;
+  --mod-safe: #b5e48c;
   --mod-conversion: #99d98c;
   --mod-priced: #168aad;
   --mod-split: #1e6091;
@@ -40,6 +41,7 @@
   /* Text on a module-coloured fill */
   --mod-pool-on: #0a0a0a;
   --mod-convertible-on: #0a0a0a;
+  --mod-safe-on: #0a0a0a;
   --mod-conversion-on: #0a0a0a;
   --mod-priced-on: #ffffff;
   --mod-split-on: #ffffff;
@@ -53,6 +55,7 @@
   /* Module colour used as text on the page background */
   --mod-priced-text: var(--mod-priced);
   --mod-convertible-text: var(--mod-convertible);
+  --mod-safe-text: var(--mod-safe);
   --mod-conversion-text: var(--mod-conversion);
   --mod-pool-text: var(--mod-pool);
   --mod-split-text: var(--mod-split);
@@ -99,6 +102,7 @@
 
   /* The light accents are darkened when used as text so they stay readable on white. */
   --mod-convertible-text: color-mix(in srgb, var(--mod-convertible) 50%, #000);
+  --mod-safe-text: color-mix(in srgb, var(--mod-safe) 52%, #000);
   --mod-conversion-text: color-mix(in srgb, var(--mod-conversion) 55%, #000);
   --mod-pool-text: color-mix(in srgb, var(--mod-pool) 75%, #000);
 }

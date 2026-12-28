@@ -17,7 +17,7 @@ import { getActiveTargets } from "@/components/modules/OptionsPoolModule";
 import { normalizePricedConfig } from "@/components/modules/PricedRoundModule";
 
 /** Modules that leave everyone's ownership as it is. */
-const KEEPS_OWNERSHIP: CanvasModule["type"][] = ["totals", "stock-split", "convertible"];
+const KEEPS_OWNERSHIP: CanvasModule["type"][] = ["totals", "stock-split", "convertible", "safe"];
 
 /** Whether the target is for the ownership right after the round. */
 export function isTargetAtRound(target: OptionsPoolAutoTarget, roundId: string, modules: CanvasModule[]): boolean {
@@ -64,6 +64,7 @@ function checkRound(roundIndex: number, modules: CanvasModule[], shareholderIds:
   // Walk left from the round. What is left of the pre-money is then the value of the company right
   // after each module, which is what a post-money cap takes its share of.
   let left = preMoney;
+  let newOptionsValue = 0;
   for (let i = roundIndex - 1; i >= 0; i--) {
     const m = modules[i];
     for (const target of poolTargets[i]) {
@@ -74,12 +75,14 @@ function checkRound(roundIndex: number, modules: CanvasModule[], shareholderIds:
           .filter((t) => t.esopProgramId === target.esopProgramId)
           .map((t) => t.targetFdPct)
       );
-      left -= Math.max(0, target.targetFdPct - held) * (preMoney + invested);
+      const added = Math.max(0, target.targetFdPct - held) * (preMoney + invested);
+      left -= added;
+      newOptionsValue += added;
     }
     if (m.type === "conversion") {
       const cfg = normalizeConversionConfig(m);
       if (cfg.conversionSource === "priced-round" && cfg.connectedRoundId === round.id) {
-        left -= minConvertibleValue(getConnectedConvertibles(m.id, modules), shareholderIds, left);
+        left -= minConvertibleValue(getConnectedConvertibles(m.id, modules), shareholderIds, left, newOptionsValue);
       }
     }
   }

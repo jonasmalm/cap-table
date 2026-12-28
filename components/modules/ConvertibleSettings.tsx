@@ -1,110 +1,17 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Select } from "@/components/Select";
 import { useEditKeys } from "@/components/useEditKeys";
-import { parseMoney, parsePercent } from "@/lib/parseNumber";
-import type {
-  CanvasModule,
-  ModuleConfig,
-  CapType,
-  ConvertibleCalcResults,
-} from "@/types/modules";
-import { MODULE_LABELS } from "@/types/modules";
-import { getPriceDecimals, normalizeConversionConfig } from "./ConversionModule";
+import type { CapType } from "@/types/modules";
 import { normalizeConvertibleConfig } from "./ConvertibleModule";
-import { fmtMoney } from "./PricedRoundModule";
-
-interface ConvertibleSettingsProps {
-  module: CanvasModule;
-  onUpdate: (moduleId: string, config: ModuleConfig) => void;
-  allModules: CanvasModule[];
-  onStartConnecting: (sourceModuleId: string, autoTargetIndex: number, sourceType?: "options-pool" | "convertible") => void;
-  connectingState: { sourceModuleId: string; sourceType: string; autoTargetIndex: number } | null;
-}
-
-// ── Shared input components ───────────────────────────────────────────────────
-
-function CurrencyInput({
-  value,
-  onChange,
-  className,
-}: {
-  value: number;
-  onChange: (v: number) => void;
-  className?: string;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const { onKeyDown, consumeCancel } = useEditKeys();
-
-  const formatted =
-    value === 0
-      ? "$0"
-      : value.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 0 });
-
-  return (
-    <input
-      type="text"
-      value={editing ? draft : formatted}
-      onFocus={() => { setDraft(String(value)); setEditing(true); }}
-      onBlur={() => {
-        if (consumeCancel()) {
-          setEditing(false);
-          return;
-        }
-        onChange(parseMoney(draft));
-        setEditing(false);
-      }}
-      onChange={(e) => setDraft(e.target.value)}
-      onKeyDown={onKeyDown}
-      onPointerDown={(e) => e.stopPropagation()}
-      className={className}
-    />
-  );
-}
-
-function PercentInput({
-  value,
-  onChange,
-  className,
-  min = 0,
-  max = 99.9,
-}: {
-  value: number;
-  onChange: (v: number) => void;
-  className?: string;
-  min?: number;
-  max?: number;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const { onKeyDown, consumeCancel } = useEditKeys();
-
-  const formatted = (value * 100).toFixed(2) + "%";
-  const editValue = String(Math.round(value * 10000) / 100);
-
-  return (
-    <input
-      type="text"
-      value={editing ? draft : formatted}
-      onFocus={() => { setDraft(editValue); setEditing(true); }}
-      onBlur={() => {
-        if (consumeCancel()) {
-          setEditing(false);
-          return;
-        }
-        const pct = parsePercent(draft);
-        onChange(Math.min(max, Math.max(min, pct)) / 100);
-        setEditing(false);
-      }}
-      onChange={(e) => setDraft(e.target.value)}
-      onKeyDown={onKeyDown}
-      onPointerDown={(e) => e.stopPropagation()}
-      className={className}
-    />
-  );
-}
+import {
+  ConversionLink,
+  ConversionOutput,
+  CurrencyInput,
+  PercentInput,
+  type InstrumentSettingsProps,
+} from "./InstrumentSettings";
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -114,29 +21,8 @@ export function ConvertibleSettings({
   allModules,
   onStartConnecting,
   connectingState,
-}: ConvertibleSettingsProps) {
+}: InstrumentSettingsProps) {
   const cfg = normalizeConvertibleConfig(module);
-
-  const connectedConversion = cfg.connectedConversionId
-    ? allModules.find((m) => m.id === cfg.connectedConversionId && m.type === "conversion")
-    : null;
-
-  const calcResults: ConvertibleCalcResults | undefined = connectedConversion?.config?.conversionResults
-    ? (connectedConversion.config.conversionResults as Record<string, ConvertibleCalcResults>)[module.id]
-    : undefined;
-
-  // Show the price with the decimals it is rounded to, else with those of the round it converts in.
-  const conversionConfig = connectedConversion ? normalizeConversionConfig(connectedConversion) : null;
-  const connectedRound = conversionConfig?.conversionSource === "priced-round"
-    ? allModules.find((m) => m.id === conversionConfig.connectedRoundId && m.type === "priced-round")
-    : undefined;
-  const roundDecimals = connectedRound?.config?.shareDecimals;
-  const convPriceDecimals = (conversionConfig && getPriceDecimals(conversionConfig))
-    ?? Math.max(4, typeof roundDecimals === "number" ? roundDecimals : 0);
-
-  const isThisConnecting =
-    connectingState?.sourceModuleId === module.id &&
-    connectingState?.sourceType === "convertible";
 
   function patch(p: Partial<typeof cfg>) {
     onUpdate(module.id, { ...cfg, ...p });
@@ -269,70 +155,16 @@ export function ConvertibleSettings({
             </div>
           </div>
 
-          {/* Convert in (connection) */}
-          <div className={rowClass}>
-            <span className={`${labelClass} ${connectedConversion || isThisConnecting ? "" : "!text-mod-error-text"}`}>Converted in</span>
-            <button
-              title={
-                isThisConnecting
-                  ? "Click a Conversion module to connect…"
-                  : connectedConversion
-                  ? `Connected to: ${MODULE_LABELS[connectedConversion.type] ?? connectedConversion.id}`
-                  : "Click to connect to a Conversion module"
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                onStartConnecting(module.id, 0, "convertible");
-              }}
-              className={`chip
-                ${isThisConnecting
-                  ? "text-mod-convertible-text bg-mod-convertible/20 animate-pulse"
-                  : connectedConversion
-                  ? "text-mod-convertible-text bg-mod-convertible/15 hover:bg-mod-convertible/30"
-                  : "chip-missing"
-                }`}
-              aria-label="Connect to Conversion module"
-              data-guide="convertible-link"
-            >
-              <span aria-hidden className={`chip-dot ${isThisConnecting || connectedConversion ? "chip-dot-on" : ""}`} />
-            </button>
-          </div>
+          <ConversionLink
+            module={module}
+            sourceType="convertible"
+            allModules={allModules}
+            onStartConnecting={onStartConnecting}
+            connectingState={connectingState}
+          />
         </div>
 
-        {/* ── Outputs ── */}
-        <div className="flex flex-col">
-          <span className="sheet-label">Output</span>
-
-          {(["Conversion type", "Conv. price", "Pre-money", "Total converted", "Dilution"] as const).map((label, i) => {
-            let value = "—";
-            if (calcResults && calcResults.status === "ok") {
-              if (i === 0) {
-                const t = calcResults.conversionType;
-                value = t.charAt(0).toUpperCase() + t.slice(1);
-              } else if (i === 1) {
-                value = calcResults.conversionPrice > 0 ? fmtMoney(calcResults.conversionPrice, convPriceDecimals) : "—";
-              } else if (i === 2) {
-                // conversionPrice × preConvCap — the implied pre-money for this convertible's price
-                const impliedPreMoney = calcResults.roundSharePrice > 0
-                  ? calcResults.conversionPrice * (calcResults.preMoneyActual / calcResults.roundSharePrice)
-                  : 0;
-                value = impliedPreMoney > 0 ? fmtMoney(impliedPreMoney, 0) : "—";
-              } else if (i === 3) {
-                value = calcResults.totalConverted > 0 ? fmtMoney(calcResults.totalConverted, 0) : "—";
-              } else {
-                // shares issued by this convertible / post-money cap (after all conversions)
-                value = calcResults.dilution > 0 ? (calcResults.dilution * 100).toFixed(2) + "%" : "—";
-              }
-            }
-            return (
-              <div key={label} className="sheet-row">
-                <span className="sheet-row-label">{label}</span>
-                <span className="text-ink-text tabular-nums">{value}</span>
-              </div>
-            );
-          })}
-        </div>
-
+        <ConversionOutput module={module} allModules={allModules} />
       </div>
     </div>
   );

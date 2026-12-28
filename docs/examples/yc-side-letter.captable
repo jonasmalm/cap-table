@@ -15,16 +15,12 @@
       }
     },
     {
-      "type": "convertible",
+      "type": "safe",
       "settings": {
-        "capType": "post-money",
-        "capValue": 5000000,
-        "discount": 0,
-        "hasInterest": false,
-        "interestRate": 0.05,
-        "daysToConversion": 365,
-        "hasFloor": false,
-        "floorValue": 0,
+        "safeType": "post-money",
+        "postMoneyCap": 5000000,
+        "preMoneyCap": 16000000,
+        "discount": 0.2,
         "connectedConversionIndex": 2
       },
       "inputs": {

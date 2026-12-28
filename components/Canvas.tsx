@@ -3,7 +3,7 @@
 import { Fragment, useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import type { ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
-import type { CanvasModule, ModuleTypeId, ModuleConfig, LineItem, ModuleLineItemsConfig, OptionsPoolAutoTarget, ConvertibleConfig } from "@/types/modules";
+import type { CanvasModule, ModuleTypeId, ConnectionSourceType, ModuleConfig, LineItem, ModuleLineItemsConfig, OptionsPoolAutoTarget, ConvertibleConfig } from "@/types/modules";
 import { SHAREHOLDER_MODULE_ID, getDefaultConfig } from "@/types/modules";
 import { ModuleRenderer, ModuleSettingsRenderer } from "./modules";
 import type { ConnectingState } from "./modules";
@@ -32,6 +32,7 @@ function getEditableColumnCount(type: ModuleTypeId): number {
     case "shareholder":   return 2;
     case "priced-round":  return 1;
     case "convertible":   return 1;
+    case "safe":          return 1;
     case "options-pool":  return 1;
     default:              return 0;
   }
@@ -268,7 +269,7 @@ function getPreviousDataModule(
 interface Connection {
   fromModuleId: string;
   toModuleId: string;
-  sourceType: "options-pool" | "convertible" | "conversion";
+  sourceType: ConnectionSourceType;
 }
 
 function collectConnections(modules: CanvasModule[]): Connection[] {
@@ -283,11 +284,11 @@ function collectConnections(modules: CanvasModule[]): Connection[] {
           result.push({ fromModuleId: mod.id, toModuleId: t.connectedModuleId, sourceType: "options-pool" });
         }
       }
-    } else if (mod.type === "convertible") {
+    } else if (mod.type === "convertible" || mod.type === "safe") {
       const connectedConversionId = (mod.config as Partial<ConvertibleConfig>)?.connectedConversionId
         ?? (mod.config as Record<string, unknown>)?.connectedRoundId as string | undefined;
       if (connectedConversionId) {
-        result.push({ fromModuleId: mod.id, toModuleId: connectedConversionId, sourceType: "convertible" });
+        result.push({ fromModuleId: mod.id, toModuleId: connectedConversionId, sourceType: mod.type });
       }
     } else if (mod.type === "conversion") {
       const connectedRoundId = (mod.config as Record<string, unknown>)?.connectedRoundId as string | undefined;
@@ -464,7 +465,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
   // Refs for each module column (keyed by module id) — kept for potential X-centering use
   const moduleColRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
-  const [svgLines, setSvgLines] = useState<{ x1: number; x2: number; cardBottom: number; dropY: number; sourceType: "options-pool" | "convertible" | "conversion" }[]>([]);
+  const [svgLines, setSvgLines] = useState<{ x1: number; x2: number; cardBottom: number; dropY: number; sourceType: ConnectionSourceType }[]>([]);
   const modulesRowRef = useRef<HTMLDivElement>(null);
   // Current zoom scale (shared with the drag overlay) so measurements can be converted from
   // viewport → local content space.
@@ -618,7 +619,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
     const s = scaleRef.current;
 
     // Measure raw center positions for each connection.
-    type RawConn = { fromId: string; toId: string; cx1: number; cx2: number; cardBottom: number; sourceType: "options-pool" | "convertible" | "conversion" };
+    type RawConn = { fromId: string; toId: string; cx1: number; cx2: number; cardBottom: number; sourceType: ConnectionSourceType };
     const rawConns: RawConn[] = [];
     for (const conn of connections) {
       const fromCard = container.querySelector(`[data-module-card-id="${conn.fromModuleId}"]`);
@@ -858,7 +859,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
     return () => clearTimeout(t);
   }, [carriedPaletteHeight]);
 
-  function handleStartConnecting(sourceModuleId: string, autoTargetIndex: number, sourceType: "options-pool" | "convertible" | "conversion" = "options-pool") {
+  function handleStartConnecting(sourceModuleId: string, autoTargetIndex: number, sourceType: ConnectionSourceType = "options-pool") {
     setConnectingState({ sourceModuleId, sourceType, autoTargetIndex });
   }
 
@@ -878,7 +879,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
         i === connectingState.autoTargetIndex ? { ...t, connectedModuleId: targetModuleId } : t
       );
       onUpdateModule(connectingState.sourceModuleId, { ...esopMod.config, autoTargets: updated });
-    } else if (connectingState.sourceType === "convertible") {
+    } else if (connectingState.sourceType === "convertible" || connectingState.sourceType === "safe") {
       const convMod = modules.find((m) => m.id === connectingState.sourceModuleId);
       if (!convMod) return;
       onUpdateModule(connectingState.sourceModuleId, { ...convMod.config, connectedConversionId: targetModuleId });
@@ -1051,7 +1052,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
               const isAfterSource = isConnecting && i + 1 > sourceModuleIndex;
               const isConnectable = isAfterSource && !isSourceModule && (
                 connectingState!.sourceType === "options-pool" ||
-                (connectingState!.sourceType === "convertible" && mod.type === "conversion") ||
+                ((connectingState!.sourceType === "convertible" || connectingState!.sourceType === "safe") && mod.type === "conversion") ||
                 (connectingState!.sourceType === "conversion" && mod.type === "priced-round")
               );
               return (

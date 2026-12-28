@@ -62,7 +62,8 @@ export interface PricedRoundConfig extends ModuleLineItemsConfig {
   targetDilution: number;
   /** Decimal places for share price (0–10). Default 2. */
   shareDecimals: number;
-  proRataBase: ProRataBase;
+  /** Null until the user picks one: it then follows from what converts in the round. See getProRataBase. */
+  proRataBase: ProRataBase | null;
   /** When false, pro-rata and lead flags are ignored and every row is entered manually. */
   proRataEnabled: boolean;
   proRataMode: ProRataMode;
@@ -130,6 +131,8 @@ export interface ConvertibleCalcResults {
   preMoneyActual: number;
   totalConverted: number;
   dilution: number;
+  /** The pre-money valuation that the conversion price corresponds to. Equal to a pre-money cap that decides. */
+  impliedPreMoney: number;
   investors: ConvertibleInvestorResult[];
 }
 
@@ -149,6 +152,29 @@ export interface ConvertibleConfig extends ModuleLineItemsConfig {
   /** ID of the conversion module this convertible converts into. Null when unconnected. */
   connectedConversionId: string | null;
   /** Per-shareholder investment amounts. Shareholders absent here (or with investment=0) are not investing. */
+  investorConfigs: ConvertibleInvestorConfig[];
+}
+
+// ── YC SAFE ───────────────────────────────────────────────────────────────────
+
+/**
+ * YC's standard forms. YC no longer recommends "post-money-discount" (both a cap and a discount), and
+ * "pre-money" is from before 2018. See lib/safe.ts for their terms.
+ */
+export type SafeType = "post-money" | "discount" | "mfn" | "post-money-discount" | "pre-money";
+
+export interface SafeConfig extends ModuleLineItemsConfig {
+  safeType: SafeType;
+  /** Used when safeType is "post-money" or "post-money-discount". */
+  postMoneyCap: number;
+  /** Used when safeType is "pre-money". */
+  preMoneyCap: number;
+  /** 0–1 discount fraction. Used when safeType is "pre-money", where it is optional: 0 for none. */
+  preMoneyDiscount: number;
+  /** 0–1 discount fraction. Used when safeType is "discount" or "post-money-discount". */
+  discount: number;
+  /** ID of the conversion module this SAFE converts in. Null when unconnected. */
+  connectedConversionId: string | null;
   investorConfigs: ConvertibleInvestorConfig[];
 }
 
@@ -183,8 +209,12 @@ export type ModuleTypeId =
   | "options-pool"
   | "stock-split"
   | "convertible"
+  | "safe"
   | "conversion"
   | "totals";
+
+/** Module types that link to a module further right. */
+export type ConnectionSourceType = "options-pool" | "convertible" | "safe" | "conversion";
 
 export interface CanvasModule {
   id: string;
@@ -199,6 +229,7 @@ export const MODULE_LABELS: Record<ModuleTypeId, string> = {
   "options-pool": "New Options",
   "stock-split": "Stock split",
   convertible: "Convertible",
+  safe: "YC SAFE",
   conversion: "Conversion",
   totals: "Totals",
 };
@@ -256,7 +287,7 @@ export function getDefaultConfig(type: ModuleTypeId): CanvasModule["config"] {
         targetPreMoney: 5_000_000,
         targetDilution: 0.20,
         shareDecimals: 2,
-        proRataBase: "non-fully-diluted" as ProRataBase,
+        proRataBase: null,
         proRataEnabled: false,
         proRataMode: "target-size" as ProRataMode,
         targetRoundSize: 1_000_000,
@@ -287,6 +318,18 @@ export function getDefaultConfig(type: ModuleTypeId): CanvasModule["config"] {
         daysToConversion: 365,
         hasFloor: false,
         floorValue: 1_000_000,
+        connectedConversionId: null,
+        investorConfigs: [],
+      } as CanvasModule["config"];
+    case "safe":
+      return {
+        shareholders: [],
+        esopPrograms: [],
+        safeType: "post-money" as SafeType,
+        postMoneyCap: 20_000_000,
+        preMoneyCap: 16_000_000,
+        preMoneyDiscount: 0,
+        discount: 0.20,
         connectedConversionId: null,
         investorConfigs: [],
       } as CanvasModule["config"];

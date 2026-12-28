@@ -51,7 +51,7 @@ cap price = cap / (capitalization before conversion + new options)
 cap price = cap / capitalization before conversion
 ```
 
-The formulas are for a pre-money cap. With a post-money cap, the shares from the convertibles are also included, but the new options work in the same way.
+The formulas are for a Convertible with a pre-money cap. With a post-money cap, the shares from the convertibles are also included, but the new options work in the same way.
 
 This only matters if the investors convert at the cap. If they convert at the round price, with or without a discount, only the existing shareholders are diluted. The conversion price is tied to the round price, which already includes the new options, so the order makes no difference.
 
@@ -62,8 +62,8 @@ This is also true for a YC SAFE with a post-money cap. If the round price is low
 | Your convertible | Place New Options |
 |---|---|
 | YC SAFE with a post-money cap | After |
-| YC SAFE without a cap | Doesn't matter |
-| YC's old SAFE with a pre-money cap (before 2018) | Before |
+| YC SAFE without a cap (discount or MFN) | Doesn't matter |
+| YC's old SAFE with a pre-money cap (before 2018), as a YC SAFE module | After. The app counts the new options anyway |
 | Other convertibles with a cap | Usually after, but check your agreement |
 
 To check your agreement, find how the share price at the cap is calculated. It is the cap divided by a number of shares. Does that number include the new options added in the priced round?
@@ -76,7 +76,7 @@ To check your agreement, find how the share price at the cap is calculated. It i
 - **Options added before the round,** and not as part of it, should be placed before the Conversion.
 - **The warning in New Options** shows when you add options between a convertible with a cap or floor and its Conversion. If your options should be there, you can ignore it.
 - **Promised options and YC post-money SAFEs:** see [below](#promised-options-term-specific-to-yc-safes).
-- **Both a YC post-money SAFE and an old YC pre-money SAFE:** black magic edge-case, no order is right for both. Place New Options after, but the old SAFE then gets too few shares.
+- **Both a YC post-money SAFE and an old YC pre-money SAFE:** place New Options after the Conversion. Only the [old SAFE's cap](convertibles.md#the-old-pre-money-cap) counts them.
 - **Floor:** if a convertible converts at the floor, the order matters in the same way as for a cap.
 
 ## Promised options (term specific to YC SAFEs)

@@ -28,13 +28,13 @@ const dropStep = (text: string, type: ModuleTypeId): TourStep => ({
 });
 
 export const TOUR_STEPS: TourStep[] = [
-  dropStep(EXAMPLE_TEXT.convertible, "convertible"),
+  dropStep(EXAMPLE_TEXT.safe, "safe"),
   dropStep(EXAMPLE_TEXT.conversion, "conversion"),
   {
     text: EXAMPLE_TEXT.link,
-    targets: ["[data-connect-target]", '[data-guide="convertible-link"]'],
+    targets: ["[data-connect-target]", '[data-guide="safe-link"]'],
     isDone: (_, next) =>
-      next.some((m) => m.type === "convertible" && next.some((c) => c.type === "conversion" && c.id === m.config?.connectedConversionId)),
+      next.some((m) => m.type === "safe" && next.some((c) => c.type === "conversion" && c.id === m.config?.connectedConversionId)),
   },
   dropStep(EXAMPLE_TEXT.round, "priced-round"),
   dropStep(EXAMPLE_TEXT.options, "options-pool"),
@@ -92,9 +92,9 @@ export function fillTour(modules: CanvasModule[], step: number): CanvasModule[] 
   };
   const link = (m: CanvasModule, config: ModuleConfig): CanvasModule => ({ ...m, config: { ...m.config, ...config } });
 
-  let convertible = take("convertible", 0, {
-    capType: "post-money",
-    capValue: 2_000_000,
+  let safe = take("safe", 0, {
+    safeType: "post-money",
+    postMoneyCap: 2_000_000,
     investorConfigs: [{ id: angel, investment: 100_000 }],
   });
   let conversion = take("conversion", 1, { conversionSource: "manual", manualPreMoney: 10_000_000 });
@@ -107,13 +107,13 @@ export function fillTour(modules: CanvasModule[], step: number): CanvasModule[] 
   const totals = take("totals", 3, {});
   let options = take("options-pool", 4, { mode: "automatic" });
 
-  if (step >= 2 && convertible && conversion) convertible = link(convertible, { connectedConversionId: conversion.id });
+  if (step >= 2 && safe && conversion) safe = link(safe, { connectedConversionId: conversion.id });
   if (conversion && round) conversion = link(conversion, { conversionSource: "priced-round", connectedRoundId: round.id });
   if (options && round) {
     options = link(options, { autoTargets: [{ esopProgramId: esop, targetFdPct: 0.1, connectedModuleId: round.id }] });
   }
 
-  const ordered = [base, convertible, conversion, options, round, totals].filter((m) => m !== null);
+  const ordered = [base, safe, conversion, options, round, totals].filter((m) => m !== null);
   const used = new Set(ordered.map((m) => m.id));
   return [...ordered, ...modules.filter((m) => !used.has(m.id))];
 }

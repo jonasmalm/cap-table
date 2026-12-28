@@ -14,6 +14,7 @@ import type { Notice } from "@/lib/useNotices";
 /** Shareholder is fixed at index 0 and not in the menu. */
 const MODULE_TYPES: ModuleTypeId[] = [
   "convertible",
+  "safe",
   "conversion",
   "options-pool",
   "priced-round",

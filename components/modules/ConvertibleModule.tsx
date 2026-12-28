@@ -15,6 +15,7 @@ import { fmtMoney } from "./PricedRoundModule";
 import { GridCell } from "@/components/GridCell";
 import { useGridNavigation, type ClearHandler, type PasteHandler } from "@/contexts/GridNavigationContext";
 import { findOrAddBaseRow, pasteTargets } from "@/lib/gridPaste";
+import { normalizeSafeConfig } from "@/lib/safe";
 import { parseMoney } from "@/lib/parseNumber";
 
 interface ConvertibleModuleProps {
@@ -94,6 +95,7 @@ function CurrencyInput({
 
 // ── Component ──────────────────────────────────────────────────────────────────
 
+/** The table of a Convertible or a YC SAFE. */
 export function ConvertibleModule({
   module,
   onUpdate,
@@ -102,30 +104,31 @@ export function ConvertibleModule({
   columnOffset = 0,
 }: ConvertibleModuleProps) {
   const prevConfig = normalizePrevConfig(previousModule ?? null);
-  const cfg = normalizeConvertibleConfig(module);
+  // A SAFE has the same table. Only the investments are written back, so its config stays its own.
+  const { investorConfigs, connectedConversionId, hasInterest: showInterest } = module.type === "safe"
+    ? { ...normalizeSafeConfig(module), hasInterest: false }
+    : normalizeConvertibleConfig(module);
 
   // Find connected conversion module and read back calculated results
-  const connectedConversion = cfg.connectedConversionId
-    ? allModules.find((m) => m.id === cfg.connectedConversionId && m.type === "conversion")
+  const connectedConversion = connectedConversionId
+    ? allModules.find((m) => m.id === connectedConversionId && m.type === "conversion")
     : null;
   const calcResults = connectedConversion?.config?.conversionResults
     ? (connectedConversion.config.conversionResults as Record<string, ConvertibleCalcResults>)[module.id]
     : undefined;
 
   function getInvestment(shareholderId: string): number {
-    return cfg.investorConfigs.find((ic) => ic.id === shareholderId)?.investment ?? 0;
+    return investorConfigs.find((ic) => ic.id === shareholderId)?.investment ?? 0;
   }
 
   function updateInvestment(shareholderId: string, investment: number) {
-    const existing = cfg.investorConfigs.find((ic) => ic.id === shareholderId);
+    const existing = investorConfigs.find((ic) => ic.id === shareholderId);
     const updated: ConvertibleInvestorConfig = { id: shareholderId, investment };
     const next = existing
-      ? cfg.investorConfigs.map((ic) => (ic.id === shareholderId ? updated : ic))
-      : [...cfg.investorConfigs, updated];
-    onUpdate(module.id, { ...cfg, investorConfigs: next });
+      ? investorConfigs.map((ic) => (ic.id === shareholderId ? updated : ic))
+      : [...investorConfigs, updated];
+    onUpdate(module.id, { investorConfigs: next });
   }
-
-  const showInterest = cfg.hasInterest;
 
   const { registerPasteHandler, registerClearHandler } = useGridNavigation();
   const onPaste = useEffectEvent<PasteHandler>((paste) => {
@@ -138,7 +141,7 @@ export function ConvertibleModule({
     const baseShareholders = [...((shareholderModule?.config?.shareholders ?? []) as LineItem[])];
     const baseEsops = (shareholderModule?.config?.esopPrograms ?? []) as LineItem[];
     const baseCount = baseShareholders.length;
-    const newInvestorConfigs = [...cfg.investorConfigs];
+    const newInvestorConfigs = [...investorConfigs];
     for (const target of targets) {
       const v = parseMoney(target.line[pastedCol]);
       const sh = prevConfig.shareholders[target.index] ?? findOrAddBaseRow(baseShareholders, baseEsops, target);
@@ -166,8 +169,8 @@ export function ConvertibleModule({
       if (sh) clearIds.add(sh.id);
     }
     if (clearIds.size === 0) return;
-    const next = cfg.investorConfigs.map((ic) => (clearIds.has(ic.id) ? { ...ic, investment: 0 } : ic));
-    onUpdate(module.id, { ...cfg, investorConfigs: next });
+    const next = investorConfigs.map((ic) => (clearIds.has(ic.id) ? { ...ic, investment: 0 } : ic));
+    onUpdate(module.id, { investorConfigs: next });
   });
   useEffect(() => {
     return registerClearHandler((cells) => onClear(cells));
@@ -184,10 +187,10 @@ export function ConvertibleModule({
 
   const minWidth = showInterest ? 420 : 300;
 
-  const overlayError = cfg.connectedConversionId && calcResults?.status === "error"
+  const overlayError = connectedConversionId && calcResults?.status === "error"
     ? (calcResults.statusMessage ?? "Conversion error")
     : null;
-  const overlayPending = !cfg.connectedConversionId
+  const overlayPending = !connectedConversionId
     ? "Not connected to a Conversion module"
     : (!calcResults || calcResults.status === "pending")
     ? "Conversion pending"

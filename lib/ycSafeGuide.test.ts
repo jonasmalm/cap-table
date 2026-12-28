@@ -5,6 +5,10 @@
  * - "Other new investors" get what is left of the round's rounded total. The app rounds each investor
  *   down, so they get up to 2 shares fewer here.
  * - Some percentages are adjusted so that the columns sum to 100%.
+ * - In Example 2, only the old SAFE's price is rounded to 4 decimals. This is likely a slip in the guide,
+ *   and not a term of the agreement, so the app doesn't do it by itself. A Conversion rounds all prices or
+ *   none, so the exact numbers take one Conversion per SAFE. With one that doesn't round, investor A gets
+ *   a few more shares. The fixture has the unrounded numbers too.
  * - The text on p. 26 gives the Example 2 Series A price as $1.1144. The calculation uses $1.1115.
  */
 import { describe, expect, it } from "vitest";
@@ -30,6 +34,7 @@ interface CapTable {
 interface Safe {
   purchase_amount: number;
   valuation_cap: number;
+  cap_type: "post_money" | "pre_money";
 }
 
 interface Financing {
@@ -46,6 +51,7 @@ interface Financing {
     cap_table_after_safe_conversion: CapTable;
     cap_table_after_round: CapTable;
   };
+  full_precision_reference?: { investor_a_conversion_shares: number };
 }
 
 const financing = (id: string) => guide.cases.find((c) => c.id === id) as unknown as Financing;
@@ -61,13 +67,13 @@ const mod = (type: ModuleTypeId, id: string, config: ModuleConfig): CanvasModule
   id, type, config: { ...getDefaultConfig(type), ...config },
 });
 
-const safe = (investor: string, { purchase_amount, valuation_cap }: Safe) =>
-  mod("convertible", `safe-${investor}`, {
-    capType: "post-money",
-    capValue: valuation_cap,
-    discount: 0,
+const safe = (investor: string, { purchase_amount, valuation_cap, cap_type }: Safe, conversionId = "conversion") =>
+  mod("safe", `safe-${investor}`, {
+    ...(cap_type === "post_money"
+      ? { safeType: "post-money", postMoneyCap: valuation_cap }
+      : { safeType: "pre-money", preMoneyCap: valuation_cap }),
     investorConfigs: [{ id: investor, investment: purchase_amount }],
-    connectedConversionId: "conversion",
+    connectedConversionId: conversionId,
   });
 
 /** The guide's own, rounded pool increase. */
@@ -81,8 +87,11 @@ const automaticPool = () =>
     autoTargets: [{ esopProgramId: "options_available", targetFdPct: 0.1, connectedModuleId: "round" }],
   });
 
-/** `sideLetter`: B's pro rata is calculated, and not the guide's amount typed in. */
-function solve({ inputs, expected }: Financing, pool: CanvasModule, { sideLetter = false } = {}): CanvasModule[] {
+/**
+ * `sideLetter`: B's pro rata is calculated, and not the guide's amount typed in.
+ * `roundA`: A's SAFE has its own Conversion, which rounds its price to 4 decimals.
+ */
+function solve({ inputs, expected }: Financing, pool: CanvasModule, { sideLetter = false, roundA = false } = {}): CanvasModule[] {
   const { cap_table: before, safes, round } = inputs;
   const proRata = Math.round(round.new_money * expected.investor_b_pro_rata.pct_used) / 100;
   return recalculate([
@@ -101,8 +110,9 @@ function solve({ inputs, expected }: Financing, pool: CanvasModule, { sideLetter
         ],
       },
     },
-    safe("investor_a", safes.investor_a),
+    safe("investor_a", safes.investor_a, roundA ? "conversion-a" : "conversion"),
     safe("investor_b", safes.investor_b),
+    ...(roundA ? [mod("conversion", "conversion-a", { conversionSource: "priced-round", connectedRoundId: "round", roundConversionPrice: true, conversionPriceDecimals: 4 })] : []),
     mod("conversion", "conversion", { conversionSource: "priced-round", connectedRoundId: "round" }),
     pool,
     mod("priced-round", "round", {
@@ -212,13 +222,58 @@ describe("YC Safe User Guide, Example 1: two post-money SAFEs", () => {
   });
 });
 
+// Only the old SAFE's cap includes the round's new options, which come after the Conversion here.
+describe("YC Safe User Guide, Example 2: an old pre-money and a post-money SAFE", () => {
+  describe.each([
+    { name: "Series A, both convert at the cap", id: "ex2_series_a" },
+    { name: "Series Seed, one converts at the round price", id: "ex2_series_seed" },
+  ])("$name", ({ id }) => {
+    const example = financing(id);
+    const { round_price, cap_table_after_safe_conversion, cap_table_after_round, investor_b_pro_rata } = example.expected;
+
+    it("gives the guide's exact shares when only the old SAFE's price is rounded", () => {
+      const result = solve(example, typedPool(example), { roundA: true });
+      expect(configOf(result, "round").computedSharePrice).toBe(round_price);
+      expectShares(sharesAfter(result, "conversion"), cap_table_after_safe_conversion);
+      expectShares(sharesAfter(result, "round"), cap_table_after_round);
+    });
+
+    it.each([
+      { pro: "typed in", sideLetter: false },
+      { pro: "by the side letter", sideLetter: true },
+    ])("gives the guide's price and ownership, with B's pro rata $pro", ({ sideLetter }) => {
+      const result = solve(example, typedPool(example), { sideLetter });
+      expect(configOf(result, "round").computedSharePrice).toBe(round_price);
+      expectConversionTypes(result, example);
+
+      const converted = sharesAfter(result, "conversion");
+      expect(converted.investor_a).toBe(Math.floor(example.full_precision_reference!.investor_a_conversion_shares));
+      // Follows from A's shares when B converts at the cap
+      expectWithin(converted.investor_b, cap_table_after_safe_conversion.holders.investor_b.shares, 3, "investor_b");
+      expectPercentages(converted, cap_table_after_safe_conversion);
+
+      const shares = sharesAfter(result, "round");
+      expect(shares.investor_c).toBe(cap_table_after_round.holders.investor_c.shares);
+      // The Seed's 10.302% is rounded to 10.3% in the guide
+      const tolerance = sideLetter && investor_b_pro_rata.pct_used !== 10 ? 100 : 1;
+      expectWithin(shares.investor_b - converted.investor_b, investor_b_pro_rata.shares, tolerance, "pro rata shares");
+      expectPercentages(shares, cap_table_after_round);
+    });
+
+    it("gives the guide's ownership with an automatic pool", () => {
+      const result = solve(example, automaticPool());
+      expectWithin(configOf(result, "round").computedSharePrice as number, round_price, 0.00011, "price");
+      expectConversionTypes(result, example);
+      const shares = sharesAfter(result, "round");
+      expect(shares.options_available / sum(shares)).toBeCloseTo(0.1, 6);
+      expectPercentages(sharesAfter(result, "conversion"), cap_table_after_safe_conversion);
+      expectPercentages(shares, cap_table_after_round);
+    });
+  });
+});
+
 // Not covered by the app yet. The numbers are in the fixture.
 describe("YC Safe User Guide, not supported", () => {
-  // Only the old SAFE's cap includes the round's new options, so no place for New Options fits both.
-  // See "Good to know" in docs/options.md.
-  it.todo("Example 2: a pre-money and a post-money SAFE, Series A (ex2_series_a)");
-  it.todo("Example 2: a pre-money and a post-money SAFE, Series Seed (ex2_series_seed)");
-
   it.todo("exit proceeds: Example 1, $10m (ex1_acquisition_10m)");
   it.todo("exit proceeds: Example 1, $3m (ex1_acquisition_3m)");
   it.todo("exit proceeds: Example 2, $10m (ex2_acquisition_10m)");

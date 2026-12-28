@@ -17,7 +17,7 @@
  * (with change=0 for investors who start empty and receive shares from downstream modules).
  */
 
-import type { CanvasModule, ModuleTypeId } from "@/types/modules";
+import type { CanvasModule, ModuleTypeId, SafeType } from "@/types/modules";
 import {
   createLineItem,
   getDefaultConfig,
@@ -41,6 +41,8 @@ function str(v: unknown, fallback = ""): string {
 function bool(v: unknown, fallback = false): boolean {
   return typeof v === "boolean" ? v : fallback;
 }
+
+const SAFE_TYPES: SafeType[] = ["post-money", "discount", "mfn", "post-money-discount", "pre-money"];
 
 // ── Serialization ──────────────────────────────────────────────────────────────
 
@@ -121,7 +123,7 @@ export function serializeModules(modules: CanvasModule[], { pretty = true }: { p
             targetPreMoney: cfg?.targetPreMoney ?? 5_000_000,
             targetDilution: cfg?.targetDilution ?? 0.2,
             shareDecimals: cfg?.shareDecimals ?? 2,
-            proRataBase: cfg?.proRataBase ?? "non-fully-diluted",
+            proRataBase: cfg?.proRataBase === undefined ? "non-fully-diluted" : cfg.proRataBase,
             proRataEnabled: legacyProRata || (cfg?.proRataEnabled ?? false),
             proRataMode: legacyProRata ? "on-top" : (cfg?.proRataMode ?? "target-size"),
             targetRoundSize: cfg?.targetRoundSize ?? 1_000_000,
@@ -187,6 +189,30 @@ export function serializeModules(modules: CanvasModule[], { pretty = true }: { p
             daysToConversion: cfg?.daysToConversion ?? 365,
             hasFloor: cfg?.hasFloor ?? false,
             floorValue: cfg?.floorValue ?? 1_000_000,
+            connectedConversionIndex: connectedConversionId != null
+              ? (moduleIdToIndex.get(connectedConversionId) ?? null)
+              : null,
+          },
+          inputs: { investors },
+        };
+      }
+
+      case "safe": {
+        const investorConfigs = (cfg?.investorConfigs as Array<{ id: string; investment: number }>) ?? [];
+        const investors: Record<string, number> = {};
+        for (const inv of investorConfigs) {
+          const label = lineItemIdToLabel.get(inv.id);
+          if (label) investors[label] = inv.investment;
+        }
+        const connectedConversionId = cfg?.connectedConversionId as string | null;
+        return {
+          type: "safe",
+          settings: {
+            safeType: cfg?.safeType ?? "post-money",
+            postMoneyCap: cfg?.postMoneyCap ?? 20_000_000,
+            preMoneyCap: cfg?.preMoneyCap ?? 16_000_000,
+            preMoneyDiscount: cfg?.preMoneyDiscount ?? 0,
+            discount: cfg?.discount ?? 0.2,
             connectedConversionIndex: connectedConversionId != null
               ? (moduleIdToIndex.get(connectedConversionId) ?? null)
               : null,
@@ -295,7 +321,8 @@ export function deserializeModules(json: string): CanvasModule[] {
             targetPreMoney: num(settings.targetPreMoney, 5_000_000),
             targetDilution: num(settings.targetDilution, 0.2),
             shareDecimals: num(settings.shareDecimals, 2),
-            proRataBase: str(settings.proRataBase, "non-fully-diluted"),
+            // Null: not picked yet. Older files without a value had another default.
+            proRataBase: settings.proRataBase === null ? null : str(settings.proRataBase, "non-fully-diluted"),
             proRataEnabled: legacyProRata || bool(settings.proRataEnabled),
             proRataMode: legacyProRata ? "on-top" : str(settings.proRataMode, "target-size"),
             targetRoundSize: num(settings.targetRoundSize, 1_000_000),
@@ -367,6 +394,30 @@ export function deserializeModules(json: string): CanvasModule[] {
             daysToConversion: num(settings.daysToConversion, 365),
             hasFloor: bool(settings.hasFloor),
             floorValue: num(settings.floorValue, 1_000_000),
+            connectedConversionId: typeof convIdx === "number" ? (indexToId[convIdx] ?? null) : null,
+            investorConfigs,
+          },
+        };
+      }
+
+      case "safe": {
+        const investorsMap = (inputs.investors ?? {}) as Record<string, number>;
+        const investorConfigs = Object.entries(investorsMap).map(([label, investment]) => ({
+          id: labelToId.get(label) ?? label,
+          investment: num(investment),
+        }));
+        const convIdx = settings.connectedConversionIndex;
+        const safeType = str(settings.safeType);
+        return {
+          id,
+          type,
+          config: {
+            ...base,
+            safeType: SAFE_TYPES.find((t) => t === safeType) ?? "post-money",
+            postMoneyCap: num(settings.postMoneyCap, 20_000_000),
+            preMoneyCap: num(settings.preMoneyCap, 16_000_000),
+            preMoneyDiscount: num(settings.preMoneyDiscount),
+            discount: num(settings.discount, 0.2),
             connectedConversionId: typeof convIdx === "number" ? (indexToId[convIdx] ?? null) : null,
             investorConfigs,
           },
