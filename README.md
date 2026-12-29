@@ -1,66 +1,62 @@
 # Cap Table Simulator
 
-A Next.js webapp to simulate cap tables for startups. Use an empty canvas where you drag in modules from a top menu: priced rounds, options pool, totals & ownership %, etc. You can zoom and pan the canvas and reorder modules by dragging.
+A flexible, modular app for modelling cap tables - for you or your agent. You can use the version live at **[captable.malm.foo](https://captable.malm.foo)** or host it yourself.
 
-## Stack
+A priced round with a new option pool is easy to build in Excel (especially with a good template), but throwing in a convertible or two that convert in the round adds a lot of complexity and usually adds custom work on top of templates. This app allows you to quickly build complex cap table simulations.
 
-- **Next.js 16** (App Router) + TypeScript + Tailwind
-- **react-zoom-pan-pinch** – pan and zoom the canvas
-- **@dnd-kit** – drag modules from the palette and reorder them on the canvas
+- **Modular:** combine priced rounds, SAFEs, any custom convertible (pre/post-money, interest, floors etc), option pools and stock splits in any order.
+- **Works with AI agents:** with the [agent skill](#agent-skill), your agent can build and edit complex, valid cap tables for you.
+- **Private:** everything runs in your browser, and nothing is stored on a server. Save tables as files or share them as links that contain the whole table.
 
-## Getting started
+The [docs](docs/index.md) explain the modules and the calculations.
+
+## Usage
+
+### Hosted
+
+Open [captable.malm.foo](https://captable.malm.foo). No account is needed.
+
+In Chrome on a computer, you can also install it as an app (PWA): click **Install** in the address bar. The installed app works offline and can save changes to a local `.captable` file live as you make edits.
+
+### Run it yourself
+
+Requires Node.js 22.12 or later.
 
 ```bash
+git clone https://github.com/jonasmalm/cap-table.git
+cd cap-table
 npm install
-npm run dev
+npm run build
+npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Drag a module from the top bar and drop it on the canvas (or between existing modules). Use mouse/trackpad to pan and zoom.
+Then open [localhost:3000](http://localhost:3000).
 
-## Quickstart guide
+### Agent skill
 
-The guide opens on the first visit and again after two weeks away (`cap-table-last-visit` in localStorage). It can always be reopened from the **?** button in the bottom right. It ends with an optional example that runs on its own table, so the user's table is not touched.
+The skill lets an agent create, check and edit cap tables, using the same calculations as the app.
 
-- **Edit the text** in `content/guide.ts`. It holds every page, example step and button label.
-- The example's steps and numbers are in `lib/exampleTour.ts`.
+- **CLI agents:** run `npx skills add captable.malm.foo`
+- **Manually adding a skill .zip:** [download the skill](https://captable.malm.foo/.well-known/agent-skills/cap-table.zip) and upload to Claude Desktop / Codex etc
 
-## Files & sharing
+The agent creates a link you open or a .captable file, with nothing seen or stored by this app's backend.
 
-- **Save / Open** – cap tables are saved as `.captable` files (JSON inside; old `.json` saves still load).
-  - `Ctrl/Cmd+S` saves, `Ctrl/Cmd+O` opens.
-  - Next to Save: the save state (Saved / Unsaved / Save failed) above the file name. Problems (save failed, can't save, link too large) show as closable notices under the buttons.
-  - In Chrome/Edge on desktop there's an **Autosave** switch: when on, changes are written to the open file automatically. When off, Save always asks where to save, so an existing file is never overwritten silently. Other browsers always download a new copy.
-- **Drag and drop** – drop a `.captable` (or `.json`) file anywhere on the page to open it. If the current table has unsaved changes you're asked to save, discard or cancel first.
-- **Your work survives a refresh** – each tab keeps its own table, file name and save state (sessionStorage), so several tabs can work on different tables or files without overwriting each other. In Chrome/Edge the tab also remembers its file, so Save and Autosave keep writing to it after a refresh (the browser may ask once to allow editing again). A new tab starts from an untitled copy of the table you edited most recently. **New** (left of Save) asks first, then starts over from the starting table.
-- **Share link** – Save ▾ → **Copy sharable link** copies a link holding the whole table (`#d=…`, deflate-compressed and base64url-encoded). Opening it loads a copy of the table and removes the data from the address bar. Tables over 8,000 characters don't fit in a link: you're told so when copying, and should share a file instead. The data in a link is never sent to the server, but it is in every link you share.
-- **Phones** – the header keeps to Add module, **Share link**, undo/redo and a ⋯ menu (theme, New, GitHub). Save, Open and Autosave are left out on touch devices; work is kept in the browser and passed on as a link. A narrow desktop window (mouse or trackpad) still has Save and Open in the ⋯ menu.
-- **Install as an app** – the site is a PWA. In Chrome/Edge, use *Install app* in the address bar; the installed app opens `.captable` files from your file manager (double-click / *Open with*) and works offline.
+## Correctness
 
-| | Chrome/Edge desktop | Chrome Android | Safari | Firefox |
-|---|---|---|---|---|
-| Install | ✅ | ✅ | ✅ Add to Dock / Home Screen | ❌ |
-| Open `.captable` from the OS | ✅ installed app | ❌ | ❌ | ❌ |
-| Save in place | ✅ | ❌ download | ❌ download | ❌ download |
-| Shortcuts, drag and drop, share link | ✅ | ✅ | ✅ | ✅ |
+The calculations are tested against the financing examples in Appendix II in [Y Combinator's Safe User Guide](https://bookface-static.ycombinator.com/assets/ycdc/SAFE%20User%20Guide-a47c6588327d73aa2799e61ed7c2cae9f1a0ee9acfa9c43b62039dc06e715832.pdf), covering post-money and pre-money SAFEs, option pool increases and pro-rata rights. I've also checked results by hand against Excel models from real rounds.
 
-## Docs
+(This is not legal advice - some agreements, especially convertibles, have quirks which these calculations might miss. Check your terms !)
 
-The docs explain the modules and the calculations. They are the markdown files in [`docs/`](docs/index.md), shown in the app at `/docs` (**?** → Docs) and readable on GitHub.
+## Contributing
 
-- **Edit or add a page** – edit or add a `.md` file in `docs/`. The first `#` heading is the title. The menu follows the order of the links in `docs/index.md`.
-- **Link to a page** – `[text](convertibles.md#examples)`.
-- **Link to an example** – save a table from the app into `docs/examples/` and link to it: `[Open in the app](examples/name.captable)`. The build turns it into a share link that opens the table.
-- **Write a calculation** – use a ``` block without a language. Each term gets its own colour, and so do the numbers on the lines below it, matched by position (`components/Formula.tsx`).
-- A link to a missing file fails the build.
+PRs are welcome :) For bugs and ideas, open an issue. If a calculation looks wrong, please attach an anonymized `.captable` file or share link.
 
-## Agent skill
+```bash
+npm run dev    # start the app locally
+npm test       # run the tests
+npm run lint   # check the code style
+```
 
-Agents can make and edit cap tables with a skill: `npx skills add captable.malm.foo`. For apps where you upload a skill, such as Claude Desktop, there is a zip at `/.well-known/agent-skills/cap-table.zip`. Agents find the skill through `/llms.txt` and `/.well-known/agent-skills/index.json`.
+## License
 
-`npm run build:skill` builds it into `public/` (not committed). `npm run dev` and `npm run build` do this first.
-
-- **Instructions** – `skill/skill.src.md` becomes `SKILL.md`, and `skill/llms.txt` is copied. The source has another name so that installing from the repo can't give a skill without its script.
-- **Script** – `skill/cli.ts` is bundled with the app's own calculations into one file without dependencies. The build runs it on every file in `docs/examples/`.
-- **File format** – `lib/captableSchema.ts` checks files strictly and gives `references/schema.json`. **Update it when `lib/serialization.ts` changes;** `npm test` fails if the fields differ, and the build if a setting has other choices.
-- **Warnings** – `lib/diagnostics.ts` lists what the modules show in the app.
-- **Docs** – `docs/` is included in the skill and served as markdown, such as `/docs/options.md`.
+[MIT](LICENSE) - would appreciate a shoutout if you use this in your product!
