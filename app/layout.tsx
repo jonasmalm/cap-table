@@ -24,6 +24,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: APP_BG,
+  width: "device-width",
+  initialScale: 1,
+  // Only the canvas zooms. This also stops iOS from zooming the page in when a small field gets focus.
+  maximumScale: 1,
 };
 
 export default function RootLayout({
