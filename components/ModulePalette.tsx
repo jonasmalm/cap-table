@@ -192,7 +192,7 @@ export function ModulePalette({
       )}
 
       {/* ── Otherwise: Add module menu ─────────────────────────────────────────── */}
-      <div ref={addRef} className={`relative flex-shrink-0 items-center px-2 min-[400px]:px-3 ${compact ? "flex" : "flex md:hidden"}`}>
+      <div ref={addRef} className={`relative flex-shrink-0 items-center px-2 min-[480px]:px-3 ${compact ? "flex" : "flex md:hidden"}`}>
         <button
           type="button"
           data-palette-home
@@ -202,7 +202,7 @@ export function ModulePalette({
           className={`btn whitespace-nowrap ${addOpen ? "btn-inv" : ""}`}
         >
           <span>
-            + Add<span className="max-[399px]:hidden"> module</span>
+            + Add<span className="max-[479px]:hidden"> module</span>
           </span>
         </button>
         {addOpen && (
@@ -217,7 +217,7 @@ export function ModulePalette({
 
       <div className="ml-auto" />
 
-      <div className="relative hidden flex-shrink-0 items-center gap-2 border-l border-ink-line px-4 md:flex">
+      <div className="relative hidden flex-shrink-0 items-center gap-2 border-l border-ink-line px-3 md:flex lg:px-4">
         <SaveStatusLabel status={saveStatus} fileName={fileName} className="mr-1 w-[9ch] 2xl:w-[14.75ch]" />
         <button type="button" onClick={onNew} disabled={fileActionsDisabled} title="Start over from the starting cap table" className="btn">
           New
@@ -271,27 +271,27 @@ export function ModulePalette({
       </div>
 
       {/* ── Narrow screens: sharing a link is the way to pass a table on (phones don't do files) ── */}
-      <div className="flex flex-shrink-0 items-center border-l border-ink-line px-2 min-[400px]:px-3 md:hidden">
+      <div className="flex flex-shrink-0 items-center border-l border-ink-line px-2 min-[480px]:px-3 md:hidden">
         <button type="button" onClick={onCopyLink} disabled={fileActionsDisabled} title="Copy sharable link" className="btn whitespace-nowrap">
           <span>
-            Share<span className="max-[399px]:hidden"> link</span>
+            Share<span className="max-[479px]:hidden"> link</span>
           </span>
         </button>
       </div>
 
-      <div className="flex flex-shrink-0 items-center gap-1 border-l border-ink-line px-2 min-[400px]:gap-2 min-[400px]:px-3 md:px-4">{undoRedo}</div>
+      <div className="flex flex-shrink-0 items-center gap-1 border-l border-ink-line px-2 min-[480px]:gap-2 min-[480px]:px-3 lg:px-4">{undoRedo}</div>
 
-      <div className="hidden flex-shrink-0 items-center border-l border-ink-line px-4 md:flex">
+      <div className="hidden flex-shrink-0 items-center border-l border-ink-line px-3 md:flex lg:px-4">
         <ThemeToggle />
       </div>
-      <div className="hidden flex-shrink-0 items-center border-l border-ink-line px-4 md:flex">
+      <div className="hidden flex-shrink-0 items-center border-l border-ink-line px-3 md:flex lg:px-4">
         <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" title="View on GitHub" aria-label="GitHub repository" className={headerButtonClass}>
           <GitHubIcon />
         </a>
       </div>
 
       {/* ── Narrow screens: overflow menu ─────────────────────────────────────── */}
-      <div ref={moreRef} className="relative flex items-center border-l border-ink-line px-2 min-[400px]:px-3 md:hidden">
+      <div ref={moreRef} className="relative flex items-center border-l border-ink-line px-2 min-[480px]:px-3 md:hidden">
         <button
           type="button"
           onClick={() => setMoreOpen((o) => !o)}

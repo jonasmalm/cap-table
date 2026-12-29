@@ -767,7 +767,8 @@ export default function Home() {
   return (
     // The app frame never moves: `contain` clips fixed children too (like the carried card, which
     // could otherwise widen the page on phones), and `touch-action` stops pinches from zooming the page.
-    <div className="fixed inset-0 flex flex-col overflow-hidden bg-[var(--background)] [contain:layout_paint] [touch-action:pan-x_pan-y]">
+    // `overflow-clip` rather than hidden: browsers can still scroll a hidden box to a focused button.
+    <div className="fixed inset-0 flex flex-col overflow-clip bg-[var(--background)] [contain:layout_paint] [touch-action:pan-x_pan-y]">
       <DragFeelContext.Provider value={feel}>
       <DndContext
         // A fixed id keeps dnd-kit's aria-describedby ids identical on server and client.
