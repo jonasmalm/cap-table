@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Markdown from "react-markdown";
 import type { Components } from "react-markdown";
 import rehypeSlug from "rehype-slug";
@@ -11,6 +11,9 @@ import { HASH_PREFIX } from "@/lib/shareUrl";
 interface DocsPageProps {
   params: Promise<{ slug?: string[] }>;
 }
+
+/** The app can't be page-zoomed (app/layout.tsx), but text should be. */
+export const viewport: Viewport = { maximumScale: 5 };
 
 /** Only the pages that exist in docs/ at build time. */
 export const dynamicParams = false;

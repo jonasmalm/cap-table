@@ -143,7 +143,7 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
     const wrapperEl = cellElement(selectedCell);
     const input = wrapperEl?.querySelector<HTMLInputElement>("input");
     if (input) {
-      input.focus();
+      input.focus({ preventScroll: true });
       const char = pendingCharRef.current;
       pendingCharRef.current = null;
       if (char) {
@@ -391,7 +391,7 @@ export function GridNavigationProvider({ children }: { children: React.ReactNode
           });
           const input = cellElement(currentCell)?.querySelector("input");
           // Focusing swaps the formatted value for the raw one; select once that has rendered
-          flushSync(() => input?.focus());
+          flushSync(() => input?.focus({ preventScroll: true }));
           input?.select();
           return;
         }

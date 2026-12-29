@@ -68,7 +68,7 @@ function PaletteItem({ type, variant }: { type: ModuleTypeId; variant: PaletteVa
       type="button"
       data-drag-kind="palette"
       data-palette-key={paletteKey(type, variant)}
-      className={`btn palette-chip ${variant === "menu" ? "w-full" : "flex-shrink-0 whitespace-nowrap"} ${isDragging ? "is-lifted cursor-grabbing" : "cursor-grab"}`}
+      className={`btn palette-chip touch-none ${variant === "menu" ? "w-full" : "flex-shrink-0 whitespace-nowrap"} ${isDragging ? "is-lifted cursor-grabbing" : "cursor-grab"}`}
     >
       <span aria-hidden className="palette-chip-swatch h-2.5 w-2.5 flex-shrink-0" style={{ background: accentOf(type) }} />
       {MODULE_LABELS[type]}

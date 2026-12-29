@@ -593,6 +593,50 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
     };
   }, []);
 
+  // Two fingers always zoom the canvas. Left to itself, the zoom library ignores a pinch that starts
+  // on something excluded from panning (cells, fields, headers) or outside it (the frozen column).
+  const isCarrying = carried !== null;
+  useEffect(() => {
+    const container = canvasContainerRef.current;
+    if (!container) return;
+    function onTouch(e: TouchEvent) {
+      const instance = transformRef.current?.instance;
+      if (!instance) return;
+      if (e.type === "touchend" || e.type === "touchcancel") {
+        instance.onTouchPanningStop(e);
+        return;
+      }
+      if (e.touches.length < 2) return;
+      e.stopPropagation();
+      // The carried card keeps the size it was picked up at, so the canvas can't zoom under it
+      if (isCarrying) return;
+      if (e.type === "touchmove") instance.onPinch(e);
+      else if (e.touches.length === 2) instance.onPinchStart(e);
+    }
+    const types = ["touchstart", "touchmove", "touchend", "touchcancel"] as const;
+    for (const type of types) container.addEventListener(type, onTouch, { capture: true, passive: false });
+    return () => {
+      for (const type of types) container.removeEventListener(type, onTouch, { capture: true });
+    };
+  }, [isCarrying]);
+
+  // Browsers scroll a focused field into view, here by scrolling the zoom wrapper under the frozen
+  // column. Turn that into a pan, so the field is shown and everything stays lined up.
+  useEffect(() => {
+    const wrapper = transformRef.current;
+    const el = wrapper?.instance.wrapperComponent;
+    if (!wrapper || !el) return;
+    function onScroll() {
+      const { scrollLeft, scrollTop } = el!;
+      if (scrollLeft === 0 && scrollTop === 0) return;
+      const { positionX, positionY, scale } = wrapper!.instance.transformState;
+      el!.scrollTo(0, 0);
+      wrapper!.setTransform(positionX - scrollLeft, positionY - scrollTop, scale, 0);
+    }
+    el.addEventListener("scroll", onScroll);
+    return () => el.removeEventListener("scroll", onScroll);
+  }, []);
+
   // Carrying a module to the edge of the canvas pans it, also while the pointer is held still.
   const carriedKind = carried?.kind ?? null;
   useEffect(() => {
@@ -986,7 +1030,7 @@ export function Canvas({ modules, onUpdateModule, viewResetToken = 0, onCarriedH
   }
 
   return (
-    <div ref={canvasContainerRef} className="flex-1 min-h-0 relative overflow-hidden">
+    <div ref={canvasContainerRef} className="flex-1 min-h-0 relative overflow-clip touch-none">
       {/* Connecting mode backdrop hint */}
       {isConnecting && (
         <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
